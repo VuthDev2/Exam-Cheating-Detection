@@ -89,14 +89,21 @@ class MonitoringEngine:
 
     def _log_if_changed(self, event_type, active, description,
                         confidence=None, face_count=None):
+        """Write one new event. Return True only after a record.
+
+        Return False when no write occurs: inactive condition,
+        episode already reported, or cooldown suppression. The
+        reported state and cooldown time are set only after the
+        logger returns successfully.
+        """
 
         if not active:
             self.previous_states[event_type] = False
-            return
+            return False
 
         # This episode was already reported. Do not log it again.
         if self.previous_states.get(event_type, False):
-            return
+            return False
 
         now = time.monotonic()
         last_time = self.last_event_times.get(event_type)
@@ -110,7 +117,7 @@ class MonitoringEngine:
             and now - last_time < self.cooldown_seconds
         ):
             self.previous_states[event_type] = False
-            return
+            return False
 
         # Only mark reported after the write succeeds. If log_event
         # raises, the state stays False and a later frame can retry.
@@ -122,28 +129,32 @@ class MonitoringEngine:
         )
         self.last_event_times[event_type] = now
         self.previous_states[event_type] = True
+        return True
 
-    def _log_face_count_event(self, event_type, active, description,
-                              face_count):
-        """Log one face-count event without aborting the frame.
+    def _log_event_if_changed(self, event_type, active, description,
+                              face_count, confidence=None):
+        """Log one event without aborting the frame.
 
+        Shared by face-count events and the head-orientation event.
         A recoverable logging failure (for example a disk error) is
-        swallowed here, so head-pose, gaze, and calibration handling
-        for this frame can still run. ``_log_if_changed`` marks an
-        event as reported only after a successful write, so a failed
-        write leaves the state unreported and a later eligible frame
-        retries it. Unexpected errors still escape. Head-pose event
-        logging does not use this helper and is unchanged.
+        swallowed here, so the rest of the frame can still run and
+        ``process_frame`` returns a complete observation. ``_log_if_changed``
+        marks an event as reported only after a successful write, so a
+        failed write leaves the state unreported and a later eligible
+        frame retries it. Unexpected errors still escape.
+        Return True only when a record was written this call;
+        a recoverable failure returns False.
         """
         try:
-            self._log_if_changed(
+            return self._log_if_changed(
                 event_type,
                 active,
                 description,
+                confidence=confidence,
                 face_count=face_count
             )
         except DETECTOR_RECOVERABLE_ERRORS:
-            pass
+            return False
 
     def _detect_faces(self, frame):
         """Return the face list, or None if face detection fails.
@@ -203,6 +214,10 @@ class MonitoringEngine:
             detector.finish_calibration()
 
     def process_frame(self, frame):
+        # Event types written to the CSV during this frame only.
+        # A new list each frame, so lines never stay stale.
+        recorded_events = []
+
         faces = self._detect_faces(frame)
 
         if faces is None:
@@ -214,6 +229,7 @@ class MonitoringEngine:
                 "head_pose": None,
                 "gaze": None,
                 "calibration": self.calibration_progress,
+                "recorded_events": recorded_events,
             }
 
         face_count = len(faces)
@@ -224,19 +240,21 @@ class MonitoringEngine:
             "gaze": None
         }
 
-        self._log_face_count_event(
+        if self._log_event_if_changed(
             "NO_FACE_DETECTED",
             face_count == 0,
             "No face detected in the camera frame.",
             face_count
-        )
+        ):
+            recorded_events.append("NO_FACE_DETECTED")
 
-        self._log_face_count_event(
+        if self._log_event_if_changed(
             "MULTIPLE_FACES",
             face_count > 1,
             "Multiple faces detected in the camera frame.",
             face_count
-        )
+        ):
+            recorded_events.append("MULTIPLE_FACES")
 
         if face_count == 1:
             pose = self._estimate_head_pose(frame)
@@ -256,13 +274,15 @@ class MonitoringEngine:
                         abs(relative_yaw) > self.head_movement_threshold
                     )
 
-                    self._log_if_changed(
+                    if self._log_event_if_changed(
                         "HEAD_ORIENTATION_CHANGE",
                         head_turned,
                         "Head orientation is outside the "
                         "configured range.",
                         face_count=face_count
-                    )
+                    ):
+                        recorded_events.append(
+                            "HEAD_ORIENTATION_CHANGE")
                 # Unknown relative yaw: skip the state update. A dropout
                 # must not reset the episode state or cause a duplicate.
             # Unknown pose or not calibrated: skip the state update.
@@ -270,6 +290,7 @@ class MonitoringEngine:
 
         # Progress only, never the internal sample list.
         observations["calibration"] = self.calibration_progress
+        observations["recorded_events"] = recorded_events
 
         return observations
 

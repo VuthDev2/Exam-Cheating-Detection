@@ -544,22 +544,33 @@ class UnknownFaceCountTests(MainLoopTestCase):
 
     def test_unknown_has_no_face_count_event_line(self):
         lines = self.render(None)
-        event_lines = [
-            text for text in self.texts(lines) if text.startswith("Event:")]
-        self.assertEqual(event_lines, [])
+        observed_lines = [
+            text for text in self.texts(lines)
+            if text.startswith("Observed:")]
+        recorded_lines = [
+            text for text in self.texts(lines)
+            if text.startswith("Recorded this frame:")]
+        self.assertEqual(observed_lines, [])
+        self.assertEqual(recorded_lines, [])
 
     def test_zero_faces_unchanged(self):
         lines = self.render(0)
         texts = self.texts(lines)
         self.assertIn("Faces: 0", texts)
         self.assertNotIn("Face detection: unavailable", texts)
-        self.assertIn("Event: no face detected in the frame.", texts)
+        self.assertIn("Observed: no face in frame.", texts)
+        self.assertFalse(any(
+            text.startswith("Recorded this frame:") for text in texts))
 
     def test_one_face_unchanged(self):
         lines = self.render(1)
         texts = self.texts(lines)
         self.assertIn("Faces: 1", texts)
         self.assertNotIn("Face detection: unavailable", texts)
+        self.assertFalse(any(
+            text.startswith("Observed:") for text in texts))
+        self.assertFalse(any(
+            text.startswith("Recorded this frame:") for text in texts))
 
     def test_multiple_faces_unchanged(self):
         lines = self.render(2)
@@ -567,7 +578,7 @@ class UnknownFaceCountTests(MainLoopTestCase):
         self.assertIn("Faces: 2", texts)
         self.assertNotIn("Face detection: unavailable", texts)
         self.assertIn(
-            "Event: more than one face in the frame.", texts)
+            "Observed: more than one face in frame.", texts)
 
     def test_unknown_in_main_loop_shows_unavailable_and_continues(self):
         camera = FakeCamera(reads=[good(), good()])
@@ -596,6 +607,111 @@ class UnknownFaceCountTests(MainLoopTestCase):
         self.assertEqual(result["exit_code"], app.EXIT_OK)
         self.assertIn(ERROR_MESSAGE, result["drawn"])
         self.assertIn("Faces: 1", result["drawn"])
+
+
+class RecordedEventDisplayTests(MainLoopTestCase):
+    """Stage 7.1-B2: Observed lines differ from Recorded lines."""
+
+    TURNED_POSE = {
+        "relative_pitch": 0.0,
+        "relative_yaw": 50.0,
+        "relative_roll": 0.0
+    }
+
+    def texts(self, lines):
+        return [text for text, _color, _scale in lines]
+
+    def render(self, face_count=1, pose=None, recorded="legacy"):
+        obs = observations(face_count=face_count)
+        if pose is not None:
+            obs["head_pose"] = pose
+        if recorded != "legacy":
+            obs["recorded_events"] = recorded
+        reporter = app.FrameErrorReporter()
+        return app._frame_lines(obs, FakeEngine([]), reporter)
+
+    def test_legacy_dict_without_recorded_events_is_safe(self):
+        texts = self.texts(self.render(face_count=0))
+        self.assertNotIn("recorded_events", observations(face_count=0))
+        self.assertIn("Observed: no face in frame.", texts)
+        self.assertFalse(any(
+            text.startswith("Recorded this frame:") for text in texts))
+
+        texts = self.texts(self.render(face_count=2))
+        self.assertIn("Observed: more than one face in frame.", texts)
+        self.assertFalse(any(
+            text.startswith("Recorded this frame:") for text in texts))
+
+        texts = self.texts(self.render(pose=self.TURNED_POSE))
+        self.assertIn("Observed: head turned beyond set range.", texts)
+        self.assertFalse(any(
+            text.startswith("Recorded this frame:") for text in texts))
+
+    def test_observed_only_when_no_successful_write(self):
+        texts = self.texts(self.render(pose=self.TURNED_POSE, recorded=[]))
+        self.assertIn("Observed: head turned beyond set range.", texts)
+        self.assertFalse(any(
+            text.startswith("Recorded this frame:") for text in texts))
+        joined = " ".join(texts)
+        self.assertNotIn("disk", joined)
+        self.assertNotIn("OSError", joined)
+        self.assertNotIn("secret", joined)
+
+    def test_successful_head_write_shows_both_lines(self):
+        texts = self.texts(self.render(
+            pose=self.TURNED_POSE,
+            recorded=["HEAD_ORIENTATION_CHANGE"]))
+        self.assertIn("Observed: head turned beyond set range.", texts)
+        self.assertIn(
+            "Recorded this frame: head-orientation event.", texts)
+
+    def test_face_count_recorded_lines_are_distinct(self):
+        texts = self.texts(self.render(
+            face_count=0, recorded=["NO_FACE_DETECTED"]))
+        self.assertIn("Observed: no face in frame.", texts)
+        self.assertIn("Recorded this frame: no-face event.", texts)
+        self.assertNotIn(
+            "Recorded this frame: multiple-faces event.", texts)
+        self.assertNotIn(
+            "Recorded this frame: head-orientation event.", texts)
+
+        texts = self.texts(self.render(
+            face_count=2, recorded=["MULTIPLE_FACES"]))
+        self.assertIn("Observed: more than one face in frame.", texts)
+        self.assertIn(
+            "Recorded this frame: multiple-faces event.", texts)
+        self.assertNotIn("Recorded this frame: no-face event.", texts)
+        self.assertNotIn(
+            "Recorded this frame: head-orientation event.", texts)
+
+    def test_normal_frame_has_no_observed_or_recorded_lines(self):
+        texts = self.texts(self.render(recorded=[]))
+        self.assertFalse(any(
+            text.startswith("Observed:") for text in texts))
+        self.assertFalse(any(
+            text.startswith("Recorded this frame:") for text in texts))
+
+    def test_recorded_line_does_not_stay_stale(self):
+        first = self.texts(self.render(
+            pose=self.TURNED_POSE,
+            recorded=["HEAD_ORIENTATION_CHANGE"]))
+        self.assertIn(
+            "Recorded this frame: head-orientation event.", first)
+
+        second = self.texts(self.render(pose=self.TURNED_POSE, recorded=[]))
+        self.assertIn("Observed: head turned beyond set range.", second)
+        self.assertNotIn(
+            "Recorded this frame: head-orientation event.", second)
+
+    def test_unknown_face_count_has_no_false_lines(self):
+        for recorded in ([], "legacy"):
+            texts = self.texts(self.render(face_count=None, recorded=recorded))
+            self.assertIn("Face detection: unavailable", texts)
+            self.assertNotIn("Observed: no face in frame.", texts)
+            self.assertFalse(any(
+                text.startswith("Observed:") for text in texts))
+            self.assertFalse(any(
+                text.startswith("Recorded this frame:") for text in texts))
 
 
 if __name__ == "__main__":

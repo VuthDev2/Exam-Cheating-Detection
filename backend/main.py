@@ -170,6 +170,18 @@ def _pose_lines(pose, calibrated):
     ]
 
 
+# Lines for events actually written to the CSV this frame.
+# Observations below are current signals only; they do not claim
+# a record exists until the engine reports a successful write.
+_RECORDED_EVENT_LINES = {
+    "NO_FACE_DETECTED": "Recorded this frame: no-face event.",
+    "MULTIPLE_FACES": "Recorded this frame: multiple-faces event.",
+    "HEAD_ORIENTATION_CHANGE": (
+        "Recorded this frame: head-orientation event."
+    ),
+}
+
+
 def _event_lines(observations, engine):
     """Return observation messages. These are not cheating judgments."""
     face_count = observations["face_count"]
@@ -179,13 +191,13 @@ def _event_lines(observations, engine):
 
     if face_count is None:
         # Unknown face count. Detection failed for this frame, so
-        # show no face-count or head event for it.
+        # show no face-count or head observation for it.
         return events
 
     if face_count == 0:
-        events.append("Event: no face detected in the frame.")
+        events.append("Observed: no face in frame.")
     elif face_count > 1:
-        events.append("Event: more than one face in the frame.")
+        events.append("Observed: more than one face in frame.")
     elif engine.is_calibrated and pose is not None:
         relative_yaw = pose.get("relative_yaw")
 
@@ -194,7 +206,7 @@ def _event_lines(observations, engine):
             and abs(relative_yaw) > engine.head_movement_threshold
         ):
             events.append(
-                "Event: head orientation is outside the set range."
+                "Observed: head turned beyond set range."
             )
 
     return events
@@ -295,6 +307,13 @@ def _frame_lines(observations, engine, reporter):
 
         for event in _event_lines(observations, engine):
             lines.append((event, RED, 0.55))
+
+        # Recorded lines come only from successful writes this
+        # frame. Legacy observations without the key mean none.
+        for event_type in observations.get("recorded_events") or []:
+            text = _RECORDED_EVENT_LINES.get(event_type)
+            if text is not None:
+                lines.append((text, GREEN, 0.55))
 
     if reporter.message is not None:
         lines.append((reporter.message, YELLOW, 0.55))

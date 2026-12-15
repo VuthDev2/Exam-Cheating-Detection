@@ -479,16 +479,22 @@ class CooldownEventLossTests(EngineTestCase):
         clock.return_value = 100.0
         self.set_pose(yaw=50.0)
 
+        # Stage 7.1-A2: a recoverable head-event logging failure is
+        # isolated. The frame returns a complete observation.
         with patch.object(
             self.logger, "log_event", side_effect=failing_logger
         ):
-            with self.assertRaises(RuntimeError):
-                self.engine.process_frame(self.frame())
+            observations = self.engine.process_frame(self.frame())
 
         self.assertEqual(len(attempts), 1)
         self.assertEqual(self.logger.head_events(), [])
         self.assertFalse(
             self.engine.previous_states.get("HEAD_ORIENTATION_CHANGE"))
+        self.assertIsNotNone(observations["head_pose"])
+        self.assertIn("gaze", observations)
+        self.assertIn("calibration", observations)
+        self.assertNotIn(
+            "HEAD_ORIENTATION_CHANGE", self.engine.last_event_times)
 
         clock.return_value = 101.0
         self.engine.process_frame(self.frame())
@@ -1445,8 +1451,9 @@ class FaceLoggingIsolationTests(EngineTestCase):
             self.engine.previous_states.get("NO_FACE_DETECTED"))
 
     def test_head_pose_event_logging_unchanged(self):
-        # Recoverable head-event logging failure still propagates
-        # (this stage does not change head-event logging).
+        # Stage 7.1-A2 supersedes Stage 6.4.4-D here: a recoverable
+        # head-event logging failure is now isolated like face-count.
+        # The write failure does not mark the episode reported.
         self.calibrate(yaw=0.0)
         self.set_pose(yaw=50.0)
 
@@ -1455,7 +1462,329 @@ class FaceLoggingIsolationTests(EngineTestCase):
 
         with patch.object(self.logger, "log_event",
                           side_effect=failing_logger):
-            with self.assertRaises(OSError):
+            observations = self.engine.process_frame(self.frame())
+        self.assertIsNotNone(observations["head_pose"])
+        self.assertFalse(
+            self.engine.previous_states.get(
+                "HEAD_ORIENTATION_CHANGE"))
+        self.assertNotIn(
+            "HEAD_ORIENTATION_CHANGE", self.engine.last_event_times)
+
+
+class HeadLoggingIsolationTests(EngineTestCase):
+    """Stage 7.1-A2: a head-event logging failure must not stop
+    the frame; the event retries and logs exactly once."""
+
+    def test_failed_head_logging_returns_complete_observation(self):
+        self.calibrate(yaw=0.0)
+        expected_gaze = {"average": {"horizontal": 0.4,
+                                      "vertical": 0.4}}
+        self.gaze.result = expected_gaze
+        self.set_pose(yaw=50.0)
+
+        def failing_logger(**kwargs):
+            raise OSError("disk write failed")
+
+        with patch.object(self.logger, "log_event",
+                          side_effect=failing_logger):
+            observations = self.engine.process_frame(self.frame())
+
+        self.assertEqual(observations["face_count"], 1)
+        self.assertIsNotNone(observations["head_pose"])
+        self.assertAlmostEqual(
+            observations["head_pose"]["relative_yaw"], 50.0)
+        self.assertEqual(observations["gaze"], expected_gaze)
+        self.assertIn("calibration", observations)
+        self.assertTrue(observations["calibration"]["calibrated"])
+
+    def test_failed_head_event_retried_and_logged_once(self):
+        self.calibrate(yaw=0.0)
+        self.set_pose(yaw=50.0)
+
+        def failing_logger(**kwargs):
+            raise OSError("disk write failed")
+
+        with patch.object(self.logger, "log_event",
+                          side_effect=failing_logger):
+            self.engine.process_frame(self.frame())
+
+        self.assertEqual(self.logger.head_events(), [])
+        self.assertFalse(
+            self.engine.previous_states.get("HEAD_ORIENTATION_CHANGE"))
+
+        # Logger healthy again: still-active episode retries once.
+        self.engine.process_frame(self.frame())
+        self.assertEqual(len(self.logger.head_events()), 1)
+        self.assertTrue(
+            self.engine.previous_states.get("HEAD_ORIENTATION_CHANGE"))
+
+        # Still active: no duplicate.
+        self.engine.process_frame(self.frame())
+        self.assertEqual(len(self.logger.head_events()), 1)
+
+    def test_cooldown_starts_at_successful_retry(self):
+        self.calibrate(yaw=0.0)
+        clock = patch(
+            "monitoring.monitoring_engine.time.monotonic"
+        ).start()
+        self.addCleanup(patch.stopall)
+
+        def failing_logger(**kwargs):
+            raise OSError("disk write failed")
+
+        clock.return_value = 100.0
+        self.set_pose(yaw=50.0)
+        with patch.object(self.logger, "log_event",
+                          side_effect=failing_logger):
+            self.engine.process_frame(self.frame())
+
+        self.assertNotIn(
+            "HEAD_ORIENTATION_CHANGE", self.engine.last_event_times)
+
+        # Successful retry starts the cooldown at this frame.
+        clock.return_value = 101.0
+        self.engine.process_frame(self.frame())
+        self.assertEqual(len(self.logger.head_events()), 1)
+        self.assertEqual(
+            self.engine.last_event_times["HEAD_ORIENTATION_CHANGE"],
+            101.0)
+
+        # Inactive frame resets the episode state.
+        clock.return_value = 102.0
+        self.set_pose(yaw=0.0)
+        self.engine.process_frame(self.frame())
+
+        # Active again inside cooldown: deferred, not logged.
+        clock.return_value = 103.0
+        self.set_pose(yaw=50.0)
+        self.engine.process_frame(self.frame())
+        self.assertEqual(len(self.logger.head_events()), 1)
+
+        # After cooldown: logged once more.
+        clock.return_value = 106.0
+        self.engine.process_frame(self.frame())
+        self.assertEqual(len(self.logger.head_events()), 2)
+
+    def test_value_error_head_logging_is_isolated(self):
+        self.calibrate(yaw=0.0)
+        self.set_pose(yaw=50.0)
+
+        def failing_logger(**kwargs):
+            raise ValueError("bad logger value")
+
+        with patch.object(self.logger, "log_event",
+                          side_effect=failing_logger):
+            observations = self.engine.process_frame(self.frame())
+
+        self.assertIsNotNone(observations["head_pose"])
+        self.assertFalse(
+            self.engine.previous_states.get(
+                "HEAD_ORIENTATION_CHANGE"))
+        self.assertEqual(self.logger.head_events(), [])
+
+        # Healthy logger: retry logs exactly once.
+        self.engine.process_frame(self.frame())
+        self.assertEqual(len(self.logger.head_events()), 1)
+
+    def test_csv_schema_error_head_logging_is_isolated(self):
+        from monitoring.event_logger import CSVSchemaError
+
+        self.calibrate(yaw=0.0)
+        self.set_pose(yaw=50.0)
+
+        def failing_logger(**kwargs):
+            raise CSVSchemaError("incompatible header")
+
+        with patch.object(self.logger, "log_event",
+                          side_effect=failing_logger):
+            observations = self.engine.process_frame(self.frame())
+
+        self.assertIsNotNone(observations["head_pose"])
+        self.assertFalse(
+            self.engine.previous_states.get(
+                "HEAD_ORIENTATION_CHANGE"))
+
+        self.engine.process_frame(self.frame())
+        self.assertEqual(len(self.logger.head_events()), 1)
+
+    def test_attribute_error_head_logging_still_propagates(self):
+        self.calibrate(yaw=0.0)
+        self.set_pose(yaw=50.0)
+
+        def failing_logger(**kwargs):
+            raise AttributeError("programming bug")
+
+        with patch.object(self.logger, "log_event",
+                          side_effect=failing_logger):
+            with self.assertRaises(AttributeError):
+                self.engine.process_frame(self.frame())
+
+        self.assertFalse(
+            self.engine.previous_states.get(
+                "HEAD_ORIENTATION_CHANGE"))
+
+
+class RecordedEventsTests(EngineTestCase):
+    """Stage 7.1-B2: recorded_events lists only successful writes."""
+
+    def test_successful_head_write_is_recorded(self):
+        self.calibrate(yaw=0.0)
+        self.set_pose(yaw=50.0)
+        observations = self.engine.process_frame(self.frame())
+        self.assertEqual(
+            observations["recorded_events"],
+            ["HEAD_ORIENTATION_CHANGE"])
+        self.assertEqual(len(self.logger.head_events()), 1)
+
+    def test_failed_head_write_is_not_recorded(self):
+        self.calibrate(yaw=0.0)
+        self.set_pose(yaw=50.0)
+
+        def failing_logger(**kwargs):
+            raise OSError("disk write failed")
+
+        with patch.object(self.logger, "log_event",
+                          side_effect=failing_logger):
+            observations = self.engine.process_frame(self.frame())
+        self.assertEqual(observations["recorded_events"], [])
+        self.assertIsNotNone(observations["head_pose"])
+        self.assertEqual(self.logger.head_events(), [])
+
+    def test_retry_reports_only_on_successful_frame(self):
+        self.calibrate(yaw=0.0)
+        self.set_pose(yaw=50.0)
+
+        def failing_logger(**kwargs):
+            raise ValueError("bad logger value")
+
+        with patch.object(self.logger, "log_event",
+                          side_effect=failing_logger):
+            failed = self.engine.process_frame(self.frame())
+        self.assertEqual(failed["recorded_events"], [])
+
+        retried = self.engine.process_frame(self.frame())
+        self.assertEqual(
+            retried["recorded_events"],
+            ["HEAD_ORIENTATION_CHANGE"])
+
+        again = self.engine.process_frame(self.frame())
+        self.assertEqual(again["recorded_events"], [])
+        self.assertEqual(len(self.logger.head_events()), 1)
+
+    def test_cooldown_suppression_is_not_recorded(self):
+        self.calibrate(yaw=0.0)
+        clock = patch(
+            "monitoring.monitoring_engine.time.monotonic"
+        ).start()
+        self.addCleanup(patch.stopall)
+
+        clock.return_value = 100.0
+        self.set_pose(yaw=50.0)
+        first = self.engine.process_frame(self.frame())
+        self.assertEqual(
+            first["recorded_events"],
+            ["HEAD_ORIENTATION_CHANGE"])
+
+        clock.return_value = 101.0
+        self.set_pose(yaw=0.0)
+        self.engine.process_frame(self.frame())
+
+        clock.return_value = 102.0
+        self.set_pose(yaw=50.0)
+        deferred = self.engine.process_frame(self.frame())
+        self.assertEqual(deferred["recorded_events"], [])
+        self.assertEqual(len(self.logger.head_events()), 1)
+
+        clock.return_value = 105.0
+        retried = self.engine.process_frame(self.frame())
+        self.assertEqual(
+            retried["recorded_events"],
+            ["HEAD_ORIENTATION_CHANGE"])
+        self.assertEqual(len(self.logger.head_events()), 2)
+
+    def test_face_count_success_and_failure(self):
+        face = {"bbox": (0, 0, 10, 10), "confidence": 0.9}
+        other = {"bbox": (20, 0, 30, 10), "confidence": 0.8}
+
+        self.faces.faces = []
+        no_face = self.engine.process_frame(self.frame())
+        self.assertEqual(
+            no_face["recorded_events"], ["NO_FACE_DETECTED"])
+
+        self.faces.faces = [face, other]
+        multiple = self.engine.process_frame(self.frame())
+        self.assertEqual(
+            multiple["recorded_events"], ["MULTIPLE_FACES"])
+
+        def failing_logger(**kwargs):
+            raise OSError("disk write failed")
+
+        self.faces.faces = [face]
+        self.set_pose(yaw=0.0)
+        self.engine.process_frame(self.frame())
+
+        with patch.object(self.logger, "log_event",
+                          side_effect=failing_logger):
+            self.faces.faces = []
+            failed_no_face = self.engine.process_frame(self.frame())
+        self.assertEqual(failed_no_face["recorded_events"], [])
+
+        with patch.object(self.logger, "log_event",
+                          side_effect=failing_logger):
+            self.faces.faces = [face, other]
+            failed_multiple = self.engine.process_frame(self.frame())
+        self.assertEqual(failed_multiple["recorded_events"], [])
+
+    def test_every_return_path_has_recorded_events(self):
+        face = {"bbox": (0, 0, 10, 10), "confidence": 0.9}
+        other = {"bbox": (20, 0, 30, 10), "confidence": 0.8}
+
+        self.faces.error = ValueError("bad frame")
+        unknown = self.engine.process_frame(self.frame())
+        self.assertIn("recorded_events", unknown)
+        self.assertEqual(unknown["recorded_events"], [])
+        self.assertIsNone(unknown["face_count"])
+        self.faces.error = None
+
+        self.faces.faces = []
+        zero = self.engine.process_frame(self.frame())
+        self.assertEqual(zero["recorded_events"], ["NO_FACE_DETECTED"])
+
+        self.faces.faces = [face, other]
+        multiple = self.engine.process_frame(self.frame())
+        self.assertEqual(
+            multiple["recorded_events"], ["MULTIPLE_FACES"])
+
+        self.faces.faces = [face]
+        self.set_pose(yaw=0.0)
+        normal = self.engine.process_frame(self.frame())
+        self.assertIn("recorded_events", normal)
+        self.assertEqual(normal["recorded_events"], [])
+
+        self.calibrate(yaw=0.0)
+        self.set_pose(yaw=50.0)
+        turned = self.engine.process_frame(self.frame())
+        self.assertEqual(
+            turned["recorded_events"],
+            ["HEAD_ORIENTATION_CHANGE"])
+
+    def test_recorded_events_list_is_fresh_each_frame(self):
+        self.set_pose(yaw=0.0)
+        first = self.engine.process_frame(self.frame())
+        second = self.engine.process_frame(self.frame())
+        self.assertIsNot(
+            first["recorded_events"], second["recorded_events"])
+
+    def test_attribute_error_still_propagates(self):
+        self.calibrate(yaw=0.0)
+        self.set_pose(yaw=50.0)
+
+        def failing_logger(**kwargs):
+            raise AttributeError("programming bug")
+
+        with patch.object(self.logger, "log_event",
+                          side_effect=failing_logger):
+            with self.assertRaises(AttributeError):
                 self.engine.process_frame(self.frame())
         self.assertFalse(
             self.engine.previous_states.get(
