@@ -1791,5 +1791,118 @@ class RecordedEventsTests(EngineTestCase):
                 "HEAD_ORIENTATION_CHANGE"))
 
 
+class CleanupStub:
+    """Detector stand-in that records close calls in a shared log."""
+
+    def __init__(self, name, log, error=None):
+        self.name = name
+        self.log = log
+        self.error = error
+        self.close_calls = 0
+
+    def close(self):
+        self.close_calls += 1
+        self.log.append(self.name)
+        if self.error is not None:
+            raise self.error
+
+    # Engine construction calls these on the head-pose detector.
+    def start_calibration(self):
+        pass
+
+
+class EngineCleanupTests(EngineTestCase):
+    """Stage 7.1-C2: close() isolates per-detector failures."""
+
+    def make_cleanup_engine(self, face_error=None, head_error=None,
+                            gaze_error=None):
+        log = []
+        face = CleanupStub("face", log, face_error)
+        head = CleanupStub("head", log, head_error)
+        gaze = CleanupStub("gaze", log, gaze_error)
+        engine = MonitoringEngine(
+            face_detector=face,
+            head_pose_detector=head,
+            gaze_detector=gaze,
+            event_logger=self.logger,
+            head_movement_threshold=25.0
+        )
+        return engine, face, head, gaze, log
+
+    def test_all_detectors_close_in_order(self):
+        engine, face, head, gaze, log = self.make_cleanup_engine()
+        self.assertFalse(engine._closed)
+        engine.close()
+        self.assertEqual(log, ["face", "head", "gaze"])
+        self.assertEqual(face.close_calls, 1)
+        self.assertEqual(head.close_calls, 1)
+        self.assertEqual(gaze.close_calls, 1)
+        self.assertTrue(engine._closed)
+
+    def test_face_failure_still_closes_head_and_gaze(self):
+        engine, face, head, gaze, log = self.make_cleanup_engine(
+            face_error=RuntimeError("face close failed"))
+        engine.close()
+        self.assertEqual(log, ["face", "head", "gaze"])
+        self.assertEqual(head.close_calls, 1)
+        self.assertEqual(gaze.close_calls, 1)
+
+    def test_head_failure_still_closes_gaze(self):
+        engine, face, head, gaze, log = self.make_cleanup_engine(
+            head_error=OSError("head close failed"))
+        engine.close()
+        self.assertEqual(log, ["face", "head", "gaze"])
+        self.assertEqual(gaze.close_calls, 1)
+
+    def test_gaze_failure_does_not_escape(self):
+        engine, face, head, gaze, log = self.make_cleanup_engine(
+            gaze_error=ValueError("gaze close failed"))
+        engine.close()
+        self.assertEqual(log, ["face", "head", "gaze"])
+        self.assertEqual(face.close_calls, 1)
+        self.assertEqual(head.close_calls, 1)
+
+    def test_second_close_does_nothing(self):
+        engine, face, head, gaze, log = self.make_cleanup_engine()
+        engine.close()
+        engine.close()
+        self.assertEqual(log, ["face", "head", "gaze"])
+        self.assertEqual(face.close_calls, 1)
+        self.assertEqual(head.close_calls, 1)
+        self.assertEqual(gaze.close_calls, 1)
+
+    def test_repeated_close_attempts_each_detector_exactly_once(self):
+        engine, face, head, gaze, log = self.make_cleanup_engine(
+            face_error=RuntimeError("face close failed"))
+        engine.close()
+        engine.close()
+        engine.close()
+        self.assertEqual(face.close_calls, 1)
+        self.assertEqual(head.close_calls, 1)
+        self.assertEqual(gaze.close_calls, 1)
+
+    def test_attribute_error_is_isolated(self):
+        engine, face, head, gaze, log = self.make_cleanup_engine(
+            head_error=AttributeError("programming bug"))
+        engine.close()
+        self.assertEqual(log, ["face", "head", "gaze"])
+        self.assertEqual(gaze.close_calls, 1)
+
+    def test_keyboard_interrupt_is_not_swallowed(self):
+        engine, face, head, gaze, log = self.make_cleanup_engine(
+            face_error=KeyboardInterrupt())
+        with self.assertRaises(KeyboardInterrupt):
+            engine.close()
+        # The interrupt stops cleanup at the failing detector.
+        # The engine is already marked closed, so a retry is a no-op
+        # and cannot leave confusing half-closed state behind.
+        self.assertEqual(log, ["face"])
+        self.assertTrue(engine._closed)
+        engine.close()
+        self.assertEqual(log, ["face"])
+        self.assertEqual(head.close_calls, 0)
+        self.assertEqual(gaze.close_calls, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

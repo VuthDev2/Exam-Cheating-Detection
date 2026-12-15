@@ -59,7 +59,7 @@ class MonitoringEngine:
 
         self.previous_states = {}
         self.last_event_times = {}
-
+        self._closed = False
         # Event thresholds and cooldowns
         self.cooldown_seconds = cooldown
         self.head_movement_threshold = head_movement_threshold
@@ -295,6 +295,30 @@ class MonitoringEngine:
         return observations
 
     def close(self):
-        self.face_detector.close()
-        self.head_pose_detector.close()
-        self.gaze_detector.close()
+        """Close each detector once; one failure must not block others.
+
+        Ordinary cleanup errors are reported and swallowed so the
+        caller (for example main's finally block) still sees any
+        original error. BaseException still propagates.
+        """
+        if self._closed:
+            return
+        self._closed = True
+
+        try:
+            self.face_detector.close()
+        except Exception:
+            print("[MONITOR] Cleanup step failed: "
+                  "face_detector.close")
+
+        try:
+            self.head_pose_detector.close()
+        except Exception:
+            print("[MONITOR] Cleanup step failed: "
+                  "head_pose_detector.close")
+
+        try:
+            self.gaze_detector.close()
+        except Exception:
+            print("[MONITOR] Cleanup step failed: "
+                  "gaze_detector.close")
