@@ -1,0 +1,9 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+backend/monitoring_events.csv
+backend/monitoring_events_backup_*.csv
+backend/monitoring_events_legacy.csv
