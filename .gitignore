@@ -7,3 +7,6 @@ __pycache__/
 backend/monitoring_events.csv
 backend/monitoring_events_backup_*.csv
 backend/monitoring_events_legacy.csv
+.env
+.env.*
+!.env.example

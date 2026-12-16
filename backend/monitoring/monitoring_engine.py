@@ -1,15 +1,20 @@
 import math
+import threading
 import time
+import uuid
+from datetime import datetime, timezone
 
 import cv2
 
+from monitoring.event_logger import EventLogger
+from monitoring.event_record import SinkFailure, StructuredEventRecord
+
 from monitoring.face_detector import FaceDetector
+from monitoring.gaze_detector import GazeDetector
 from monitoring.head_pose_detector import (
     CalibrationState,
     HeadPoseDetector
 )
-from monitoring.gaze_detector import GazeDetector
-from monitoring.event_logger import EventLogger
 
 
 # Detector input/processing errors that must not stop the rest of
@@ -29,6 +34,14 @@ DETECTOR_RECOVERABLE_ERRORS = (
 # Kept as an alias: gaze isolation (Stage 6.4.2-D) uses this name.
 GAZE_RECOVERABLE_ERRORS = DETECTOR_RECOVERABLE_ERRORS
 
+# Default capacity for retained structured-handoff failures
+# (Stage 8.3-K2). At the default 5s cooldown with 3 event types
+# about 0.6 failures are added per second at most, so 256 holds
+# several minutes of total sink outage. The store never drops an
+# older failure to make room: a new failure past capacity is
+# counted and reported, not silently stored.
+DEFAULT_SINK_FAILURE_CAPACITY = 256
+
 
 class MonitoringEngine:
     def __init__(
@@ -37,6 +50,8 @@ class MonitoringEngine:
         head_pose_detector=None,
         gaze_detector=None,
         event_logger=None,
+        event_sink=None,
+        sink_failure_capacity=DEFAULT_SINK_FAILURE_CAPACITY,
         head_movement_threshold=25.0,
         cooldown_seconds=5.0
     ):
@@ -52,10 +67,52 @@ class MonitoringEngine:
                 "cooldown_seconds must be zero or a finite number"
             )
 
-        self.face_detector = face_detector or FaceDetector()
-        self.head_pose_detector = head_pose_detector or HeadPoseDetector()
-        self.gaze_detector = gaze_detector or GazeDetector()
+        if (
+            isinstance(sink_failure_capacity, bool)
+            or not isinstance(sink_failure_capacity, int)
+            or sink_failure_capacity < 0
+        ):
+            raise ValueError(
+                "sink_failure_capacity must be a non-negative integer"
+            )
+
+        # Build detectors one by one. If a later constructor fails,
+        # close every detector built so far, then re-raise the
+        # original error. Cleanup failures never replace it.
+        built = []
+        try:
+            self.face_detector = face_detector or FaceDetector()
+            built.append(self.face_detector)
+            self.head_pose_detector = (
+                head_pose_detector or HeadPoseDetector())
+            built.append(self.head_pose_detector)
+            self.gaze_detector = gaze_detector or GazeDetector()
+            built.append(self.gaze_detector)
+        except Exception:
+            for detector in built:
+                try:
+                    detector.close()
+                except Exception:
+                    print("[MONITOR] Cleanup step failed: "
+                          "detector.close during engine construction")
+            raise
+
         self.event_logger = event_logger or EventLogger()
+        # Optional structured record sink (Stage 8.3-K). The
+        # desktop path passes none and behaves as before.
+        self.event_sink = event_sink
+        # Bounded, thread-safe store for failed structured
+        # handoffs (Stage 8.3-K2). One lock protects the store
+        # and both counters. The internal list is never exposed:
+        # callers use snapshot_sink_failures() and
+        # acknowledge_sink_failures(). Entries are SinkFailure
+        # values (record, compact error text) - never exception
+        # objects.
+        self.sink_failure_capacity = sink_failure_capacity
+        self._sink_failure_lock = threading.Lock()
+        self._sink_failures = []
+        self._sink_failure_total = 0
+        self._sink_failure_dropped = 0
 
         self.previous_states = {}
         self.last_event_times = {}
@@ -127,9 +184,115 @@ class MonitoringEngine:
             confidence=confidence,
             face_count=face_count
         )
+        # Structured handoff (Stage 8.3-K): only after the CSV
+        # write succeeds. The record is built once here, so a
+        # later retry of this same record keeps the same id and
+        # occurred_at. A sink failure is observable and never
+        # changes the CSV result: the episode still counts as
+        # recorded for CSV (recorded_events) purposes, and the
+        # failure is stored in the bounded failure store plus
+        # printed. It never claims database persistence.
+        if self.event_sink is not None:
+            record = StructuredEventRecord(
+                id=str(uuid.uuid4()),
+                event_type=event_type,
+                description=description,
+                confidence=confidence,
+                face_count=face_count,
+                occurred_at=datetime.now(timezone.utc),
+            )
+            try:
+                self.event_sink.emit(record)
+            except Exception as error:
+                self._retain_sink_failure(record, error)
         self.last_event_times[event_type] = now
         self.previous_states[event_type] = True
         return True
+
+    def _retain_sink_failure(self, record, error):
+        """Store one failed handoff, or count it as dropped.
+
+        Called from the frame loop after a successful CSV write.
+        Never blocks: it only takes the store lock briefly. When
+        the store is full the new failure is not retained and no
+        older failure is removed. The dropped counter grows and a
+        printed warning names the dropped record ID. Only compact
+        error text is kept, never the exception object.
+
+        ``sink_failure_total`` counts every failed handoff,
+        including dropped ones. Retained plus dropped therefore
+        never exceeds the total.
+        """
+        error_description = f"{type(error).__name__}: {error}"
+        dropped_id = None
+        with self._sink_failure_lock:
+            self._sink_failure_total += 1
+            if len(self._sink_failures) < self.sink_failure_capacity:
+                self._sink_failures.append(
+                    SinkFailure(record, error_description))
+            else:
+                self._sink_failure_dropped += 1
+                dropped_id = record.id
+        print(
+            "[MONITOR] Structured event handoff failed. "
+            f"event_type={record.event_type} "
+            f"error={error_description}"
+        )
+        if dropped_id is not None:
+            print(
+                "[MONITOR] WARNING: structured event failure could "
+                "not be retained because the failure store is full. "
+                f"event_type={record.event_type} id={dropped_id} "
+                f"dropped_total={self.sink_failure_dropped_count}"
+            )
+
+    def snapshot_sink_failures(self):
+        """Return a copy of the retained failures, oldest first.
+
+        Each item is a SinkFailure(record, error_description)
+        with the original immutable record. The store is not
+        changed. Safe to call while the frame loop appends.
+        """
+        with self._sink_failure_lock:
+            return list(self._sink_failures)
+
+    def acknowledge_sink_failures(self, records):
+        """Remove acknowledged failures by canonical event ID.
+
+        ``records`` is normally the records from a snapshot, but
+        any object with an ``id`` attribute works. Only records
+        still retained are removed. Unknown IDs and repeated
+        acknowledgement change nothing and remove nothing extra.
+        Returns the number of entries removed.
+        """
+        ids = {record.id for record in records}
+        if not ids:
+            return 0
+        with self._sink_failure_lock:
+            before = len(self._sink_failures)
+            self._sink_failures = [
+                failure for failure in self._sink_failures
+                if failure.record.id not in ids
+            ]
+            return before - len(self._sink_failures)
+
+    @property
+    def sink_failure_total_count(self):
+        """All failed handoffs ever seen, dropped ones included."""
+        with self._sink_failure_lock:
+            return self._sink_failure_total
+
+    @property
+    def sink_failure_dropped_count(self):
+        """Failed handoffs not retained because the store was full."""
+        with self._sink_failure_lock:
+            return self._sink_failure_dropped
+
+    @property
+    def retained_sink_failure_count(self):
+        """Failures currently held in the store."""
+        with self._sink_failure_lock:
+            return len(self._sink_failures)
 
     def _log_event_if_changed(self, event_type, active, description,
                               face_count, confidence=None):

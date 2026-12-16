@@ -1,0 +1,17 @@
+# Existing computer-vision stack (verified against backend/.venv)
+mediapipe==0.10.21
+opencv-contrib-python==4.11.0.86
+numpy==1.26.4
+
+# API layer (Stage 8.3-B)
+fastapi==0.168.1
+uvicorn==0.57.0
+
+# Database layer (Stage 8.3-E1)
+SQLAlchemy==2.1.10
+alembic==1.20.1
+psycopg[binary]==3.3.10
+
+# Authentication (Stage 8.4-D)
+argon2-cffi==25.1.0
+PyJWT==2.15.1

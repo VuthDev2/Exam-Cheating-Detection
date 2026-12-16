@@ -1,0 +1,17 @@
+"""Auth schemas."""
+
+from pydantic import BaseModel, Field
+
+from api.schemas.user import UserRead
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=1)
+    password: str = Field(min_length=1)
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user: UserRead

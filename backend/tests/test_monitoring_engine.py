@@ -1,5 +1,9 @@
 import math
+import threading
 import unittest
+import uuid
+from dataclasses import FrozenInstanceError
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import cv2
@@ -8,7 +12,11 @@ from monitoring.head_pose_detector import (
     CalibrationState,
     HeadPoseDetector
 )
-from monitoring.monitoring_engine import MonitoringEngine
+from monitoring.event_record import SinkFailure, StructuredEventRecord
+from monitoring.monitoring_engine import (
+    DEFAULT_SINK_FAILURE_CAPACITY,
+    MonitoringEngine,
+)
 
 
 class StubPoseDetector(HeadPoseDetector):
@@ -89,6 +97,31 @@ class StubGazeDetector:
 
     def close(self):
         pass
+
+
+class RecordingSink:
+    """Stage 8.3-K sink: records every emitted structured record."""
+
+    def __init__(self, order=None):
+        self.records = []
+        self.order = order
+
+    def emit(self, record):
+        self.records.append(record)
+        if self.order is not None:
+            self.order.append("sink")
+
+
+class FailingSink:
+    """Stage 8.3-K sink: accepts nothing, raises on every emit."""
+
+    def __init__(self, error=None):
+        self.error = error or RuntimeError("sink unavailable")
+        self.attempts = []
+
+    def emit(self, record):
+        self.attempts.append(record)
+        raise self.error
 
 
 class StubEventLogger:
@@ -1902,6 +1935,594 @@ class EngineCleanupTests(EngineTestCase):
         self.assertEqual(log, ["face"])
         self.assertEqual(head.close_calls, 0)
         self.assertEqual(gaze.close_calls, 0)
+
+
+class FailingConstructorStub:
+    """Stand-in whose constructor always fails."""
+
+    def __init__(self):
+        raise RuntimeError("constructor failed")
+
+
+class PartialConstructionCleanupTests(EngineTestCase):
+    """Stage 8.3-C: a failed detector constructor closes earlier ones."""
+
+    def make_close_stub(self, log, name, error=None):
+        stub = CleanupStub(name, log, error)
+        return stub
+
+    def test_first_constructor_failure_closes_nothing(self):
+        log = []
+        head = self.make_close_stub(log, "head")
+        gaze = self.make_close_stub(log, "gaze")
+        with patch(
+            "monitoring.monitoring_engine.FaceDetector",
+            FailingConstructorStub,
+        ):
+            with self.assertRaises(RuntimeError) as caught:
+                MonitoringEngine(
+                    head_pose_detector=head,
+                    gaze_detector=gaze,
+                    event_logger=self.logger,
+                )
+        self.assertEqual(str(caught.exception), "constructor failed")
+        self.assertEqual(log, [])
+        self.assertEqual(head.close_calls, 0)
+        self.assertEqual(gaze.close_calls, 0)
+
+    def test_second_constructor_failure_closes_first_detector(self):
+        log = []
+        face = self.make_close_stub(log, "face")
+        gaze = self.make_close_stub(log, "gaze")
+        with patch(
+            "monitoring.monitoring_engine.HeadPoseDetector",
+            FailingConstructorStub,
+        ):
+            with self.assertRaises(RuntimeError) as caught:
+                # Engine calls start_calibration() only after all
+                # detectors exist, so a failing head constructor
+                # never reaches the stub's missing methods.
+                MonitoringEngine(
+                    face_detector=face,
+                    gaze_detector=gaze,
+                    event_logger=self.logger,
+                )
+        self.assertEqual(str(caught.exception), "constructor failed")
+        self.assertEqual(log, ["face"])
+        self.assertEqual(face.close_calls, 1)
+        self.assertEqual(gaze.close_calls, 0)
+
+    def test_third_constructor_failure_closes_both_earlier_detectors(self):
+        log = []
+        face = self.make_close_stub(log, "face")
+        head = self.make_close_stub(log, "head")
+        with patch(
+            "monitoring.monitoring_engine.GazeDetector",
+            FailingConstructorStub,
+        ):
+            with self.assertRaises(RuntimeError) as caught:
+                MonitoringEngine(
+                    face_detector=face,
+                    head_pose_detector=head,
+                    event_logger=self.logger,
+                )
+        self.assertEqual(str(caught.exception), "constructor failed")
+        self.assertEqual(log, ["face", "head"])
+        self.assertEqual(face.close_calls, 1)
+        self.assertEqual(head.close_calls, 1)
+
+    def test_cleanup_failure_still_closes_rest_and_reraises_original(self):
+        log = []
+        face = self.make_close_stub(
+            log, "face", RuntimeError("face close failed"))
+        head = self.make_close_stub(log, "head")
+        with patch(
+            "monitoring.monitoring_engine.GazeDetector",
+            FailingConstructorStub,
+        ):
+            with self.assertRaises(RuntimeError) as caught:
+                MonitoringEngine(
+                    face_detector=face,
+                    head_pose_detector=head,
+                    event_logger=self.logger,
+                )
+        # The original constructor error wins, not the cleanup error.
+        self.assertEqual(str(caught.exception), "constructor failed")
+        self.assertEqual(log, ["face", "head"])
+        self.assertEqual(head.close_calls, 1)
+
+    def test_successful_construction_builds_all_detectors(self):
+        log = []
+        face = self.make_close_stub(log, "face")
+        head = self.make_close_stub(log, "head")
+        gaze = self.make_close_stub(log, "gaze")
+        engine = MonitoringEngine(
+            face_detector=face,
+            head_pose_detector=head,
+            gaze_detector=gaze,
+            event_logger=self.logger,
+        )
+        self.assertIs(engine.face_detector, face)
+        self.assertIs(engine.head_pose_detector, head)
+        self.assertIs(engine.gaze_detector, gaze)
+        self.assertIs(engine.event_logger, self.logger)
+        self.assertFalse(engine._closed)
+        agents_order = engine.previous_states
+        self.assertIn("HEAD_ORIENTATION_CHANGE", agents_order)
+        self.assertEqual(log, [])
+
+
+class StructuredEventRecordSinkTests(EngineTestCase):
+    """Stage 8.3-K: structured record handoff after a CSV write."""
+
+    TWO_FACES = [
+        {"bbox": (0, 0, 10, 10), "confidence": 0.9},
+        {"bbox": (20, 0, 30, 10), "confidence": 0.8},
+    ]
+
+    def make_engine_with_sink(self, sink):
+        return MonitoringEngine(
+            face_detector=self.faces,
+            head_pose_detector=self.pose_detector,
+            gaze_detector=self.gaze,
+            event_logger=self.logger,
+            event_sink=sink,
+            head_movement_threshold=25.0,
+        )
+
+    def assert_record_shape(self, record):
+        self.assertIsInstance(record, StructuredEventRecord)
+        self.assertIsInstance(record.id, str)
+        self.assertEqual(str(uuid.UUID(record.id)), record.id)
+        self.assertIsNotNone(record.occurred_at.tzinfo)
+        self.assertEqual(record.occurred_at.utcoffset(), timedelta(0))
+        self.assertEqual(record.occurred_at.tzinfo, timezone.utc)
+
+    def test_no_sink_engine_behaves_as_before(self):
+        self.assertIsNone(self.engine.event_sink)
+        self.assertEqual(self.engine.snapshot_sink_failures(), [])
+        self.assertEqual(self.engine.sink_failure_total_count, 0)
+        self.assertEqual(self.engine.sink_failure_dropped_count, 0)
+        self.assertEqual(self.engine.retained_sink_failure_count, 0)
+        self.faces.faces = []
+        observations = self.engine.process_frame(self.frame())
+        self.assertEqual(observations["recorded_events"], ["NO_FACE_DETECTED"])
+        self.assertEqual(len(self.logger.events), 1)
+        self.assertEqual(self.engine.snapshot_sink_failures(), [])
+
+    def test_no_face_record_matches_csv_event(self):
+        sink = RecordingSink()
+        engine = self.make_engine_with_sink(sink)
+        self.faces.faces = []
+        engine.process_frame(self.frame())
+        self.assertEqual(len(sink.records), 1)
+        record = sink.records[0]
+        self.assert_record_shape(record)
+        self.assertEqual(record.event_type, "NO_FACE_DETECTED")
+        self.assertEqual(record.description, "No face detected in the camera frame.")
+        self.assertIsNone(record.confidence)
+        self.assertEqual(record.face_count, 0)
+        csv_event = self.logger.events[0]
+        self.assertEqual(record.event_type, csv_event["event_type"])
+        self.assertEqual(record.description, csv_event["description"])
+        self.assertEqual(record.confidence, csv_event["confidence"])
+        self.assertEqual(record.face_count, csv_event["face_count"])
+
+    def test_multiple_faces_record(self):
+        sink = RecordingSink()
+        engine = self.make_engine_with_sink(sink)
+        self.faces.faces = list(self.TWO_FACES)
+        engine.process_frame(self.frame())
+        self.assertEqual(len(sink.records), 1)
+        record = sink.records[0]
+        self.assert_record_shape(record)
+        self.assertEqual(record.event_type, "MULTIPLE_FACES")
+        self.assertEqual(record.description, "Multiple faces detected in the camera frame.")
+        self.assertIsNone(record.confidence)
+        self.assertEqual(record.face_count, 2)
+
+    def test_head_orientation_record(self):
+        sink = RecordingSink()
+        engine = self.make_engine_with_sink(sink)
+        # Calibrate with this engine, then turn.
+        self.set_pose(yaw=0.0)
+        for _ in range(30):
+            engine.process_frame(self.frame())
+        self.assertTrue(engine.is_calibrated)
+        sink.records.clear()
+        self.logger.events.clear()
+        self.set_pose(yaw=50.0)
+        observations = engine.process_frame(self.frame())
+        self.assertEqual(observations["recorded_events"], ["HEAD_ORIENTATION_CHANGE"])
+        self.assertEqual(len(sink.records), 1)
+        record = sink.records[0]
+        self.assert_record_shape(record)
+        self.assertEqual(record.event_type, "HEAD_ORIENTATION_CHANGE")
+        self.assertEqual(record.description, "Head orientation is outside the configured range.")
+        self.assertIsNone(record.confidence)
+        self.assertEqual(record.face_count, 1)
+
+    def test_distinct_events_have_unique_ids(self):
+        sink = RecordingSink()
+        engine = self.make_engine_with_sink(sink)
+        self.faces.faces = []
+        engine.process_frame(self.frame())
+        self.faces.faces = list(self.TWO_FACES)
+        engine.process_frame(self.frame())
+        self.assertEqual(len(sink.records), 2)
+        self.assertNotEqual(sink.records[0].id, sink.records[1].id)
+        for record in sink.records:
+            self.assert_record_shape(record)
+
+    def test_csv_write_precedes_sink_delivery(self):
+        order = []
+        original_log = self.logger.log_event
+
+        def recording_log(*args, **kwargs):
+            result = original_log(*args, **kwargs)
+            order.append("csv")
+            return result
+
+        sink = RecordingSink(order=order)
+        engine = self.make_engine_with_sink(sink)
+        self.logger.log_event = recording_log
+        self.faces.faces = []
+        engine.process_frame(self.frame())
+        self.assertEqual(order, ["csv", "sink"])
+
+    def test_csv_failure_emits_no_record_and_no_failure_entry(self):
+        sink = RecordingSink()
+        engine = self.make_engine_with_sink(sink)
+
+        def failing_logger(**kwargs):
+            raise OSError("disk write failed")
+
+        self.faces.faces = []
+        with patch.object(self.logger, "log_event", side_effect=failing_logger):
+            observations = engine.process_frame(self.frame())
+        self.assertEqual(sink.records, [])
+        self.assertEqual(engine.snapshot_sink_failures(), [])
+        self.assertEqual(engine.sink_failure_total_count, 0)
+        self.assertEqual(engine.retained_sink_failure_count, 0)
+        self.assertEqual(observations["recorded_events"], [])
+        self.assertNotIn("NO_FACE_DETECTED", engine.last_event_times)
+        # Retry on a later eligible frame emits exactly one record.
+        engine.process_frame(self.frame())
+        self.assertEqual(len(sink.records), 1)
+        self.assertEqual(sink.records[0].event_type, "NO_FACE_DETECTED")
+
+    def test_sink_failure_is_observable_and_csv_still_recorded(self):
+        error = RuntimeError("sink unavailable")
+        sink = FailingSink(error)
+        engine = self.make_engine_with_sink(sink)
+        self.faces.faces = []
+        with patch("builtins.print") as printer:
+            observations = engine.process_frame(self.frame())
+        # CSV succeeded and is not retroactively described as failed.
+        self.assertEqual(len(self.logger.events), 1)
+        self.assertEqual(observations["recorded_events"], ["NO_FACE_DETECTED"])
+        self.assertTrue(engine.previous_states.get("NO_FACE_DETECTED"))
+        self.assertIn("NO_FACE_DETECTED", engine.last_event_times)
+        # Failure is observable, paired with the exact record.
+        # Stage 8.3-K2: only compact error text is retained.
+        failures = engine.snapshot_sink_failures()
+        self.assertEqual(len(failures), 1)
+        record = failures[0].record
+        self.assertEqual(
+            failures[0].error_description, "RuntimeError: sink unavailable")
+        self.assert_record_shape(record)
+        self.assertEqual(record.event_type, "NO_FACE_DETECTED")
+        self.assertEqual(sink.attempts, [record])
+        printed = " ".join(str(c) for c in printer.call_args_list)
+        self.assertIn("Structured event handoff failed", printed)
+        self.assertIn("NO_FACE_DETECTED", printed)
+        # No database persistence is claimed by the record itself.
+        self.assertEqual(set(record.to_dict()), {"id", "event_type", "description", "confidence", "face_count", "occurred_at"})
+
+    def test_sink_failure_not_retried_as_new_record(self):
+        sink = FailingSink()
+        engine = self.make_engine_with_sink(sink)
+        self.faces.faces = []
+        with patch("builtins.print"):
+            engine.process_frame(self.frame())
+            # Episode already reported for CSV: no duplicate emit.
+            engine.process_frame(self.frame())
+        self.assertEqual(len(sink.attempts), 1)
+        self.assertEqual(len(engine.snapshot_sink_failures()), 1)
+        self.assertEqual(engine.sink_failure_total_count, 1)
+        self.assertEqual(len(self.logger.events), 1)
+
+    def test_record_is_frozen_and_retry_keeps_identity(self):
+        occurred = datetime(2026, 12, 15, 10, 0, tzinfo=timezone.utc)
+        record = StructuredEventRecord(
+            id=str(uuid.uuid4()), event_type="NO_FACE_DETECTED",
+            description="No face detected in the camera frame.",
+            confidence=None, face_count=0, occurred_at=occurred,
+        )
+        with self.assertRaises(FrozenInstanceError):
+            record.event_type = "MULTIPLE_FACES"
+        retry_dict = record.to_dict()
+        self.assertEqual(retry_dict["id"], record.id)
+        self.assertEqual(retry_dict["occurred_at"], occurred)
+
+    def test_record_rejects_noncanonical_id_and_naive_time(self):
+        occurred = datetime.now(timezone.utc)
+        with self.assertRaises(ValueError):
+            StructuredEventRecord(
+                id=str(uuid.uuid4()).upper(), event_type="NO_FACE_DETECTED",
+                description="d", confidence=None, face_count=0,
+                occurred_at=occurred,
+            )
+        with self.assertRaises(ValueError):
+            StructuredEventRecord(
+                id=str(uuid.uuid4()), event_type="NO_FACE_DETECTED",
+                description="d", confidence=None, face_count=0,
+                occurred_at=datetime(2026, 12, 15, 10, 0),
+            )
+
+    def test_cooldown_still_suppresses_duplicate_records(self):
+        sink = RecordingSink()
+        engine = self.make_engine_with_sink(sink)
+        clock = patch("monitoring.monitoring_engine.time.monotonic").start()
+        self.addCleanup(patch.stopall)
+        clock.return_value = 100.0
+        self.faces.faces = []
+        engine.process_frame(self.frame())
+        self.assertEqual(len(sink.records), 1)
+        clock.return_value = 101.0
+        self.faces.faces = [{"bbox": (0, 0, 10, 10), "confidence": 0.9}]
+        self.set_pose()
+        engine.process_frame(self.frame())
+        clock.return_value = 102.0
+        self.faces.faces = []
+        engine.process_frame(self.frame())
+        self.assertEqual(len(sink.records), 1)
+        self.assertEqual(len(self.logger.events), 1)
+        clock.return_value = 105.0
+        engine.process_frame(self.frame())
+        self.assertEqual(len(sink.records), 2)
+        self.assertEqual(len(self.logger.events), 2)
+        self.assertNotEqual(sink.records[0].id, sink.records[1].id)
+
+
+
+class BoundedSinkFailureStoreTests(EngineTestCase):
+    """Stage 8.3-K2: bounded, thread-safe failure storage."""
+
+    def make_engine(self, sink, capacity=256):
+        return MonitoringEngine(
+            face_detector=self.faces,
+            head_pose_detector=self.pose_detector,
+            gaze_detector=self.gaze,
+            event_logger=self.logger,
+            event_sink=sink,
+            sink_failure_capacity=capacity,
+            head_movement_threshold=25.0,
+            cooldown_seconds=0.0,
+        )
+
+    def make_records(self, count):
+        return [
+            StructuredEventRecord(
+                id=str(uuid.uuid4()),
+                event_type="NO_FACE_DETECTED",
+                description="No face detected in the camera frame.",
+                confidence=None, face_count=0,
+                occurred_at=datetime.now(timezone.utc),
+            )
+            for _ in range(count)
+        ]
+
+    def retain(self, engine, records, message="sink down"):
+        for record in records:
+            engine._retain_sink_failure(record, RuntimeError(message))
+
+    def test_failure_retained_with_original_record(self):
+        engine = self.make_engine(FailingSink(), capacity=4)
+        records = self.make_records(1)
+        with patch("builtins.print"):
+            self.retain(engine, records)
+        failures = engine.snapshot_sink_failures()
+        self.assertEqual(len(failures), 1)
+        self.assertIs(failures[0].record, records[0])
+        self.assertEqual(failures[0].record.id, records[0].id)
+        self.assertEqual(failures[0].error_description, "RuntimeError: sink down")
+        self.assertIsInstance(failures[0], SinkFailure)
+
+    def test_snapshot_returns_copy_and_does_not_remove(self):
+        engine = self.make_engine(FailingSink(), capacity=4)
+        records = self.make_records(2)
+        with patch("builtins.print"):
+            self.retain(engine, records)
+        first = engine.snapshot_sink_failures()
+        second = engine.snapshot_sink_failures()
+        self.assertEqual(first, second)
+        self.assertEqual(len(engine.snapshot_sink_failures()), 2)
+        self.assertEqual(engine.retained_sink_failure_count, 2)
+        # Mutating the returned copy cannot reach the store.
+        first.clear()
+        first.append("junk")
+        self.assertEqual(len(engine.snapshot_sink_failures()), 2)
+
+    def test_acknowledge_removes_only_matching_ids(self):
+        engine = self.make_engine(FailingSink(), capacity=4)
+        records = self.make_records(3)
+        with patch("builtins.print"):
+            self.retain(engine, records)
+        removed = engine.acknowledge_sink_failures([records[1]])
+        self.assertEqual(removed, 1)
+        remaining = [f.record.id for f in engine.snapshot_sink_failures()]
+        self.assertEqual(remaining, [records[0].id, records[2].id])
+
+    def test_repeated_acknowledgement_is_safe(self):
+        engine = self.make_engine(FailingSink(), capacity=4)
+        records = self.make_records(2)
+        with patch("builtins.print"):
+            self.retain(engine, records)
+        self.assertEqual(engine.acknowledge_sink_failures(records[:1]), 1)
+        self.assertEqual(engine.acknowledge_sink_failures(records[:1]), 0)
+        self.assertEqual(engine.acknowledge_sink_failures([]), 0)
+        self.assertEqual(engine.retained_sink_failure_count, 1)
+
+    def test_unknown_ids_remove_nothing(self):
+        engine = self.make_engine(FailingSink(), capacity=4)
+        records = self.make_records(2)
+        unknown = self.make_records(1)
+        with patch("builtins.print"):
+            self.retain(engine, records)
+        self.assertEqual(engine.acknowledge_sink_failures(unknown), 0)
+        remaining = [f.record.id for f in engine.snapshot_sink_failures()]
+        self.assertEqual(remaining, [r.id for r in records])
+
+    def test_storage_never_exceeds_capacity_and_never_drops_oldest(self):
+        engine = self.make_engine(FailingSink(), capacity=3)
+        records = self.make_records(5)
+        with patch("builtins.print"):
+            self.retain(engine, records)
+        retained = [f.record.id for f in engine.snapshot_sink_failures()]
+        self.assertEqual(retained, [r.id for r in records[:3]])
+        self.assertEqual(engine.retained_sink_failure_count, 3)
+
+    def test_overflow_increments_dropped_and_total_counters(self):
+        engine = self.make_engine(FailingSink(), capacity=2)
+        records = self.make_records(4)
+        with patch("builtins.print"):
+            self.retain(engine, records)
+        # Total includes dropped records.
+        self.assertEqual(engine.sink_failure_total_count, 4)
+        self.assertEqual(engine.sink_failure_dropped_count, 2)
+        self.assertEqual(engine.retained_sink_failure_count, 2)
+
+    def test_overflow_emits_visible_warning_with_dropped_id(self):
+        engine = self.make_engine(FailingSink(), capacity=1)
+        records = self.make_records(2)
+        with patch("builtins.print") as printer:
+            self.retain(engine, records)
+        printed = " ".join(str(c) for c in printer.call_args_list)
+        self.assertIn("could not be retained", printed)
+        self.assertIn(records[1].id, printed)
+        self.assertIn("dropped_total=1", printed)
+
+    def test_zero_capacity_retains_nothing_but_counts(self):
+        engine = self.make_engine(FailingSink(), capacity=0)
+        records = self.make_records(2)
+        with patch("builtins.print") as printer:
+            self.retain(engine, records)
+        self.assertEqual(engine.snapshot_sink_failures(), [])
+        self.assertEqual(engine.sink_failure_total_count, 2)
+        self.assertEqual(engine.sink_failure_dropped_count, 2)
+        printed = " ".join(str(c) for c in printer.call_args_list)
+        self.assertIn("could not be retained", printed)
+
+    def test_exception_objects_and_tracebacks_are_not_retained(self):
+        engine = self.make_engine(FailingSink(), capacity=4)
+        records = self.make_records(1)
+
+        def raise_and_catch():
+            try:
+                raise RuntimeError("boom")
+            except RuntimeError as error:
+                engine._retain_sink_failure(records[0], error)
+
+        with patch("builtins.print"):
+            raise_and_catch()
+        failure = engine.snapshot_sink_failures()[0]
+        self.assertIsInstance(failure.error_description, str)
+        self.assertEqual(failure.error_description, "RuntimeError: boom")
+        self.assertNotIsInstance(failure.error_description, BaseException)
+        self.assertFalse(hasattr(failure.error_description, "__traceback__"))
+        self.assertIs(failure.record, records[0])
+
+    def test_invalid_capacity_is_rejected(self):
+        for bad in (-1, 1.5, True, "10", None):
+            with self.subTest(capacity=bad):
+                with self.assertRaises(ValueError):
+                    self.make_engine(FailingSink(), capacity=bad)
+
+    def test_default_capacity_is_documented_and_bounded(self):
+        self.assertEqual(DEFAULT_SINK_FAILURE_CAPACITY, 256)
+        self.assertEqual(self.engine.sink_failure_capacity, 256)
+
+    def test_concurrent_append_snapshot_acknowledge_is_consistent(self):
+        # Deterministic: barriers release all threads together, and
+        # joins wait for completion. No sleeps, no timing races.
+        capacity = 40
+        engine = self.make_engine(FailingSink(), capacity=capacity)
+        total_a, total_b = 25, 25
+        records_a = self.make_records(total_a)
+        records_b = self.make_records(total_b)
+        start = threading.Barrier(3)
+        errors = []
+
+        def appender(records):
+            try:
+                start.wait(timeout=10)
+                for record in records:
+                    engine._retain_sink_failure(
+                        record, RuntimeError("sink down"))
+            except Exception as error:  # pragma: no cover
+                errors.append(error)
+
+        def reader():
+            try:
+                start.wait(timeout=10)
+                for _ in range(50):
+                    snap = engine.snapshot_sink_failures()
+                    ids = [f.record.id for f in snap]
+                    if len(ids) != len(set(ids)):
+                        errors.append(AssertionError("duplicate ids"))
+                    if len(ids) > capacity:
+                        errors.append(AssertionError("over capacity"))
+                    if snap:
+                        engine.acknowledge_sink_failures(
+                            [snap[0].record])
+            except Exception as error:  # pragma: no cover
+                errors.append(error)
+
+        threads = [
+            threading.Thread(target=appender, args=(records_a,)),
+            threading.Thread(target=appender, args=(records_b,)),
+            threading.Thread(target=reader),
+        ]
+        with patch("builtins.print"):
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(timeout=30)
+        self.assertEqual(errors, [])
+        for thread in threads:
+            self.assertFalse(thread.is_alive())
+        retained = engine.retained_sink_failure_count
+        dropped = engine.sink_failure_dropped_count
+        total = engine.sink_failure_total_count
+        self.assertEqual(total, total_a + total_b)
+        self.assertGreaterEqual(retained, 0)
+        self.assertLessEqual(retained, capacity)
+        # Every failure is either retained/acknowledged or dropped.
+        # Acknowledged entries are gone, so retained + dropped
+        # must be <= total, and dropped matches the counter rule:
+        # retained never exceeded capacity at any append.
+        self.assertLessEqual(retained + dropped, total)
+        snap_ids = [f.record.id for f in engine.snapshot_sink_failures()]
+        self.assertEqual(len(snap_ids), retained)
+        self.assertEqual(len(set(snap_ids)), retained)
+
+    def test_process_frame_failures_use_bounded_store(self):
+        # End to end through process_frame with zero cooldown.
+        sink = FailingSink()
+        engine = self.make_engine(sink, capacity=2)
+        self.faces.faces = []
+        with patch("builtins.print"):
+            for _ in range(3):
+                engine.process_frame(self.frame())
+                self.faces.faces = [{"bbox": (0, 0, 10, 10), "confidence": 0.9}]
+                engine.process_frame(self.frame())
+                self.faces.faces = []
+        # 3 failed handoffs. Capacity 2 keeps the first two.
+        self.assertEqual(engine.sink_failure_total_count, 3)
+        self.assertEqual(engine.sink_failure_dropped_count, 1)
+        self.assertEqual(engine.retained_sink_failure_count, 2)
+        self.assertEqual(len(self.logger.events), 3)
 
 
 if __name__ == "__main__":

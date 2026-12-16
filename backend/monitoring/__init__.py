@@ -5,5 +5,6 @@ __all__ = [
     "head_pose_detector",
     "gaze_detector",
     "event_logger",
+    "event_record",
     "monitoring_engine",
 ]
