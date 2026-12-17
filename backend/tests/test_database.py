@@ -98,7 +98,10 @@ class HealthRouteTests(unittest.TestCase):
             paths,
             [
                 "/api/v1/auth/login",
+                "/api/v1/auth/logout",
                 "/api/v1/auth/me",
+                "/api/v1/auth/sessions",
+                "/api/v1/auth/sessions/{session_id}",
                 "/api/v1/exam-sessions",
                 "/api/v1/exam-sessions/{session_id}",
                 "/api/v1/exam-sessions/{session_id}/join",
@@ -114,6 +117,7 @@ class HealthRouteTests(unittest.TestCase):
                 "/api/v1/monitoring-sessions/{monitoring_session_id}",
                 "/api/v1/monitoring-sessions/{monitoring_session_id}/events",
                 "/api/v1/monitoring-sessions/{monitoring_session_id}/reviews",
+                "/api/v1/monitoring-sessions/{monitoring_session_id}/stop",
                 "/api/v1/participants/{participant_id}",
                 "/api/v1/users",
                 "/api/v1/users/{user_id}",

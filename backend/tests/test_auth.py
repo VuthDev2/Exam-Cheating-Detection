@@ -16,7 +16,7 @@ from sqlalchemy.pool import StaticPool
 import api.dependencies as dependencies
 from api.config import Settings
 from api.main import create_app
-from api.models import Base, User
+from api.models import AuthSession, Base, User
 from api.security import (
     create_access_token,
     decode_access_token,
@@ -286,8 +286,17 @@ class AuthIntegrationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
 
     def test_role_read_from_database(self):
+        session = self.Session()
+        auth_session = AuthSession(
+            user_id=self.user_id,
+            expires_at=datetime.now(timezone.utc)
+            + timedelta(minutes=60))
+        session.add(auth_session)
+        session.commit()
+        session_id = auth_session.id
+        session.close()
         token = create_access_token(
-            subject=self.user_id, secret=SECRET)
+            subject=self.user_id, secret=SECRET, jti=session_id)
         # Change role in DB after token issuance.
         session = self.Session()
         user = session.get(User, self.user_id)
@@ -302,8 +311,17 @@ class AuthIntegrationTests(unittest.TestCase):
         self.assertEqual(response.json()["role"], "supervisor")
 
     def test_password_hash_absent_from_me(self):
+        session = self.Session()
+        auth_session = AuthSession(
+            user_id=self.user_id,
+            expires_at=datetime.now(timezone.utc)
+            + timedelta(minutes=60))
+        session.add(auth_session)
+        session.commit()
+        session_id = auth_session.id
+        session.close()
         token = create_access_token(
-            subject=self.user_id, secret=SECRET)
+            subject=self.user_id, secret=SECRET, jti=session_id)
         response = asgi_request(
             self.app, "GET", "/api/v1/auth/me",
             headers={"Authorization": "Bearer " + token})
@@ -326,3 +344,87 @@ class AuthIntegrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LoginRateLimitTests(unittest.TestCase):
+
+    def setUp(self):
+        self.engine = make_engine()
+        self.Session = sessionmaker(
+            bind=self.engine, expire_on_commit=False)
+        self.session = self.Session()
+        self.user_id = str(uuid.uuid4())
+        self.session.add(User(
+            id=self.user_id, email="student@example.com",
+            full_name="Student", password_hash=hash_password("password123"),
+            role="student", status="active"))
+        self.session.commit()
+        self.session.close()
+
+        self._orig_engine = dependencies._engine
+        self._orig_factory = dependencies._session_factory
+        dependencies._engine = None
+        dependencies._session_factory = self.Session
+
+        self.app = create_app(Settings(
+            app_name="Rate Limit Test API", api_prefix="/api/v1",
+            jwt_secret=SECRET,
+            login_rate_limit_window_seconds=60,
+            login_rate_limit_max_attempts_per_ip=100,
+            login_rate_limit_max_attempts_per_account=2))
+
+    def tearDown(self):
+        dependencies._engine = self._orig_engine
+        dependencies._session_factory = self._orig_factory
+        self.engine.dispose()
+
+    def _login(self, email, password):
+        return asgi_request(
+            self.app, "POST", "/api/v1/auth/login",
+            json_body={"email": email, "password": password})
+
+    def test_repeated_failures_are_rate_limited(self):
+        self.assertEqual(
+            self._login("student@example.com", "wrong").status_code, 401)
+        self.assertEqual(
+            self._login("student@example.com", "wrong").status_code, 401)
+        response = self._login("student@example.com", "wrong")
+        self.assertEqual(response.status_code, 429)
+        self.assertIn("retry-after", response.headers)
+
+    def test_unknown_email_is_rate_limited(self):
+        self.assertEqual(
+            self._login("nobody@example.com", "wrong").status_code, 401)
+        self.assertEqual(
+            self._login("nobody@example.com", "wrong").status_code, 401)
+        self.assertEqual(
+            self._login("nobody@example.com", "wrong").status_code, 429)
+
+    def test_successful_login_resets_account_counter(self):
+        self.assertEqual(
+            self._login("student@example.com", "wrong").status_code, 401)
+        self.assertEqual(
+            self._login("student@example.com", "password123").status_code, 200)
+        # Counter was reset, so one more failure is allowed.
+        self.assertEqual(
+            self._login("student@example.com", "wrong").status_code, 401)
+
+    def test_different_accounts_have_separate_limits(self):
+        self.session = self.Session()
+        self.session.add(User(
+            id=str(uuid.uuid4()), email="other@example.com",
+            full_name="Other", password_hash=hash_password("password123"),
+            role="student", status="active"))
+        self.session.commit()
+        self.session.close()
+
+        self.assertEqual(
+            self._login("student@example.com", "wrong").status_code, 401)
+        self.assertEqual(
+            self._login("student@example.com", "wrong").status_code, 401)
+        self.assertEqual(
+            self._login("student@example.com", "wrong").status_code, 429)
+
+        # Other account is not blocked.
+        self.assertEqual(
+            self._login("other@example.com", "wrong").status_code, 401)

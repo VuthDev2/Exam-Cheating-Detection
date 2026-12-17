@@ -16,9 +16,11 @@ from sqlalchemy.orm import sessionmaker
 
 import api.models as models
 from api.models import (
+    AuthSession,
     Base,
     Exam,
     ExamSession,
+    LoginAttempt,
     MonitoringEvent,
     MonitoringSession,
     Participant,
@@ -27,8 +29,8 @@ from api.models import (
 )
 
 ALL_MODELS = [
-    User, Exam, ExamSession, Participant, MonitoringSession,
-    MonitoringEvent, SupervisorReview,
+    User, AuthSession, Exam, ExamSession, Participant, MonitoringSession,
+    MonitoringEvent, SupervisorReview, LoginAttempt,
 ]
 
 
@@ -42,16 +44,16 @@ def constraint_names(table, kind):
 class ModelImportTests(unittest.TestCase):
 
     def test_all_seven_models_import_and_register(self):
-        self.assertEqual(len(ALL_MODELS), 7)
+        self.assertEqual(len(ALL_MODELS), 9)
         for model in ALL_MODELS:
             self.assertIn(model.__tablename__, Base.metadata.tables)
 
     def test_expected_table_names(self):
         names = {m.__tablename__ for m in ALL_MODELS}
         self.assertEqual(names, {
-            "users", "exams", "exam_sessions", "participants",
+            "users", "auth_sessions", "exams", "exam_sessions", "participants",
             "monitoring_sessions", "monitoring_events",
-            "supervisor_reviews",
+            "supervisor_reviews", "login_attempts",
         })
 
 
@@ -75,7 +77,7 @@ class ColumnTests(unittest.TestCase):
                     self.assertFalse(
                         col.type.as_uuid,
                         f"{model.__tablename__}.{col.name}")
-        self.assertEqual(checked, 16)
+        self.assertEqual(checked, 19)
 
     def test_fk_types_match_referenced_pk_types(self):
         for model in ALL_MODELS:
@@ -228,9 +230,9 @@ class SqliteMetadataTests(unittest.TestCase):
             inspector = sa_inspect(engine)
             tables = set(inspector.get_table_names())
             self.assertEqual(tables, {
-                "users", "exams", "exam_sessions", "participants",
+                "users", "auth_sessions", "exams", "exam_sessions", "participants",
                 "monitoring_sessions", "monitoring_events",
-                "supervisor_reviews",
+                "supervisor_reviews", "login_attempts",
             })
         finally:
             engine.dispose()

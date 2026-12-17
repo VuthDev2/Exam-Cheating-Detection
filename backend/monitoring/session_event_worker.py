@@ -258,6 +258,10 @@ class SessionEventWorker:
         monitoring_session_id,
         adapter,
         engine_factory,
+        worker_instance_id=None,
+        worker_generation=0,
+        status_reporter=None,
+        failure_callback=None,
         queue_capacity=DEFAULT_QUEUE_CAPACITY,
         max_batch_size=DEFAULT_MAX_BATCH_SIZE,
         max_attempts=DEFAULT_MAX_ATTEMPTS,
@@ -288,6 +292,11 @@ class SessionEventWorker:
 
         self.monitoring_session_id = monitoring_session_id
         self._adapter = adapter
+        self.worker_instance_id = worker_instance_id
+        self.worker_generation = int(worker_generation or 0)
+        self._status_reporter = status_reporter
+        self._failure_callback = failure_callback
+        self._delivery_failed = False
         self.queue_capacity = queue_capacity
         self.max_batch_size = max_batch_size
         self.max_attempts = max_attempts
@@ -356,6 +365,25 @@ class SessionEventWorker:
         with self._state_lock:
             self._state = state
 
+    def _report_status(self, expected_statuses, new_status, **kwargs):
+        reporter = self._status_reporter
+        if not callable(reporter):
+            return None
+        try:
+            return reporter(
+                tuple(expected_statuses), new_status, **kwargs
+            )
+        except Exception as error:
+            try:
+                print(
+                    "[MONITOR] Status synchronization failed. "
+                    f"session={self.monitoring_session_id} "
+                    f"error={type(error).__name__}: {error}"
+                )
+            except Exception:
+                pass
+            return None
+
     # -- lifecycle ----------------------------------------------------------
 
     def start(self):
@@ -388,6 +416,7 @@ class SessionEventWorker:
                 self._state = WorkerState.CREATED
                 raise
             self._delivery_thread_started = True
+        self._report_status(("connecting",), "calibrating")
 
     @property
     def sink(self):
@@ -459,6 +488,29 @@ class SessionEventWorker:
         except Exception as error:
             # Unexpected ordinary failure outside a batch handler.
             self._record_delivery_failure(error, None)
+        finally:
+            if (
+                not self._stop_requested.is_set()
+                and self._delivery_failed
+                and callable(self._failure_callback)
+            ):
+                try:
+                    self._failure_callback(
+                        {
+                            "monitoring_session_id": (
+                                self.monitoring_session_id
+                            ),
+                            "worker_instance_id": (
+                                self.worker_instance_id
+                            ),
+                            "worker_generation": (
+                                self.worker_generation
+                            ),
+                            "category": "unexpected_exit",
+                        }
+                    )
+                except Exception:
+                    pass
 
     def _run_delivery_loop(self):
         while True:
@@ -492,6 +544,7 @@ class SessionEventWorker:
         description = f"{type(error).__name__}: {error}"
         with self._state_lock:
             self._delivery_error = description
+            self._delivery_failed = True
         if batch:
             try:
                 self._dead.add(batch, error)
@@ -870,6 +923,10 @@ def build_session_worker(
     monitoring_session_id,
     adapter,
     *,
+    worker_instance_id=None,
+    worker_generation=0,
+    status_reporter=None,
+    failure_callback=None,
     event_logger=None,
     sink_failure_capacity=256,
     queue_capacity=DEFAULT_QUEUE_CAPACITY,
@@ -904,6 +961,10 @@ def build_session_worker(
         monitoring_session_id=monitoring_session_id,
         adapter=adapter,
         engine_factory=_factory,
+        worker_instance_id=worker_instance_id,
+        worker_generation=worker_generation,
+        status_reporter=status_reporter,
+        failure_callback=failure_callback,
         queue_capacity=queue_capacity,
         max_batch_size=max_batch_size,
         max_attempts=max_attempts,

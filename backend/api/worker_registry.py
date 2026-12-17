@@ -5,6 +5,7 @@ not own worker queue, persistence, or engine behavior; it only
 coordinates registration, lookup, and shutdown.
 """
 
+import queue
 import threading
 import time
 from dataclasses import dataclass, field
@@ -21,6 +22,10 @@ class WorkerNotFoundError(KeyError):
 
 class WorkerShutdownError(RuntimeError):
     """Raised when a worker does not stop cleanly."""
+
+    def __init__(self, message, report=None):
+        super().__init__(message)
+        self.report = report or {}
 
 
 @dataclass
@@ -45,14 +50,33 @@ class ShutdownResult:
 class WorkerRegistry:
     """Thread-safe registry for one application instance."""
 
-    def __init__(self):
+    def __init__(self, failure_handler=None, on_worker_failure=None):
         self._lock = threading.Lock()
+        self._failure_handler = (
+            failure_handler if failure_handler is not None else on_worker_failure
+        )
+        self._failure_queue = queue.Queue()
+        self._failure_processed = set()
+        self._failure_inflight = set()
+        self._failure_failed = set()
+        self._failed_reports: dict = {}
+        self._failure_retry_counts: dict = {}
+        self._retry_lock = threading.Lock()
+        self._failure_processing = 0
+        self._failure_stop = threading.Event()
+        self._failure_thread = threading.Thread(
+            target=self._process_failure_reports,
+            name="worker-failure-processor",
+            daemon=True,
+        )
+        self._failure_thread.start()
         self._workers: dict[str, Any] = {}
         self._entries: dict[str, WorkerEntry] = {}
         self._reservations: set[str] = set()
         self._shutdown_failed: bool = False
         self._shutting_down: bool = False
         self._shutdown_complete: bool = False
+        self._watchdog = None
         # Concurrent startup coordination. One event per in-flight
         # startup attempt; waiters block on it with a bounded
         # timeout instead of polling.
@@ -71,15 +95,32 @@ class WorkerRegistry:
         with self._lock:
             return self._shutdown_complete
 
-    def begin_shutdown(self) -> None:
-        """Mark the registry as shutting down.
+    def mark_shutting_down(self) -> None:
+        """Mark the registry as shutting down without stopping reports.
 
-        New reservations are rejected after this call. In-progress
-        reservations and startups are handled by ``shutdown_all`` or
-        by the startup path itself.
+        New reservations are rejected after this call. The failure
+        processor keeps running so workers can still report during
+        shutdown.
         """
         with self._lock:
             self._shutting_down = True
+
+    def begin_shutdown(self) -> None:
+        """Mark shutting down and stop the failure processor.
+
+        Preserved for callers that expect the processor to stop.
+        ``shutdown_all`` uses ``mark_shutting_down`` first and stops
+        the processor only after workers and reports drain.
+        """
+        self.mark_shutting_down()
+        self.stop_failure_processor()
+
+    def stop_failure_processor(self, timeout: float = 2.0) -> None:
+        """Signal and join the failure-report processor."""
+        self._failure_stop.set()
+        thread = getattr(self, "_failure_thread", None)
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=timeout)
 
     def _best_effort_stop(self, worker: Any, timeout: float | None = None) -> None:
         stop_method = getattr(worker, "stop", None)
@@ -95,6 +136,354 @@ class WorkerRegistry:
                     stop_method()
         except Exception:
             pass
+
+    # -- failure reporting ------------------------------------------------
+
+    @property
+    def failure_handler(self):
+        return self._failure_handler
+
+    @failure_handler.setter
+    def failure_handler(self, handler):
+        self._failure_handler = handler
+
+    @property
+    def failure_callback(self):
+        return self._failure_handler
+
+    @failure_callback.setter
+    def failure_callback(self, handler):
+        self._failure_handler = handler
+
+    @property
+    def on_worker_failure(self):
+        return self._failure_handler
+
+    @on_worker_failure.setter
+    def on_worker_failure(self, handler):
+        self._failure_handler = handler
+
+    def set_failure_handler(self, handler):
+        self._failure_handler = handler
+        return handler
+
+    def set_failure_callback(self, handler):
+        return self.set_failure_handler(handler)
+
+    def _normalize_failure_report(self, *args, **kwargs):
+        report = {}
+        if args and isinstance(args[0], dict):
+            report.update(args[0])
+            args = args[1:]
+        if args:
+            report.setdefault("monitoring_session_id", args[0])
+        if len(args) > 1:
+            report.setdefault("worker_instance_id", args[1])
+        if len(args) > 2:
+            report.setdefault("worker_generation", args[2])
+        report.update(kwargs)
+        session_id = (
+            report.get("monitoring_session_id")
+            or report.get("session_id")
+            or report.get("id")
+        )
+        instance_id = (
+            report.get("worker_instance_id")
+            or report.get("instance_id")
+        )
+        generation = report.get("worker_generation")
+        if generation is None:
+            generation = report.get("generation")
+        category = (
+            report.get("category")
+            or report.get("reason")
+            or report.get("failure_category")
+            or "unexpected_exit"
+        )
+        normalized = {
+            "monitoring_session_id": session_id,
+            "worker_instance_id": instance_id,
+            "worker_generation": generation,
+            "category": category,
+        }
+        if "error" in report:
+            normalized["error"] = report["error"]
+        if "delivery_error" in report:
+            normalized["delivery_error"] = report["delivery_error"]
+        return normalized
+
+    def report_worker_failure(self, *args, **kwargs):
+        """Queue one unexpected-worker-failure report.
+
+        Returns True when the report is queued, False when it is a
+        duplicate for the same session, instance, and generation.
+        """
+        if self._failure_stop.is_set():
+            return False
+        report = self._normalize_failure_report(*args, **kwargs)
+        key = (
+            report.get("monitoring_session_id"),
+            report.get("worker_instance_id"),
+            report.get("worker_generation"),
+        )
+        with self._lock:
+            if key in self._failure_processed:
+                return False
+            if key in self._failure_inflight:
+                return False
+            self._failure_inflight.add(key)
+        self._failure_queue.put(report)
+        return True
+
+    # Aliases for callers that use different naming.
+    def report_failure(self, *args, **kwargs):
+        return self.report_worker_failure(*args, **kwargs)
+
+    def notify_worker_failure(self, *args, **kwargs):
+        return self.report_worker_failure(*args, **kwargs)
+
+    def worker_failed(self, *args, **kwargs):
+        return self.report_worker_failure(*args, **kwargs)
+
+    def record_worker_failure(self, *args, **kwargs):
+        return self.report_worker_failure(*args, **kwargs)
+
+    def _process_failure_reports(self):
+        max_attempts = 3
+        while True:
+            try:
+                report = self._failure_queue.get(timeout=0.1)
+            except queue.Empty:
+                if self._failure_stop.is_set():
+                    break
+                continue
+            except Exception as error:
+                try:
+                    print(
+                        "[MONITOR] Worker failure processor error: "
+                        f"{type(error).__name__}: {error}"
+                    )
+                except Exception:
+                    pass
+                continue
+
+            key = (
+                report.get("monitoring_session_id"),
+                report.get("worker_instance_id"),
+                report.get("worker_generation"),
+            )
+            with self._lock:
+                self._failure_processing += 1
+            success = False
+            last_error = None
+            try:
+                for attempt in range(max_attempts):
+                    try:
+                        handler = self._failure_handler
+                        if callable(handler):
+                            result = handler(report)
+                            if result == "failed" or result is False:
+                                raise RuntimeError(
+                                    "worker failure handler reported "
+                                    "failure"
+                                )
+                        success = True
+                        break
+                    except Exception as error:
+                        last_error = error
+                        try:
+                            print(
+                                "[MONITOR] Worker failure callback "
+                                f"failed (attempt {attempt + 1}): "
+                                f"{type(error).__name__}: {error}"
+                            )
+                        except Exception:
+                            pass
+                        if attempt < max_attempts - 1:
+                            try:
+                                time.sleep(0.05 * (attempt + 1))
+                            except Exception:
+                                pass
+            finally:
+                with self._lock:
+                    self._failure_processing -= 1
+                    self._failure_inflight.discard(key)
+                    if success:
+                        self._failure_processed.add(key)
+                        self._failure_failed.discard(key)
+                        self._failed_reports.pop(key, None)
+                    else:
+                        self._failure_failed.add(key)
+                        if report is not None:
+                            self._failed_reports[key] = report
+                try:
+                    self._failure_queue.task_done()
+                except ValueError:
+                    pass
+
+    def wait_for_failure_processing(self, timeout=5.0):
+        deadline = time.monotonic() + float(timeout)
+        while time.monotonic() < deadline:
+            with self._lock:
+                if (
+                    self._failure_queue.empty()
+                    and self._failure_processing == 0
+                ):
+                    return True
+            time.sleep(0.01)
+        return False
+
+    def drain_failure_reports(self, timeout=5.0):
+        return self.wait_for_failure_processing(timeout)
+
+    @property
+    def failure_processor_alive(self) -> bool:
+        thread = getattr(self, "_failure_thread", None)
+        return bool(
+            thread is not None and getattr(thread, "is_alive", lambda: False)()
+        )
+
+    @property
+    def failure_thread_alive(self) -> bool:
+        return self.failure_processor_alive
+
+    @property
+    def failed_failure_report_count(self) -> int:
+        with self._lock:
+            return len(self._failure_failed)
+
+    @property
+    def processed_failure_report_count(self) -> int:
+        with self._lock:
+            return len(self._failure_processed)
+
+    # -- dead worker reconciliation --------------------------------------
+
+    def reconcile_dead_workers(self):
+        """Queue failure reports for running entries with dead threads.
+
+        Only the current process registry is inspected. No database
+        access is performed. Entries that are not ``running`` are
+        ignored. Existing deduplication prevents duplicate reports.
+        """
+        with self._lock:
+            entries = list(self._entries.items())
+        queued = 0
+        for session_id, entry in entries:
+            if getattr(entry, "state", None) != "running":
+                continue
+            worker = getattr(entry, "worker", None)
+            if worker is None:
+                continue
+            if self._worker_thread_alive(worker):
+                continue
+            worker_instance_id = getattr(
+                worker, "worker_instance_id", None
+            )
+            worker_generation = getattr(
+                worker, "worker_generation", 0
+            )
+            reported = self.report_worker_failure(
+                monitoring_session_id=session_id,
+                worker_instance_id=worker_instance_id,
+                worker_generation=worker_generation,
+                category="unexpected_exit",
+            )
+            if reported:
+                queued += 1
+        return queued
+
+    def retry_failed_reports(self):
+        """Retry failed failure reports with bounded attempts.
+
+        Reports that already succeeded are never retried. Reports
+        currently in flight are skipped to avoid duplicate processing.
+        """
+        with self._retry_lock:
+            with self._lock:
+                candidates = list(self._failed_reports.items())
+            retried = 0
+            for key, report in candidates:
+                with self._lock:
+                    if key in self._failure_processed:
+                        self._failed_reports.pop(key, None)
+                        continue
+                    if key in self._failure_inflight:
+                        continue
+                    count = self._failure_retry_counts.get(key, 0)
+                    if count >= 3:
+                        continue
+                    self._failure_retry_counts[key] = count + 1
+                    self._failure_inflight.add(key)
+                self._failure_queue.put(report)
+                retried += 1
+            return retried
+
+    # Aliases.
+    def reconcile_failed_reports(self):
+        return self.retry_failed_reports()
+
+    def retry_failed_worker_reports(self):
+        return self.retry_failed_reports()
+
+    # -- watchdog ---------------------------------------------------------
+
+    @property
+    def watchdog(self):
+        return self._watchdog
+
+    @watchdog.setter
+    def watchdog(self, value):
+        self._watchdog = value
+
+    @property
+    def worker_watchdog(self):
+        return self._watchdog
+
+    @worker_watchdog.setter
+    def worker_watchdog(self, value):
+        self._watchdog = value
+
+    def start_watchdog(self, interval_seconds=None, **kwargs):
+        if self._watchdog is not None and getattr(
+            self._watchdog, "running", False
+        ):
+            return self._watchdog
+        interval = interval_seconds
+        if interval is None:
+            interval = kwargs.get("interval", 5.0)
+        if interval is None:
+            interval = kwargs.get("interval_seconds", 5.0)
+        watchdog = WorkerWatchdog(self, interval_seconds=interval)
+        watchdog.start()
+        self._watchdog = watchdog
+        return watchdog
+
+    def stop_watchdog(self, timeout=5.0):
+        watchdog = self._watchdog
+        if watchdog is not None:
+            watchdog.stop(timeout=timeout)
+        return True
+
+    @property
+    def watchdog_health(self) -> dict:
+        watchdog = self._watchdog
+        if watchdog is None:
+            return {
+                "running": False,
+                "started": False,
+                "stopped": True,
+                "last_success": None,
+                "last_error": None,
+            }
+        return watchdog.health()
+
+    @property
+    def watchdog_running(self) -> bool:
+        watchdog = self._watchdog
+        return bool(
+            watchdog is not None and getattr(watchdog, "running", False)
+        )
 
     # -- registration -----------------------------------------------------
 
@@ -310,6 +699,23 @@ class WorkerRegistry:
     def lookup(self, monitoring_session_id: str) -> Any | None:
         return self.get(monitoring_session_id)
 
+    def wait_for_startup(
+        self, monitoring_session_id: str, timeout: float = 5.0
+    ) -> bool:
+        """Wait for an in-progress startup to finish.
+
+        Returns True when startup completed or no startup is in
+        progress. Returns False when the wait times out.
+        """
+        with self._lock:
+            worker = self._workers.get(monitoring_session_id)
+            if worker is not None:
+                return True
+            event = self._startup_events.get(monitoring_session_id)
+        if event is None:
+            return True
+        return bool(event.wait(timeout=timeout))
+
     def get_entry(self, monitoring_session_id: str) -> WorkerEntry | None:
         """Return the authoritative lifecycle entry for a session."""
         with self._lock:
@@ -327,6 +733,21 @@ class WorkerRegistry:
 
     def get_worker_state(self, monitoring_session_id: str):
         return self.get_state(monitoring_session_id)
+
+    def worker_thread_alive(self, monitoring_session_id: str) -> bool:
+        """Return whether the registered worker's thread is alive.
+
+        A missing registry entry or a missing thread returns False.
+        Registry presence alone does not imply thread health.
+        """
+        with self._lock:
+            entry = self._entries.get(monitoring_session_id)
+            if entry is None or entry.state != "running":
+                return False
+            worker = getattr(entry, "worker", None)
+        if worker is None:
+            return False
+        return self._worker_thread_alive(worker)
 
     def __contains__(self, monitoring_session_id: str) -> bool:
         return self.get(monitoring_session_id) is not None
@@ -415,7 +836,8 @@ class WorkerRegistry:
 
         if not ok:
             raise WorkerShutdownError(
-                f"worker for {monitoring_session_id} did not stop cleanly: {report}"
+                f"worker for {monitoring_session_id} did not stop cleanly: {report}",
+                report=report,
             )
         return report
 
@@ -425,7 +847,7 @@ class WorkerRegistry:
     def shutdown_all(
         self, timeout: float | None = None
     ) -> ShutdownResult:
-        self.begin_shutdown()
+        self.mark_shutting_down()
 
         with self._lock:
             ids = list(self._workers.keys())
@@ -460,6 +882,14 @@ class WorkerRegistry:
                         "error": "worker never started",
                     }
                     failed.append(session_id)
+
+        # Drain queued failure reports while the processor is still
+        # available. Bounded by the shutdown timeout.
+        drain_timeout = 2.0 if timeout is None else min(
+            2.0, float(timeout)
+        )
+        self.wait_for_failure_processing(timeout=drain_timeout)
+        self.stop_failure_processor(timeout=drain_timeout)
 
         all_stopped = len(failed) == 0
         with self._lock:
@@ -510,6 +940,14 @@ class WorkerRegistry:
                 "shutdown_failed": self._shutdown_failed,
                 "shutting_down": self._shutting_down,
                 "shutdown_complete": self._shutdown_complete,
+                "failure_processor_alive": self.failure_processor_alive,
+                "watchdog_running": self.watchdog_running,
+                "watchdog_last_success": self.watchdog.last_success
+                if self.watchdog is not None
+                else None,
+                "watchdog_last_error": self.watchdog.last_error
+                if self.watchdog is not None
+                else None,
                 "workers": workers,
             }
 
@@ -523,3 +961,153 @@ class WorkerRegistry:
     def shutdown_failed(self) -> bool:
         with self._lock:
             return self._shutdown_failed
+
+
+class WorkerWatchdog:
+    """Lightweight periodic watchdog for one WorkerRegistry."""
+
+    def __init__(self, registry, interval_seconds=5.0):
+        try:
+            interval = float(interval_seconds)
+        except (TypeError, ValueError):
+            interval = 5.0
+        if interval <= 0:
+            raise ValueError("watchdog interval must be positive")
+        self.registry = registry
+        self.interval_seconds = interval
+        self._stop_event = threading.Event()
+        self._thread = None
+        self._started = False
+        self._stopped = False
+        self._lock = threading.Lock()
+        self._cycle_lock = threading.Lock()
+        self._last_success = None
+        self._last_error = None
+        self._cycle_count = 0
+        self._stop_timed_out = False
+
+    def start(self):
+        with self._lock:
+            if self._started:
+                return self
+            self._started = True
+            self._stopped = False
+            self._stop_event.clear()
+            self._thread = threading.Thread(
+                target=self._run,
+                name="worker-watchdog",
+                daemon=True,
+            )
+            self._thread.start()
+        return self
+
+    def _run(self):
+        while not self._stop_event.wait(self.interval_seconds):
+            self._run_one_cycle()
+        self._stopped = True
+
+    def _run_one_cycle(self):
+        if self._stop_event.is_set():
+            return
+        registry = getattr(self, "registry", None)
+        if getattr(registry, "shutting_down", False):
+            return
+        if not self._cycle_lock.acquire(blocking=False):
+            return
+        try:
+            self.registry.reconcile_dead_workers()
+            self.registry.retry_failed_reports()
+            self._last_success = time.monotonic()
+            self._last_error = None
+            self._cycle_count += 1
+        except Exception as error:
+            self._last_error = f"{type(error).__name__}: {error}"
+            try:
+                print(
+                    "[MONITOR] Watchdog cycle failed: "
+                    f"{type(error).__name__}: {error}"
+                )
+            except Exception:
+                pass
+        finally:
+            self._cycle_lock.release()
+
+    def run_once(self):
+        self._run_one_cycle()
+        return True
+
+    def stop(self, timeout=5.0):
+        self._stop_event.set()
+        thread = self._thread
+        timed_out = False
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=timeout)
+            if thread.is_alive():
+                timed_out = True
+        self._stopped = True
+        self._stop_timed_out = timed_out
+        return not timed_out
+
+    @property
+    def running(self):
+        thread = self._thread
+        return bool(
+            self._started
+            and not self._stopped
+            and thread is not None
+            and thread.is_alive()
+        )
+
+    @property
+    def started(self):
+        return self._started
+
+    @property
+    def stopped(self):
+        return self._stopped
+
+    @property
+    def stop_timed_out(self):
+        return self._stop_timed_out
+
+    @property
+    def stopped_cleanly(self):
+        return self._stopped and not self._stop_timed_out
+
+    @property
+    def last_success(self):
+        return self._last_success
+
+    @property
+    def last_error(self):
+        return self._last_error
+
+    @property
+    def last_reconciliation(self):
+        return self._last_success
+
+    @property
+    def last_reconciliation_error(self):
+        return self._last_error
+
+    def health(self):
+        return {
+            "running": self.running,
+            "started": self.started,
+            "stopped": self.stopped,
+            "stop_timed_out": self._stop_timed_out,
+            "last_success": self.last_success,
+            "last_error": self.last_error,
+            "last_reconciliation": self.last_reconciliation,
+            "last_reconciliation_error": self.last_reconciliation_error,
+            "cycle_count": self._cycle_count,
+        }
+
+    # Aliases.
+    @property
+    def last_reconciliation_time(self):
+        return self._last_success
+
+    @property
+    def last_cycle_error(self):
+        return self._last_error

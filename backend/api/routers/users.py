@@ -1,5 +1,6 @@
 """User administration routes (Stage 8.4-E)."""
 
+from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response, status
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from api.dependencies import get_db, require_role
 from api.errors import APIError
+from api.models.auth_session import AuthSession
 from api.models.user import User
 from api.schemas.user import UserCreate, UserRead, UserUpdate
 from api.services.user_service import (
@@ -108,6 +110,20 @@ def update_user(
     except ValueError as exc:
         raise APIError(400, "bad_request", str(exc))
 
+    if payload.status == "disabled":
+        try:
+            sessions = db.scalars(
+                select(AuthSession).where(
+                    AuthSession.user_id == user.id,
+                    AuthSession.revoked_at.is_(None),
+                )
+            ).all()
+            for session in sessions:
+                session.revoked_at = datetime.now(timezone.utc)
+            db.flush()
+        except Exception:
+            db.rollback()
+            raise
     db.commit()
     db.refresh(updated)
     return UserRead.model_validate(updated)

@@ -50,6 +50,7 @@ def create_access_token(
     secret: str,
     algorithm: str = "HS256",
     expires_minutes: int = 60,
+    jti: str | None = None,
 ) -> str:
     """Sign a short-lived access token for one subject (user id)."""
     if algorithm not in ALLOWED_ALGORITHMS:
@@ -65,6 +66,8 @@ def create_access_token(
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=expires_minutes)).timestamp()),
     }
+    if jti:
+        payload["jti"] = jti
     return jwt.encode(payload, secret, algorithm=algorithm)
 
 

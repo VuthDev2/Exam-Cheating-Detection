@@ -233,7 +233,7 @@ class MonitoringSessionWorkerApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201)
         body = response.json()
         self.assertEqual(
-            body["monitoring_session"]["status"], "pending"
+            body["monitoring_session"]["status"], "connecting"
         )
         self.assertTrue(body["worker_available"])
         self.assertEqual(body["worker_state"], "running")

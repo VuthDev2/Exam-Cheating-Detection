@@ -443,7 +443,18 @@ class MonitoringSessionApiTests(unittest.TestCase):
     def test_worker_availability_running(self):
         ms_id = self._create_monitoring_session()
         registry = self.app.state.worker_registry
-        worker = type("FakeWorker", (), {"state": None})()
+        with registry._lock:
+            registry._workers.pop(ms_id, None)
+            registry._entries.pop(ms_id, None)
+        worker = type(
+            "FakeWorker", (), {"state": None, "_delivery_thread": None}
+        )()
+
+        class _LiveThread:
+            def is_alive(self):
+                return True
+
+        worker._delivery_thread = _LiveThread()
         registry.register(ms_id, worker)
         response = asgi_request(
             self.app, "GET",

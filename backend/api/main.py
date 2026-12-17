@@ -5,17 +5,28 @@ build monitoring engines, initialize detectors, open a webcam,
 or start any monitoring session. Sessions arrive in later stages.
 """
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.config import Settings, settings
-from api.dependencies import shutdown_database
+from api.database import DatabaseNotConfiguredError
+from api.dependencies import get_session_factory, shutdown_database
+from api.services.monitoring_session_service import (
+    reconcile_stale_monitoring_sessions,
+)
+from api.services.monitoring_session_status_service import (
+    update_monitoring_session_status,
+)
 from api.worker_factory import create_monitoring_worker
 from api.worker_registry import WorkerRegistry
 from api.errors import register_error_handlers
 from api.routers import auth, exam_sessions, exams, health, monitoring_sessions, users
+
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -25,14 +36,90 @@ async def lifespan(app):
         app.state.worker_registry = WorkerRegistry()
     if not hasattr(app.state, "worker_factory"):
         app.state.worker_factory = (
-            lambda monitoring_session_id: create_monitoring_worker(
-                monitoring_session_id
+            lambda monitoring_session_id, **worker_options: (
+                create_monitoring_worker(
+                    monitoring_session_id, **worker_options
+                )
             )
         )
+
+    registry = app.state.worker_registry
+
+    def handle_worker_failure(report):
+        try:
+            session_factory = get_session_factory()
+        except DatabaseNotConfiguredError:
+            return None
+        return update_monitoring_session_status(
+            session_factory,
+            monitoring_session_id=report.get(
+                "monitoring_session_id"
+            ),
+            worker_instance_id=report.get(
+                "worker_instance_id"
+            ),
+            worker_generation=report.get(
+                "worker_generation"
+            ),
+            expected_statuses=(
+                "connecting",
+                "calibrating",
+                "monitoring",
+                "failed",
+            ),
+            new_status="failed",
+        )
+
+    registry.set_failure_handler(handle_worker_failure)
+
+    try:
+        session_factory = get_session_factory()
+    except DatabaseNotConfiguredError:
+        logger.debug(
+            "Database not configured; skipping monitoring session "
+            "reconciliation."
+        )
+    else:
+        logger.info("Monitoring session reconciliation started.")
+        result = reconcile_stale_monitoring_sessions(
+            session_factory, registry
+        )
+        logger.info(
+            "Monitoring session reconciliation completed: "
+            "identified=%s disconnected=%s",
+            result["identified"], result["disconnected"],
+        )
+
+    interval = getattr(
+        app.state, "settings", None
+    )
+    interval_seconds = 5.0
+    if interval is not None:
+        interval_seconds = getattr(
+            interval, "worker_watchdog_interval_seconds", 5.0
+        )
+    watchdog = registry.start_watchdog(
+        interval_seconds=interval_seconds
+    )
+    app.state.worker_watchdog = watchdog
+    app.state.watchdog = watchdog
+    logger.info("Worker watchdog started.")
+
     try:
         yield
     finally:
         registry = getattr(app.state, "worker_registry", None)
+        if registry is not None:
+            registry.mark_shutting_down()
+        watchdog = getattr(app.state, "worker_watchdog", None)
+        if watchdog is None and registry is not None:
+            watchdog = getattr(registry, "watchdog", None)
+        if watchdog is not None:
+            cleanly = watchdog.stop(timeout=5.0)
+            if not cleanly:
+                logger.warning(
+                    "Worker watchdog did not stop within timeout."
+                )
         if registry is not None:
             result = registry.shutdown_all(timeout=5.0)
             if not result.all_stopped:
@@ -51,6 +138,9 @@ def create_app(app_settings=None):
     environment settings.
     """
     current = app_settings if app_settings is not None else settings
+    # Fail fast on invalid production configuration instead of
+    # accepting requests with an unsafe or missing secret.
+    current.validate()
     application = FastAPI(
         title=current.app_name,
         debug=current.debug,
@@ -59,8 +149,10 @@ def create_app(app_settings=None):
     application.state.settings = current
     application.state.worker_registry = WorkerRegistry()
     application.state.worker_factory = (
-        lambda monitoring_session_id: create_monitoring_worker(
-            monitoring_session_id
+        lambda monitoring_session_id, **worker_options: (
+            create_monitoring_worker(
+                monitoring_session_id, **worker_options
+            )
         )
     )
     register_error_handlers(application)

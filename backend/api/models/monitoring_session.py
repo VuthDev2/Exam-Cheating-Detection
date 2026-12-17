@@ -7,11 +7,12 @@ Statuses mirror the engine's real states, not invented ones.
 
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, String
+from sqlalchemy import CheckConstraint, DateTime, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from api.models.base import (
-    Base, created_at_column, updated_at_column, uuid_fk, uuid_pk
+    Base, created_at_column, updated_at_column, uuid_fk, uuid_pk,
+    uuid_type
 )
 
 
@@ -46,6 +47,15 @@ class MonitoringSession(Base):
     # Opaque transport handle for diagnostics. Not identity.
     connection_id: Mapped[str | None] = mapped_column(
         String, nullable=True)
+    # Identity of the worker currently allowed to publish lifecycle
+    # updates for this monitoring session. NULL means no worker is
+    # bound.
+    worker_instance_id: Mapped[str | None] = mapped_column(
+        uuid_type(), nullable=True)
+    # Monotonic generation for the bound worker. A higher value means
+    # a newer worker binding.
+    worker_generation: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0)
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=True)
     ended_at: Mapped[datetime] = mapped_column(

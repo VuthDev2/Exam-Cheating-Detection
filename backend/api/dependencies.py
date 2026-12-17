@@ -14,6 +14,9 @@ from sqlalchemy.orm import Session
 from api.config import Settings, settings
 from api.database import make_engine, make_session_factory
 from api.errors import APIError
+from datetime import datetime, timezone
+
+from api.models.auth_session import AuthSession
 from api.models.user import User
 from api.security import decode_access_token
 
@@ -83,10 +86,14 @@ def get_settings(request: Request) -> Settings:
     return getattr(request.app.state, "settings", settings)
 
 
-def get_current_user(
-    request: Request, db: Session = Depends(get_db)
-) -> User:
-    """Resolve the authenticated active user from a Bearer token."""
+def _resolve_authenticated_session(
+    request: Request, db: Session, *, allow_revoked: bool = False
+):
+    """Validate the bearer token and its backing session.
+
+    Returns (user, session). Raises APIError on any failure.
+    Database failures fail closed.
+    """
     app_settings = get_settings(request)
     if not app_settings.jwt_secret:
         raise APIError(
@@ -116,14 +123,72 @@ def get_current_user(
             "Invalid or expired token.")
 
     subject = payload.get("sub")
+    session_id = payload.get("jti")
     if not isinstance(subject, str) or not subject:
         raise APIError(
             401, "unauthorized", "Invalid or expired token.")
 
-    user = db.get(User, subject)
+    try:
+        user = db.get(User, subject)
+        session = None
+        if isinstance(session_id, str) and session_id:
+            session = db.get(AuthSession, session_id)
+    except Exception:
+        raise APIError(
+            503, "service_unavailable",
+            "Authentication is temporarily unavailable.")
+
+    now = datetime.now(timezone.utc)
     if user is None or user.status != "active":
+        if session is not None and session.revoked_at is None:
+            try:
+                session.revoked_at = now
+                db.commit()
+            except Exception:
+                db.rollback()
         raise APIError(
             401, "unauthorized", "Invalid or expired token.")
+
+    # Backward-compatible handling for tokens issued without a
+    # session id. Such tokens cannot be revoked individually.
+    if session is not None:
+        if (
+            session.user_id != subject
+            or _as_utc(session.expires_at) <= now
+        ):
+            raise APIError(
+                401, "unauthorized", "Invalid or expired token.")
+        if (not allow_revoked) and session.revoked_at is not None:
+            raise APIError(
+                401, "unauthorized", "Invalid or expired token.")
+        request.state.auth_session_id = session.id
+    else:
+        request.state.auth_session_id = None
+
+    return user, session
+
+
+def _as_utc(value):
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def get_current_user(
+    request: Request, db: Session = Depends(get_db)
+) -> User:
+    """Resolve the authenticated active user from a Bearer token."""
+    user, _session = _resolve_authenticated_session(request, db)
+    return user
+
+
+def get_current_user_for_logout(
+    request: Request, db: Session = Depends(get_db)
+) -> User:
+    """Resolve a user for logout, including already revoked sessions."""
+    user, _session = _resolve_authenticated_session(
+        request, db, allow_revoked=True
+    )
     return user
 
 

@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -33,6 +33,71 @@ from api.services.exam_service import (
     ExamService,
     InvalidStatusTransitionError,
 )
+from api.services.monitoring_session_service import (
+    MonitoringSessionService,
+)
+from api.services.monitoring_session_status_service import (
+    update_monitoring_session_status,
+)
+from api.dependencies import get_session_factory
+
+
+def _cleanup_monitoring_worker(request, monitoring_session_id, target_status):
+    """Best-effort worker stop and status update after commit."""
+    registry = getattr(request.app.state, "worker_registry", None)
+    if registry is not None:
+        worker = registry.get(monitoring_session_id)
+        if worker is not None:
+            try:
+                registry.stop(monitoring_session_id, timeout=5.0)
+            except Exception as error:
+                print(
+                    "[MONITOR] Cleanup stop failed. "
+                    f"session={monitoring_session_id} "
+                    f"error={type(error).__name__}: {error}"
+                )
+    try:
+        session_factory = get_session_factory()
+        session = session_factory()
+        try:
+            monitoring_service = MonitoringSessionService()
+            monitoring_session = monitoring_service.get(
+                session, monitoring_session_id
+            )
+            if monitoring_session is None:
+                return
+            if monitoring_session.status not in (
+                "connecting",
+                "calibrating",
+                "monitoring",
+            ):
+                return
+            if monitoring_session.worker_instance_id is not None:
+                update_monitoring_session_status(
+                    session_factory,
+                    monitoring_session_id=monitoring_session.id,
+                    worker_instance_id=monitoring_session.worker_instance_id,
+                    worker_generation=monitoring_session.worker_generation,
+                    expected_statuses=(
+                        "connecting",
+                        "calibrating",
+                        "monitoring",
+                    ),
+                    new_status=target_status,
+                )
+            else:
+                monitoring_service.update_status(
+                    session, monitoring_session, status=target_status
+                )
+                session.commit()
+        finally:
+            session.close()
+    except Exception as error:
+        print(
+            "[MONITOR] Cleanup status update failed. "
+            f"session={monitoring_session_id} "
+            f"error={type(error).__name__}: {error}"
+        )
 
 
 router = APIRouter(tags=["exam-sessions"])
@@ -171,6 +236,7 @@ def get_exam_session(
 def update_exam_session(
     session_id: str,
     payload: ExamSessionUpdate,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(
         require_role("administrator", "supervisor")
@@ -195,6 +261,17 @@ def update_exam_session(
         raise APIError(400, "bad_request", str(exc))
     db.commit()
     db.refresh(updated)
+
+    if updated.status in ("finished", "cancelled"):
+        monitoring_service = MonitoringSessionService()
+        monitoring_sessions = (
+            monitoring_service.list_for_exam_session(db, session_id)
+        )
+        for monitoring_session in monitoring_sessions:
+            _cleanup_monitoring_worker(
+                request, monitoring_session.id, "ended"
+            )
+
     return ExamSessionRead.model_validate(updated)
 
 
@@ -401,6 +478,7 @@ def join_exam_session(
 )
 def submit_exam_session(
     session_id: str,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("student")),
 ):
@@ -429,4 +507,14 @@ def submit_exam_session(
 
     db.commit()
     db.refresh(updated)
+
+    monitoring_service = MonitoringSessionService()
+    monitoring_session = monitoring_service.get_by_participant(
+        db, assignment.id
+    )
+    if monitoring_session is not None:
+        _cleanup_monitoring_worker(
+            request, monitoring_session.id, "disconnected"
+        )
+
     return ParticipantRead.model_validate(updated)

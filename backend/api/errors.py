@@ -32,12 +32,13 @@ _HTTP_ERROR_CODES = {
 class APIError(Exception):
     """An expected API error with a stable machine-readable code."""
 
-    def __init__(self, status_code, code, message, details=None):
+    def __init__(self, status_code, code, message, details=None, headers=None):
         super().__init__(message)
         self.status_code = status_code
         self.code = code
         self.message = message
         self.details = details
+        self.headers = headers
 
 
 def error_response(status_code, code, message, details=None):
@@ -69,12 +70,15 @@ def _validation_details(error):
 
 
 async def _handle_api_error(request, error):
-    return error_response(
+    response = error_response(
         error.status_code,
         error.code,
         error.message,
         error.details,
     )
+    if getattr(error, "headers", None):
+        response.headers.update(error.headers)
+    return response
 
 
 async def _handle_validation_error(request, error):

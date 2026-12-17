@@ -29,6 +29,10 @@ from api.services.monitoring_session_service import (
     MonitoringSessionNotFoundError,
     MonitoringSessionService,
 )
+from api.services.monitoring_session_status_service import (
+    StatusUpdateResult,
+    update_monitoring_session_status,
+)
 
 __all__ = [
     "MonitoringEventService",
@@ -46,4 +50,6 @@ __all__ = [
     "IneligibleParticipantError",
     "MonitoringSessionNotFoundError",
     "MonitoringSessionService",
+    "StatusUpdateResult",
+    "update_monitoring_session_status",
 ]

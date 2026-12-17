@@ -77,3 +77,12 @@ class MonitoringSessionStartResponse(BaseModel):
     monitoring_session: MonitoringSessionRead
     worker_available: bool
     worker_state: str
+
+
+class MonitoringSessionStopResponse(BaseModel):
+    """Response for stopping one monitoring session worker."""
+
+    monitoring_session: MonitoringSessionRead
+    worker_available: bool
+    worker_state: str
+    result: str

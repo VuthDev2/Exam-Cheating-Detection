@@ -44,10 +44,55 @@ class Settings:
     database_url: str = ""
     # Empty means no cross-origin browser access by default.
     cors_allowed_origins: tuple[str, ...] = ()
+    # Trusted proxy addresses allowed to set forwarded IP headers.
+    trusted_proxy_ips: tuple[str, ...] = ()
     # Empty means authentication is not configured.
     jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
     jwt_access_token_expire_minutes: int = 60
+    # Login abuse protection settings.
+    login_rate_limit_window_seconds: int = 300
+    login_rate_limit_max_attempts_per_ip: int = 10
+    login_rate_limit_max_attempts_per_account: int = 5
+    # Worker watchdog interval in seconds.
+    worker_watchdog_interval_seconds: int = 5
+
+    @property
+    def is_production(self) -> bool:
+        """Return True when this settings object targets production."""
+        return self.environment.strip().lower() in (
+            "production", "prod"
+        )
+
+    def validate(self) -> None:
+        """Validate settings for the selected environment.
+
+        Local development and tests keep permissive defaults.
+        Production requires an explicit, strong JWT secret.
+        """
+        if not self.is_production:
+            return
+        if (
+            not isinstance(self.jwt_secret, str)
+            or len(self.jwt_secret) < 32
+        ):
+            raise ValueError(
+                "JWT_SECRET must be set to a non-empty value of "
+                "at least 32 characters in production."
+            )
+
+    # Compatibility aliases for callers and tests.
+    def validate_production(self) -> None:
+        self.validate()
+
+    def validate_production_config(self) -> None:
+        self.validate()
+
+    def validate_config(self) -> None:
+        self.validate()
+
+    def check_production(self) -> None:
+        self.validate()
 
     @classmethod
     def from_env(cls):
@@ -59,11 +104,25 @@ class Settings:
             debug=_env_bool("APP_DEBUG", default=False),
             database_url=os.getenv("DATABASE_URL", ""),
             cors_allowed_origins=_env_list("CORS_ALLOWED_ORIGINS"),
+            trusted_proxy_ips=_env_list("TRUSTED_PROXY_IPS"),
             jwt_secret=os.getenv("JWT_SECRET", ""),
             jwt_algorithm=os.getenv("JWT_ALGORITHM", "HS256"),
             jwt_access_token_expire_minutes=_env_int(
                 "JWT_ACCESS_TOKEN_EXPIRE_MINUTES", default=60),
+            login_rate_limit_window_seconds=_env_int(
+                "LOGIN_RATE_LIMIT_WINDOW_SECONDS", default=300),
+            login_rate_limit_max_attempts_per_ip=_env_int(
+                "LOGIN_RATE_LIMIT_MAX_ATTEMPTS_PER_IP", default=10),
+            login_rate_limit_max_attempts_per_account=_env_int(
+                "LOGIN_RATE_LIMIT_MAX_ATTEMPTS_PER_ACCOUNT", default=5),
+            worker_watchdog_interval_seconds=_env_int(
+                "WORKER_WATCHDOG_INTERVAL_SECONDS", default=5),
         )
+
+
+def validate_settings(settings_obj):
+    """Validate one settings object for its environment."""
+    return settings_obj.validate()
 
 
 settings = Settings.from_env()

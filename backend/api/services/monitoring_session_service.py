@@ -5,7 +5,7 @@ register workers, start monitoring engines, or touch HTTP. Callers
 own transactions.
 """
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -34,8 +34,14 @@ VALID_CALIBRATION_STATUSES = {
 
 MONITORING_STATUS_TRANSITIONS = {
     "pending": {"pending", "connecting", "failed", "ended"},
-    "connecting": {"connecting", "calibrating", "monitoring", "failed", "ended"},
-    "calibrating": {"calibrating", "monitoring", "failed", "ended"},
+    "connecting": {
+        "connecting", "calibrating", "monitoring", "failed",
+        "ended", "disconnected"
+    },
+    "calibrating": {
+        "calibrating", "monitoring", "failed", "ended",
+        "disconnected"
+    },
     "monitoring": {"monitoring", "disconnected", "failed", "ended"},
     "disconnected": {"disconnected", "monitoring", "failed", "ended"},
     "failed": {"failed", "ended"},
@@ -230,6 +236,32 @@ class MonitoringSessionService:
             "Monitoring session already exists for this participant."
         )
 
+    def bind_worker(
+        self,
+        session: Session,
+        monitoring_session: MonitoringSession,
+        *,
+        worker_instance_id: str,
+    ) -> int:
+        """Bind a new worker to a pending monitoring session.
+
+        Returns the new worker generation. The status changes from
+        pending to connecting. Raises InvalidStatusTransitionError
+        when the session is not pending.
+        """
+        if monitoring_session.status != "pending":
+            raise InvalidStatusTransitionError(
+                f"Cannot bind a worker while monitoring session "
+                f"status is {monitoring_session.status}."
+            )
+        monitoring_session.worker_instance_id = worker_instance_id
+        monitoring_session.worker_generation = (
+            int(monitoring_session.worker_generation or 0) + 1
+        )
+        monitoring_session.status = "connecting"
+        session.flush()
+        return int(monitoring_session.worker_generation)
+
     def update_status(
         self,
         session: Session,
@@ -280,3 +312,52 @@ class MonitoringSessionService:
 
     def transition_status(self, *args, **kwargs):
         return self.update_status(*args, **kwargs)
+
+
+def reconcile_stale_monitoring_sessions(session_factory, registry=None):
+    """Mark active sessions without a live worker as disconnected.
+
+    This is intended for application startup after an unexpected
+    process termination. It does not reconstruct workers.
+    """
+    stale_statuses = ("connecting", "calibrating", "monitoring")
+    session = session_factory()
+    try:
+        rows = session.scalars(
+            select(MonitoringSession).where(
+                MonitoringSession.status.in_(stale_statuses)
+            )
+        ).all()
+        identified = len(rows)
+        disconnected = 0
+        for row in rows:
+            if registry is not None and registry.get(row.id) is not None:
+                continue
+            result = session.execute(
+                update(MonitoringSession)
+                .where(MonitoringSession.id == row.id)
+                .where(
+                    MonitoringSession.status.in_(stale_statuses)
+                )
+                .where(
+                    MonitoringSession.worker_instance_id
+                    == row.worker_instance_id
+                )
+                .where(
+                    MonitoringSession.worker_generation
+                    == row.worker_generation
+                )
+                .values(status="disconnected")
+            )
+            if result.rowcount == 1:
+                disconnected += 1
+        session.commit()
+        return {
+            "identified": identified,
+            "disconnected": disconnected,
+        }
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()

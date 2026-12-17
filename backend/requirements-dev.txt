@@ -1,0 +1,4 @@
+-r requirements.txt
+
+# FastAPI/Starlette TestClient support.
+httpx2==2.18.1

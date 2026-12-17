@@ -17,9 +17,11 @@ history. Deletion policy is an application decision, not an ORM
 side effect.
 """
 
+from api.models.auth_session import AuthSession
 from api.models.base import Base
 from api.models.exam import Exam
 from api.models.exam_session import ExamSession
+from api.models.login_attempt import LoginAttempt
 from api.models.monitoring_event import MonitoringEvent
 from api.models.monitoring_session import MonitoringSession
 from api.models.participant import Participant
@@ -27,10 +29,12 @@ from api.models.supervisor_review import SupervisorReview
 from api.models.user import User
 
 __all__ = [
+    "AuthSession",
     "Base",
     "User",
     "Exam",
     "ExamSession",
+    "LoginAttempt",
     "Participant",
     "MonitoringSession",
     "MonitoringEvent",

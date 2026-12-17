@@ -209,6 +209,7 @@ def upgrade() -> None:
     )
 
 
+
 def downgrade() -> None:
     op.drop_table('supervisor_reviews')
     op.drop_index(

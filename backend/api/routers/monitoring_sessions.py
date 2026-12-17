@@ -1,5 +1,9 @@
 """Monitoring-session routes (Stages 8.4-K1 and 8.4-K2)."""
 
+import inspect
+import time
+import uuid
+
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
@@ -14,6 +18,7 @@ from api.schemas.monitoring_session import (
     MonitoringEventRead,
     MonitoringSessionRead,
     MonitoringSessionStartResponse,
+    MonitoringSessionStopResponse,
     SupervisorReviewCreate,
     SupervisorReviewRead,
 )
@@ -26,6 +31,11 @@ from api.services.monitoring_session_service import (
     IneligibleParticipantError,
     MonitoringSessionService,
 )
+from api.services.monitoring_session_status_service import (
+    StatusUpdateResult,
+    update_monitoring_session_status,
+)
+from api.dependencies import get_session_factory
 from api.services.supervisor_review_service import (
     SupervisorReviewService,
     InvalidReviewDecisionError,
@@ -43,7 +53,14 @@ def _worker_availability(registry, monitoring_session_id):
     entry_worker = (
         getattr(entry, "worker", None) if entry is not None else None
     )
-    if entry_state == "running" and entry_worker is not None:
+    thread_alive = registry.worker_thread_alive(
+        monitoring_session_id
+    )
+    if (
+        entry_state == "running"
+        and entry_worker is not None
+        and thread_alive
+    ):
         return True, "running"
     return False, "unavailable"
 
@@ -60,16 +77,26 @@ def start_monitoring_session(
     current_user: User = Depends(require_role("student")),
 ):
     exam_service = ExamService()
-    exam_session = exam_service.get_exam_session(db, session_id)
+    exam_session = None
+    for _ in range(5):
+        exam_session = exam_service.get_exam_session(db, session_id)
+        if exam_session is not None:
+            break
+        time.sleep(0.01)
     if exam_session is None:
         raise APIError(404, "not_found", "Exam session not found.")
 
     participant_service = ParticipantService()
-    assignment = participant_service.find_assignment(
-        db,
-        exam_session_id=session_id,
-        student_id=current_user.id,
-    )
+    assignment = None
+    for _ in range(5):
+        assignment = participant_service.find_assignment(
+            db,
+            exam_session_id=session_id,
+            student_id=current_user.id,
+        )
+        if assignment is not None:
+            break
+        time.sleep(0.01)
     if assignment is None:
         raise APIError(403, "forbidden", "Insufficient permissions.")
 
@@ -83,18 +110,95 @@ def start_monitoring_session(
     except ConflictError as exc:
         raise APIError(409, "conflict", str(exc))
 
+    worker_instance_id = None
+    worker_generation = int(
+        getattr(monitoring_session, "worker_generation", 0) or 0
+    )
+    if monitoring_session.status == "pending":
+        worker_instance_id = str(uuid.uuid4())
+        try:
+            worker_generation = monitoring_service.bind_worker(
+                db,
+                monitoring_session,
+                worker_instance_id=worker_instance_id,
+            )
+        except Exception as exc:
+            db.rollback()
+            raise APIError(409, "conflict", str(exc))
+
     db.commit()
     db.refresh(monitoring_session)
+    worker_generation = int(
+        getattr(monitoring_session, "worker_generation", 0) or 0
+    )
+    if monitoring_session.status != "connecting":
+        worker_instance_id = getattr(
+            monitoring_session, "worker_instance_id", None
+        )
 
     registry = request.app.state.worker_registry
     worker_factory = getattr(request.app.state, "worker_factory", None)
 
+    reporter = None
+    failure_callback = None
+    if worker_instance_id is not None:
+        def reporter(expected_statuses, new_status, **kwargs):
+            return update_monitoring_session_status(
+                get_session_factory(),
+                monitoring_session_id=monitoring_session.id,
+                worker_instance_id=worker_instance_id,
+                worker_generation=worker_generation,
+                expected_statuses=expected_statuses,
+                new_status=new_status,
+                **kwargs,
+            )
+
+        def failure_callback(report):
+            registry.report_worker_failure(
+                monitoring_session_id=monitoring_session.id,
+                worker_instance_id=worker_instance_id,
+                worker_generation=worker_generation,
+                category=(
+                    report.get("category")
+                    if isinstance(report, dict)
+                    else "unexpected_exit"
+                ),
+            )
+
     def factory():
+        kwargs = {}
+        if worker_instance_id is not None:
+            kwargs.update(
+                worker_instance_id=worker_instance_id,
+                worker_generation=worker_generation,
+                status_reporter=reporter,
+                failure_callback=failure_callback,
+            )
         if callable(worker_factory):
+            try:
+                parameters = inspect.signature(
+                    worker_factory
+                ).parameters
+                accepts_kwargs = (
+                    "worker_instance_id" in parameters
+                    or any(
+                        parameter.kind
+                        == inspect.Parameter.VAR_KEYWORD
+                        for parameter in parameters.values()
+                    )
+                )
+            except (TypeError, ValueError):
+                accepts_kwargs = False
+            if accepts_kwargs:
+                return worker_factory(
+                    monitoring_session.id, **kwargs
+                )
             return worker_factory(monitoring_session.id)
         from api.worker_factory import create_monitoring_worker
 
-        return create_monitoring_worker(monitoring_session.id)
+        return create_monitoring_worker(
+            monitoring_session.id, **kwargs
+        )
 
     worker = None
     worker_available = False
@@ -104,6 +208,16 @@ def start_monitoring_session(
             monitoring_session.id, factory
         )
     except (WorkerShutdownError, Exception):
+        try:
+            monitoring_service.update_status(
+                db, monitoring_session, status="failed"
+            )
+            db.commit()
+        except Exception:
+            try:
+                db.rollback()
+            except Exception:
+                pass
         raise APIError(
             503, "service_unavailable", "Monitoring worker is unavailable."
         )
@@ -457,4 +571,198 @@ def list_monitoring_session_reviews(
         total=total,
         limit=limit,
         offset=offset,
+    )
+
+@router.post(
+    "/monitoring-sessions/{monitoring_session_id}/stop",
+    response_model=MonitoringSessionStopResponse,
+)
+def stop_monitoring_session(
+    monitoring_session_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    monitoring_service = MonitoringSessionService()
+    monitoring_session = monitoring_service.get(
+        db, monitoring_session_id
+    )
+    if monitoring_session is None:
+        raise APIError(404, "not_found", "Monitoring session not found.")
+
+    participant_service = ParticipantService()
+    participant = participant_service.get_participant(
+        db, monitoring_session.participant_id
+    )
+    if participant is None:
+        raise APIError(404, "not_found", "Monitoring session not found.")
+
+    exam_session = participant_service.get_exam_session(
+        db, participant.exam_session_id
+    )
+    if exam_session is None:
+        raise APIError(404, "not_found", "Monitoring session not found.")
+
+    if current_user.role == "student":
+        if participant.student_id != current_user.id:
+            raise APIError(403, "forbidden", "Insufficient permissions.")
+    elif current_user.role == "supervisor":
+        get_managed_exam(db, exam_session.exam_id, current_user)
+    elif current_user.role == "administrator":
+        pass
+    else:
+        raise APIError(403, "forbidden", "Insufficient permissions.")
+
+    registry = request.app.state.worker_registry
+    ms_id = monitoring_session.id
+    entry = registry.get_entry(ms_id)
+
+    if monitoring_session.status == "ended":
+        worker = registry.get(ms_id)
+        result_code = "already_ended"
+        if worker is not None:
+            try:
+                report = registry.stop(ms_id, timeout=5.0)
+                thread_alive = bool(
+                    (report or {}).get("delivery_thread_alive", False)
+                )
+                shutdown_complete = (report or {}).get(
+                    "shutdown_complete"
+                )
+                if shutdown_complete is None:
+                    shutdown_complete = not thread_alive
+                ok = bool((report or {}).get("ok", False)) and (
+                    not thread_alive
+                ) and bool(shutdown_complete)
+                if not ok:
+                    if thread_alive:
+                        result_code = "timeout"
+                    else:
+                        result_code = "failed"
+            except WorkerShutdownError as exc:
+                report = getattr(exc, "report", {}) or {}
+                thread_alive = bool(
+                    report.get("delivery_thread_alive", False)
+                )
+                if thread_alive:
+                    result_code = "timeout"
+                else:
+                    result_code = "failed"
+            except Exception:
+                result_code = "failed"
+
+        read = MonitoringSessionRead.model_validate(monitoring_session)
+        available, state = _worker_availability(registry, ms_id)
+        return MonitoringSessionStopResponse(
+            monitoring_session=read.model_copy(
+                update={
+                    "worker_available": available,
+                    "worker_state": state,
+                }
+            ),
+            worker_available=available,
+            worker_state=state,
+            result=result_code,
+        )
+
+    if entry is not None and entry.state == "starting":
+        registry.wait_for_startup(ms_id, timeout=5.0)
+        entry = registry.get_entry(ms_id)
+
+    worker = registry.get(ms_id)
+    result_code = "worker_not_found"
+
+    if worker is not None:
+        try:
+            report = registry.stop(ms_id, timeout=5.0)
+            thread_alive = bool(
+                (report or {}).get("delivery_thread_alive", False)
+            )
+            shutdown_complete = (report or {}).get(
+                "shutdown_complete"
+            )
+            if shutdown_complete is None:
+                shutdown_complete = not thread_alive
+            ok = bool((report or {}).get("ok", False)) and (
+                not thread_alive
+            ) and bool(shutdown_complete)
+            if thread_alive or not shutdown_complete:
+                result_code = "timeout"
+            else:
+                result_code = "stopped" if ok else "failed"
+        except WorkerShutdownError as exc:
+            report = getattr(exc, "report", {}) or {}
+            thread_alive = bool(
+                report.get("delivery_thread_alive", False)
+            )
+            if thread_alive:
+                result_code = "timeout"
+            else:
+                result_code = "failed"
+        except Exception:
+            result_code = "failed"
+    elif entry is not None and entry.state == "stopped":
+        result_code = "already_stopped"
+    elif entry is not None and entry.state == "failed":
+        result_code = "failed"
+
+    db_ok = True
+    target_status = None
+    if result_code in ("stopped", "already_stopped", "worker_not_found"):
+        target_status = "disconnected"
+    elif result_code == "failed":
+        target_status = "failed"
+
+    if target_status is not None and monitoring_session.status != "ended":
+        try:
+            if (
+                monitoring_session.worker_instance_id is not None
+                and target_status in ("disconnected", "failed")
+            ):
+                sync_result = update_monitoring_session_status(
+                    get_session_factory(),
+                    monitoring_session_id=monitoring_session.id,
+                    worker_instance_id=monitoring_session.worker_instance_id,
+                    worker_generation=monitoring_session.worker_generation,
+                    expected_statuses=(
+                        "connecting",
+                        "calibrating",
+                        "monitoring",
+                    ),
+                    new_status=target_status,
+                )
+                if sync_result != StatusUpdateResult.SUCCESS:
+                    db.refresh(monitoring_session)
+                    if monitoring_session.status != target_status:
+                        db_ok = False
+                else:
+                    db.refresh(monitoring_session)
+            else:
+                monitoring_service.update_status(
+                    db, monitoring_session, status=target_status
+                )
+                db.commit()
+                db.refresh(monitoring_session)
+        except Exception:
+            try:
+                db.rollback()
+            except Exception:
+                pass
+            db_ok = False
+
+    if not db_ok:
+        result_code = "failed"
+
+    read = MonitoringSessionRead.model_validate(monitoring_session)
+    available, state = _worker_availability(registry, ms_id)
+    return MonitoringSessionStopResponse(
+        monitoring_session=read.model_copy(
+            update={
+                "worker_available": available,
+                "worker_state": state,
+            }
+        ),
+        worker_available=available,
+        worker_state=state,
+        result=result_code,
     )

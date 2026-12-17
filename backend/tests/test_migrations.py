@@ -16,6 +16,18 @@ MIGRATION_FILE = os.path.join(VERSIONS_DIR, "8e6957814351_initial_schema.py")
 
 EXPECTED_TABLES = {
     "users",
+    "auth_sessions",
+    "exams",
+    "exam_sessions",
+    "participants",
+    "monitoring_sessions",
+    "monitoring_events",
+    "supervisor_reviews",
+    "login_attempts",
+}
+
+INITIAL_TABLES = {
+    "users",
     "exams",
     "exam_sessions",
     "participants",
@@ -73,7 +85,7 @@ class InitialMigrationTests(unittest.TestCase):
 
     def test_all_seven_tables_created(self):
         source = migration_source()
-        for table in EXPECTED_TABLES:
+        for table in INITIAL_TABLES:
             self.assertIn(f"'{table}'", source)
 
     def test_composite_review_fk_present(self):
