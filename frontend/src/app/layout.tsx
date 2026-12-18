@@ -11,8 +11,8 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "Exam Monitoring",
-    template: "%s | Exam Monitoring",
+    default: "KIT Exam",
+    template: "%s | KIT Exam",
   },
   description: "Examination management and monitoring platform.",
 };
@@ -23,7 +23,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={inter.variable} data-scroll-behavior="smooth">
       <body>
         <Providers>{children}</Providers>
       </body>

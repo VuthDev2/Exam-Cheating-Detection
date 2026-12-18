@@ -33,7 +33,6 @@ import {
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { monitoringApi } from "@/lib/api";
 import { formatDate, formatDateTime, shortId } from "@/lib/format";
-import { useStudentDetail } from "@/features/participants/queries";
 import {
   useExamOptions,
   useExamSession,
@@ -106,7 +105,6 @@ export function SupervisorEventReview({
   const participant = session
     ? participantMap.participantsById.get(session.participant_id)
     : undefined;
-  const student = useStudentDetail(participant?.student_id);
   const exam = useExam(examSessionQuery.data?.exam_id);
 
   const examTitles = useMemo(() => {
@@ -120,14 +118,14 @@ export function SupervisorEventReview({
   const participantLabel = useMemo(() => {
     if (participant) {
       return (
-        student.data?.full_name ??
+        participant.student_name ??
         participantMap.studentNames.get(participant.student_id) ??
         `Student ${shortId(participant.student_id)}`
       );
     }
     if (session) return `Participant ${shortId(session.participant_id)}`;
     return "Not available";
-  }, [participant, participantMap.studentNames, session, student.data]);
+  }, [participant, participantMap.studentNames, session]);
 
   const examTitle = exam.data?.title;
   const examSessionLabel = examSessionQuery.data
@@ -507,10 +505,12 @@ export function SupervisorEventReview({
                         Open monitoring session
                       </Link>
                     </Button>
-                    {participant && (
+                    {participant && examSessionId && (
                       <Button asChild variant="secondary" size="sm">
-                        <Link href={`/supervisor/users/${participant.student_id}`}>
-                          View student account
+                        <Link
+                          href={`/supervisor/users/${participant.student_id}?exam_session_id=${examSessionId}`}
+                        >
+                          View student details
                         </Link>
                       </Button>
                     )}

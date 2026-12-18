@@ -26,7 +26,6 @@ import {
   PARTICIPANT_STATUS_BADGE_VARIANT,
   participantStatusLabel,
 } from "@/features/participants/constants";
-import { useStudentDetail } from "@/features/participants/queries";
 import { useExamSession } from "@/features/exam-sessions/queries";
 import { useExam } from "@/features/exams/queries";
 import { useParticipantMap } from "@/features/monitoring/use-participant-map";
@@ -62,7 +61,11 @@ export function SupervisorMonitoringDetail({
   const participant = session
     ? participantMap.participantsById.get(session.participant_id)
     : undefined;
-  const student = useStudentDetail(participant?.student_id);
+  const studentName = participant
+    ? participant.student_name ??
+      participantMap.studentNames.get(participant.student_id) ??
+      `Student ${shortId(participant.student_id)}`
+    : null;
   const exam = useExam(examSessionQuery.data?.exam_id);
   const recentEvents = useRecentMonitoringEvents(session?.id);
 
@@ -343,25 +346,21 @@ export function SupervisorMonitoringDetail({
                 <div>
                   <dt className="text-sm text-secondary">Student</dt>
                   <dd className="mt-1 text-sm font-medium text-foreground">
-                    {student.isLoading
-                      ? "Loading…"
-                      : student.data
-                        ? student.data.full_name
-                        : "Student record unavailable"}
+                    {studentName}
                   </dd>
-                  {student.data && (
-                    <dd className="text-sm text-secondary">
-                      {student.data.email}
+                  <dd className="mt-1 break-all font-mono text-xs text-secondary">
+                    {participant.student_id}
+                  </dd>
+                  {examSessionId && (
+                    <dd className="mt-1">
+                      <Link
+                        href={`/supervisor/users/${participant.student_id}?exam_session_id=${examSessionId}`}
+                        className="text-xs text-primary underline-offset-4 hover:underline"
+                      >
+                        View student details
+                      </Link>
                     </dd>
                   )}
-                  <dd className="mt-1">
-                    <Link
-                      href={`/supervisor/users/${participant.student_id}`}
-                      className="text-xs text-primary underline-offset-4 hover:underline"
-                    >
-                      View student account
-                    </Link>
-                  </dd>
                 </div>
                 <div>
                   <dt className="text-sm text-secondary">

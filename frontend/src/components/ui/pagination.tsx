@@ -11,7 +11,7 @@ export function Pagination({ page, pageCount, onPageChange }: PaginationProps) {
   if (pageCount <= 1) return null;
 
   return (
-    <div className="flex items-center justify-between border-t border-border px-3 py-2">
+    <div className="flex items-center justify-between border-t border-border px-5 py-3">
       <p className="text-xs text-secondary">
         Page {page} of {pageCount}
       </p>

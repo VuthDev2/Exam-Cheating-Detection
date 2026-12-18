@@ -16,8 +16,8 @@ export default function UnauthorizedPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10 sm:px-6">
-      <div className="w-full max-w-md rounded-lg border border-border bg-surface p-6 text-center shadow-subtle sm:p-8">
-        <span className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-danger/10 text-danger">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 text-center shadow-card sm:p-8">
+        <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-danger/15 bg-danger/10 text-danger">
           <ShieldAlert className="h-5 w-5" />
         </span>
         <h1 className="text-xl font-semibold tracking-tight text-foreground">

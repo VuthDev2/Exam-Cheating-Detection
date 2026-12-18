@@ -10,3 +10,5 @@ backend/monitoring_events_legacy.csv
 .env
 .env.*
 !.env.example
+.neon
+node_modules/

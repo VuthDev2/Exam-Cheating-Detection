@@ -35,7 +35,7 @@ def _env_int(name, default=0):
 
 @dataclass(frozen=True)
 class Settings:
-    app_name: str = "Online Exam Monitoring Platform"
+    app_name: str = "KIT Exam"
     environment: str = "development"
     api_prefix: str = "/api/v1"
     debug: bool = False
@@ -98,7 +98,7 @@ class Settings:
     def from_env(cls):
         return cls(
             app_name=os.getenv(
-                "APP_NAME", "Online Exam Monitoring Platform"),
+                "APP_NAME", "KIT Exam"),
             environment=os.getenv("APP_ENV", "development"),
             api_prefix=os.getenv("API_PREFIX", "/api/v1"),
             debug=_env_bool("APP_DEBUG", default=False),

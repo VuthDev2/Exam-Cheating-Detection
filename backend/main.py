@@ -30,7 +30,7 @@ RECOVERABLE_FRAME_ERRORS = (
 
 ERROR_REPEAT_SECONDS = 5.0
 
-WINDOW_NAME = "Exam Monitoring System"
+WINDOW_NAME = "KIT Exam"
 
 # Camera recovery settings. Lower values make recovery faster but use more
 # CPU; higher values tolerate longer camera stalls.
@@ -179,6 +179,8 @@ _RECORDED_EVENT_LINES = {
     "HEAD_ORIENTATION_CHANGE": (
         "Recorded this frame: head-orientation event."
     ),
+    "EYE_MOVEMENT": "Recorded this frame: eye-movement event.",
+    "MOUTH_MOVEMENT": "Recorded this frame: mouth-movement event.",
 }
 
 
@@ -207,6 +209,37 @@ def _event_lines(observations, engine):
         ):
             events.append(
                 "Observed: head turned beyond set range."
+            )
+
+    gaze = observations.get("gaze")
+
+    if isinstance(gaze, dict):
+        average = gaze.get("average")
+        if isinstance(average, dict):
+            horizontal = average.get("horizontal")
+            if (
+                isinstance(horizontal, (int, float))
+                and not isinstance(horizontal, bool)
+                and abs(horizontal - 0.5)
+                > engine.gaze_deviation_threshold
+                            ):
+                    events.append(
+                        "Observed: gaze away from screen center."
+                    )
+
+    mouth = observations.get("mouth")
+
+    if isinstance(mouth, dict):
+        openness = mouth.get("openness")
+        threshold = getattr(
+            engine, "mouth_openness_threshold", 0.5)
+        if (
+            isinstance(openness, (int, float))
+            and not isinstance(openness, bool)
+            and openness > threshold
+        ):
+            events.append(
+                "Observed: mouth open beyond set range."
             )
 
     return events

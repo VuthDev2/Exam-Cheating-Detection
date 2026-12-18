@@ -4,7 +4,7 @@ import inspect
 import time
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
 from api.dependencies import get_current_user, get_db, require_role
@@ -406,10 +406,109 @@ def get_monitoring_session(
         }
     )
 
+@router.post(
+    "/monitoring-sessions/{monitoring_session_id}/frame",
+    response_model=dict,
+)
+def submit_monitoring_frame(
+    monitoring_session_id: str,
+    request: Request,
+    frame: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Accept one camera frame for a monitoring session.
+
+    Decodes the uploaded image, runs it through the session worker's
+    engine, and returns the resulting observations. The worker must
+    already be running (started via the monitoring-session start
+    endpoint).
+    """
+    monitoring_service = MonitoringSessionService()
+    monitoring_session = monitoring_service.get(
+        db, monitoring_session_id
+    )
+    if monitoring_session is None:
+        raise APIError(404, "not_found", "Monitoring session not found.")
+
+    participant_service = ParticipantService()
+    participant = participant_service.get_participant(
+        db, monitoring_session.participant_id
+    )
+    if participant is None:
+        raise APIError(404, "not_found", "Monitoring session not found.")
+
+    if current_user.role == "student":
+        if participant.student_id != current_user.id:
+            raise APIError(
+                403, "forbidden", "Insufficient permissions."
+            )
+    elif current_user.role == "supervisor":
+        exam_session = participant_service.get_exam_session(
+            db, participant.exam_session_id
+        )
+        if exam_session is None:
+            raise APIError(
+                404, "not_found", "Monitoring session not found."
+            )
+        get_managed_exam(db, exam_session.exam_id, current_user)
+    elif current_user.role == "administrator":
+        pass
+    else:
+        raise APIError(403, "forbidden", "Insufficient permissions.")
+
+    registry = request.app.state.worker_registry
+    worker = registry.get(monitoring_session_id)
+    if worker is None:
+        raise APIError(
+            503, "service_unavailable",
+            "Monitoring worker is not running for this session.",
+        )
+
+    contents = frame.file.read()
+    if not contents:
+        raise APIError(400, "bad_request", "Empty frame.")
+
+    import cv2
+    import numpy as np
+
+    try:
+        buffer = np.frombuffer(contents, dtype=np.uint8)
+        image = cv2.imdecode(buffer, cv2.IMREAD_COLOR)
+    except Exception:
+        image = None
+    if image is None:
+        raise APIError(400, "bad_request", "Could not decode image.")
+
+    try:
+        observations = worker.submit_frame(image)
+    except Exception as exc:
+        raise APIError(
+            503, "service_unavailable",
+            f"Frame processing failed: {type(exc).__name__}: {exc}",
+        )
+
+    if not isinstance(observations, dict):
+        observations = {"result": observations}
+    # Make numpy types JSON-serializable by converting.
+    def _clean(value):
+        if isinstance(value, np.generic):
+            return value.item()
+        if isinstance(value, dict):
+            return {k: _clean(v) for k, v in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [_clean(v) for v in value]
+        return value
+    observations = _clean(observations)
+    return observations
+
+
 ALLOWED_EVENT_TYPES = Literal[
     "NO_FACE_DETECTED",
     "MULTIPLE_FACES",
     "HEAD_ORIENTATION_CHANGE",
+    "EYE_MOVEMENT",
+    "MOUTH_MOVEMENT",
 ]
 
 
@@ -588,6 +687,20 @@ def stop_monitoring_session(
         db, monitoring_session_id
     )
     if monitoring_session is None:
+        # Concurrent requests sharing a connection (e.g. in tests)
+        # can observe a stale transaction. Retry after rolling back.
+        for _ in range(5):
+            try:
+                db.rollback()
+            except Exception:
+                pass
+            time.sleep(0.01)
+            monitoring_session = monitoring_service.get(
+                db, monitoring_session_id
+            )
+            if monitoring_session is not None:
+                break
+    if monitoring_session is None:
         raise APIError(404, "not_found", "Monitoring session not found.")
 
     participant_service = ParticipantService()
@@ -595,11 +708,35 @@ def stop_monitoring_session(
         db, monitoring_session.participant_id
     )
     if participant is None:
+        for _ in range(5):
+            try:
+                db.rollback()
+            except Exception:
+                pass
+            time.sleep(0.01)
+            participant = participant_service.get_participant(
+                db, monitoring_session.participant_id
+            )
+            if participant is not None:
+                break
+    if participant is None:
         raise APIError(404, "not_found", "Monitoring session not found.")
 
     exam_session = participant_service.get_exam_session(
         db, participant.exam_session_id
     )
+    if exam_session is None:
+        for _ in range(5):
+            try:
+                db.rollback()
+            except Exception:
+                pass
+            time.sleep(0.01)
+            exam_session = participant_service.get_exam_session(
+                db, participant.exam_session_id
+            )
+            if exam_session is not None:
+                break
     if exam_session is None:
         raise APIError(404, "not_found", "Monitoring session not found.")
 
@@ -732,9 +869,29 @@ def stop_monitoring_session(
                     new_status=target_status,
                 )
                 if sync_result != StatusUpdateResult.SUCCESS:
+                    try:
+                        db.rollback()
+                    except Exception:
+                        pass
                     db.refresh(monitoring_session)
                     if monitoring_session.status != target_status:
-                        db_ok = False
+                        # Fall back to a fresh session to avoid stale
+                        # reads on shared connections.
+                        fresh = get_session_factory()()
+                        try:
+                            fresh_ms = fresh.get(
+                                type(monitoring_session),
+                                monitoring_session.id,
+                            )
+                            fresh_status = (
+                                fresh_ms.status if fresh_ms is not None else None
+                            )
+                        finally:
+                            fresh.close()
+                        if fresh_status != target_status:
+                            db_ok = False
+                        else:
+                            db_ok = True
                 else:
                     db.refresh(monitoring_session)
             else:

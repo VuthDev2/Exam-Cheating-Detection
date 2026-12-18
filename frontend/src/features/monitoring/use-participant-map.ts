@@ -1,15 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
-import {
-  useActiveStudentOptions,
-  useParticipants,
-} from "@/features/participants/queries";
+import { useParticipants } from "@/features/participants/queries";
 import type { Participant } from "@/types";
 
 export function useParticipantMap(examSessionId: string | undefined) {
   const participantsQuery = useParticipants(examSessionId);
-  const studentsQuery = useActiveStudentOptions();
 
   const participantsById = useMemo(() => {
     const map = new Map<string, Participant>();
@@ -21,15 +17,16 @@ export function useParticipantMap(examSessionId: string | undefined) {
 
   const studentNames = useMemo(() => {
     const map = new Map<string, string>();
-    for (const student of studentsQuery.data ?? []) {
-      map.set(student.id, student.full_name);
+    for (const participant of participantsQuery.data ?? []) {
+      if (participant.student_name) {
+        map.set(participant.student_id, participant.student_name);
+      }
     }
     return map;
-  }, [studentsQuery.data]);
+  }, [participantsQuery.data]);
 
   return {
     participantsQuery,
-    studentsQuery,
     participantsById,
     studentNames,
   };

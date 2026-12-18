@@ -12,7 +12,7 @@ export function LoadingState({ label = "Loading…", className }: LoadingStatePr
       role="status"
       aria-live="polite"
       className={cn(
-        "flex flex-col items-center justify-center gap-3 px-6 py-12 text-sm text-secondary",
+        "flex flex-col items-center justify-center gap-3 px-6 py-14 text-sm text-secondary",
         className
       )}
     >

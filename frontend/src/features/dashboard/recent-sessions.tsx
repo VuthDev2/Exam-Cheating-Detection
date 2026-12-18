@@ -1,12 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/data-table/data-table";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDashboardErrorMessage } from "@/features/dashboard/errors";
 import { formatDateTime, shortId } from "@/features/dashboard/format";
 import { useExamSessionsOverview } from "@/features/dashboard/queries";
+import { examSessionStatusLabel } from "@/features/exam-sessions/constants";
 import type { ExamSession, ExamSessionStatus } from "@/types";
 
 const statusVariants: Record<ExamSessionStatus, BadgeProps["variant"]> = {
@@ -21,9 +24,12 @@ const columns: ColumnDef<ExamSession>[] = [
     accessorKey: "id",
     header: "Session",
     cell: ({ row }) => (
-      <span className="font-mono text-xs text-foreground">
+      <Link
+        href={`/admin/exam-sessions/${row.original.id}`}
+        className="font-mono text-xs font-medium text-primary underline-offset-4 hover:underline"
+      >
         {shortId(row.original.id)}
-      </span>
+      </Link>
     ),
   },
   {
@@ -40,7 +46,7 @@ const columns: ColumnDef<ExamSession>[] = [
     header: "Status",
     cell: ({ row }) => (
       <Badge variant={statusVariants[row.original.status] ?? "default"}>
-        {row.original.status}
+        {examSessionStatusLabel(row.original.status)}
       </Badge>
     ),
   },
@@ -61,13 +67,18 @@ export function RecentSessions() {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Exam sessions</CardTitle>
-        <CardDescription>
-          Scheduled exam sessions, ordered by scheduled start time.
-        </CardDescription>
+      <CardHeader className="flex items-center justify-between gap-3">
+        <div>
+          <CardTitle>Exam sessions</CardTitle>
+          <CardDescription>
+            Scheduled exam sessions, ordered by scheduled start time.
+          </CardDescription>
+        </div>
+        <Button asChild variant="secondary" size="sm">
+          <Link href="/admin/exam-sessions">View all</Link>
+        </Button>
       </CardHeader>
-      <CardContent className="px-0 pb-0">
+      <CardContent className="px-0 pb-0 pt-0">
         <DataTable
           columns={columns}
           data={query.data?.items ?? []}

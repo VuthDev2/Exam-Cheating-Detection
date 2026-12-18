@@ -2,17 +2,25 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import { useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Activity,
+  ArrowRight,
+  Info,
+  MessageSquareCheck,
+  RefreshCw,
+} from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { MetricCard } from "@/features/dashboard/metric-card";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/feedback/empty-state";
+import { LoadingState } from "@/components/feedback/loading-state";
+import { ErrorState } from "@/components/feedback/error-state";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { formatDateTime, shortId } from "@/lib/format";
 import { examsApi, examSessionsApi } from "@/lib/api";
-import { useQuery } from "@tanstack/react-query";
 import {
   EXAM_SESSION_STATUS_BADGE_VARIANT,
   examSessionStatusLabel,
@@ -30,7 +38,7 @@ export function SupervisorDashboard() {
 
   const examsQuery = useQuery({
     queryKey: ["supervisor", "dashboard", "exams"],
-    queryFn: () => examsApi.list({ limit: 1, offset: 0 }),
+    queryFn: () => examsApi.list({ limit: 100, offset: 0 }),
   });
 
   const sessions = useMemo(
@@ -54,9 +62,12 @@ export function SupervisorDashboard() {
   }, [sessions]);
 
   const examTitles = useMemo(() => {
-    // Titles are not present in exam session responses. Keep IDs short.
-    return new Map<string, string>();
-  }, []);
+    const map = new Map<string, string>();
+    for (const exam of examsQuery.data?.items ?? []) {
+      map.set(exam.id, exam.title);
+    }
+    return map;
+  }, [examsQuery.data]);
 
   const refresh = () => {
     void queryClient.invalidateQueries({
@@ -107,84 +118,127 @@ export function SupervisorDashboard() {
         />
       </section>
 
-      <p className="text-xs text-secondary">
-        Monitoring sessions are available per exam session. Open an assigned
-        exam session to inspect its monitoring sessions and review events.
-        Global monitoring totals are not provided by the backend.
-      </p>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent assigned exam sessions</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {sessionsQuery.isLoading ? (
-            <p className="text-sm text-secondary">Loading…</p>
-          ) : sessionsQuery.isError ? (
-            <p role="alert" className="text-sm text-danger">
-              {getApiErrorMessage(sessionsQuery.error)}
-            </p>
-          ) : recentSessions.length === 0 ? (
-            <p className="text-sm text-secondary">
-              No exam sessions are assigned to you.
-            </p>
-          ) : (
-            <div className="divide-y divide-border">
-              {recentSessions.map((session) => (
-                <div
-                  key={session.id}
-                  className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="space-y-1">
-                    <p className="text-sm font-medium text-foreground">
-                      {examTitles.get(session.exam_id) ??
-                        shortId(session.exam_id)}
-                    </p>
-                    <p className="font-mono text-xs text-secondary">
-                      {shortId(session.id)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Badge
-                      variant={
-                        EXAM_SESSION_STATUS_BADGE_VARIANT[session.status] ??
-                        "default"
-                      }
-                    >
-                      {examSessionStatusLabel(session.status)}
-                    </Badge>
-                    <span className="text-xs text-secondary">
-                      {formatDateTime(session.scheduled_start)}
-                    </span>
-                    <Button asChild variant="secondary" size="sm">
-                      <Link href={`/supervisor/exams/${session.id}`}>
-                        View
+      <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
+        <Card>
+          <CardHeader className="flex items-center justify-between gap-3">
+            <CardTitle>Recent assigned exam sessions</CardTitle>
+            <Button asChild variant="secondary" size="sm">
+              <Link href="/supervisor/exams">View all</Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="px-0 pb-0 pt-0">
+            {sessionsQuery.isLoading ? (
+              <LoadingState label="Loading…" />
+            ) : sessionsQuery.isError ? (
+              <ErrorState
+                message={getApiErrorMessage(sessionsQuery.error)}
+                onRetry={() => void sessionsQuery.refetch()}
+              />
+            ) : recentSessions.length === 0 ? (
+              <EmptyState
+                title="No sessions assigned"
+                description="No exam sessions are assigned to you."
+              />
+            ) : (
+              <ul className="divide-y divide-border">
+                {recentSessions.map((session) => (
+                  <li
+                    key={session.id}
+                    className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-slate-50/60 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <Link
+                        href={`/supervisor/exams/${session.id}`}
+                        className="block truncate text-sm font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+                      >
+                        {examTitles.get(session.exam_id) ??
+                          shortId(session.exam_id)}
                       </Link>
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                      <p className="font-mono text-xs text-secondary">
+                        {shortId(session.id)}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <Badge
+                        variant={
+                          EXAM_SESSION_STATUS_BADGE_VARIANT[session.status] ??
+                          "default"
+                        }
+                      >
+                        {examSessionStatusLabel(session.status)}
+                      </Badge>
+                      <span className="text-xs text-secondary">
+                        {formatDateTime(session.scheduled_start)}
+                      </span>
+                      <Button asChild variant="secondary" size="sm">
+                        <Link href={`/supervisor/exams/${session.id}`}>
+                          View
+                        </Link>
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Monitoring and review</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm text-secondary">
-          <p>
-            Live video and real-time updates are not connected. The backend
-            provides no video stream and no WebSocket.
-          </p>
-          <p>
-            Use Monitoring to inspect persisted monitoring sessions and worker
-            availability. Use Reviews to review persisted automated
-            observations and submit human decisions.
-          </p>
-        </CardContent>
-      </Card>
+        <div className="space-y-5">
+          <Card>
+            <CardHeader>
+              <CardTitle>Quick access</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              <Link
+                href="/supervisor/monitoring"
+                className="group flex items-center gap-3 rounded-lg border border-border px-4 py-3 transition-colors hover:border-primary/30 hover:bg-primary-soft/50"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                  <Activity className="h-4 w-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-foreground">
+                    Live monitoring
+                  </span>
+                  <span className="block text-xs text-secondary">
+                    Inspect sessions and workers
+                  </span>
+                </span>
+                <ArrowRight className="h-4 w-4 text-slate-400 transition-colors group-hover:text-primary" />
+              </Link>
+              <Link
+                href="/supervisor/reviews"
+                className="group flex items-center gap-3 rounded-lg border border-border px-4 py-3 transition-colors hover:border-primary/30 hover:bg-primary-soft/50"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                  <MessageSquareCheck className="h-4 w-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-foreground">
+                    Reviews
+                  </span>
+                  <span className="block text-xs text-secondary">
+                    Review observations and decisions
+                  </span>
+                </span>
+                <ArrowRight className="h-4 w-4 text-slate-400 transition-colors group-hover:text-primary" />
+              </Link>
+            </CardContent>
+          </Card>
+
+          <div
+            role="note"
+            className="flex items-start gap-3 rounded-xl border border-blue-100 bg-primary-soft/60 px-4 py-3.5 text-sm text-slate-600"
+          >
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+            <p className="leading-6">
+              Monitoring sessions and events are grouped by exam session. Open
+              an assigned exam session to view its monitoring sessions and
+              review observations.
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import math
+import numbers
 import threading
 import time
 import uuid
@@ -11,6 +12,7 @@ from monitoring.event_record import SinkFailure, StructuredEventRecord
 
 from monitoring.face_detector import FaceDetector
 from monitoring.gaze_detector import GazeDetector
+from monitoring.mouth_detector import MouthDetector
 from monitoring.head_pose_detector import (
     CalibrationState,
     HeadPoseDetector
@@ -49,11 +51,16 @@ class MonitoringEngine:
         face_detector=None,
         head_pose_detector=None,
         gaze_detector=None,
+        mouth_detector=None,
         event_logger=None,
         event_sink=None,
         sink_failure_capacity=DEFAULT_SINK_FAILURE_CAPACITY,
         head_movement_threshold=25.0,
-        cooldown_seconds=5.0
+        cooldown_seconds=5.0,
+        gaze_deviation_threshold=0.15,
+        gaze_consecutive_frames=5,
+        mouth_openness_threshold=0.5,
+        mouth_consecutive_frames=5
     ):
         if isinstance(cooldown_seconds, bool) or not isinstance(
             cooldown_seconds, (int, float)
@@ -65,6 +72,56 @@ class MonitoringEngine:
         if not math.isfinite(cooldown) or cooldown < 0:
             raise ValueError(
                 "cooldown_seconds must be zero or a finite number"
+            )
+
+        if (
+            isinstance(gaze_deviation_threshold, bool)
+            or not isinstance(gaze_deviation_threshold, numbers.Real)
+        ):
+            raise ValueError(
+                "gaze_deviation_threshold must be a number"
+            )
+
+        gaze_threshold = float(gaze_deviation_threshold)
+
+        if not math.isfinite(gaze_threshold) or gaze_threshold < 0:
+            raise ValueError(
+                "gaze_deviation_threshold must be zero or a "
+                "finite number"
+            )
+
+        if (
+            isinstance(gaze_consecutive_frames, bool)
+            or not isinstance(gaze_consecutive_frames, int)
+            or gaze_consecutive_frames < 1
+        ):
+            raise ValueError(
+                "gaze_consecutive_frames must be a positive integer"
+            )
+
+        if (
+            isinstance(mouth_openness_threshold, bool)
+            or not isinstance(mouth_openness_threshold, numbers.Real)
+        ):
+            raise ValueError(
+                "mouth_openness_threshold must be a number"
+            )
+
+        mouth_threshold = float(mouth_openness_threshold)
+
+        if not math.isfinite(mouth_threshold) or mouth_threshold < 0:
+            raise ValueError(
+                "mouth_openness_threshold must be zero or a "
+                "finite number"
+            )
+
+        if (
+            isinstance(mouth_consecutive_frames, bool)
+            or not isinstance(mouth_consecutive_frames, int)
+            or mouth_consecutive_frames < 1
+        ):
+            raise ValueError(
+                "mouth_consecutive_frames must be a positive integer"
             )
 
         if (
@@ -88,6 +145,8 @@ class MonitoringEngine:
             built.append(self.head_pose_detector)
             self.gaze_detector = gaze_detector or GazeDetector()
             built.append(self.gaze_detector)
+            self.mouth_detector = mouth_detector or MouthDetector()
+            built.append(self.mouth_detector)
         except Exception:
             for detector in built:
                 try:
@@ -120,6 +179,12 @@ class MonitoringEngine:
         # Event thresholds and cooldowns
         self.cooldown_seconds = cooldown
         self.head_movement_threshold = head_movement_threshold
+        self.gaze_deviation_threshold = gaze_threshold
+        self.gaze_consecutive_frames = gaze_consecutive_frames
+        self._gaze_away_frames = 0
+        self.mouth_openness_threshold = mouth_threshold
+        self.mouth_consecutive_frames = mouth_consecutive_frames
+        self._mouth_open_frames = 0
 
         # Calibration must finish before head movement is evaluated.
         self.start_calibration()
@@ -138,8 +203,10 @@ class MonitoringEngine:
 
         # A new baseline invalidates any previous head-movement state.
         self.previous_states["HEAD_ORIENTATION_CHANGE"] = False
+        self.previous_states["MOUTH_MOVEMENT"] = False
         # Clear only this event's cooldown. Face-count cooldowns stay.
         self.last_event_times.pop("HEAD_ORIENTATION_CHANGE", None)
+        self.last_event_times.pop("MOUTH_MOVEMENT", None)
 
     def restart_calibration(self):
         self.start_calibration()
@@ -358,6 +425,125 @@ class MonitoringEngine:
         except GAZE_RECOVERABLE_ERRORS:
             return None
 
+    def _estimate_mouth(self, frame):
+        """Return the mouth result, or None if mouth processing fails.
+
+        Only expected input/processing errors are caught.
+        """
+        try:
+            return self.mouth_detector.estimate(frame)
+        except DETECTOR_RECOVERABLE_ERRORS:
+            return None
+
+    @staticmethod
+    def _mouth_openness(mouth):
+        """Return the mouth openness value, or None if malformed."""
+        if not isinstance(mouth, dict):
+            return None
+
+        openness = mouth.get("openness")
+
+        if isinstance(openness, bool) or not isinstance(
+            openness, numbers.Real
+        ):
+            return None
+
+        try:
+            value = float(openness)
+        except (OverflowError, TypeError, ValueError):
+            return None
+
+        if not math.isfinite(value):
+            return None
+
+        return value
+
+    def _evaluate_mouth(self, mouth, face_count):
+        """Record MOUTH_MOVEMENT after sustained mouth openness."""
+        openness = self._mouth_openness(mouth)
+
+        if openness is None:
+            return False
+
+        if openness > self.mouth_openness_threshold:
+            self._mouth_open_frames += 1
+        else:
+            self._mouth_open_frames = 0
+
+        sustained = (
+            self._mouth_open_frames >= self.mouth_consecutive_frames
+        )
+
+        return self._log_event_if_changed(
+            "MOUTH_MOVEMENT",
+            sustained,
+            "Mouth stayed open beyond the configured range.",
+            face_count=face_count
+        )
+
+    @staticmethod
+    def _gaze_deviation(gaze):
+        """Return the horizontal distance from eye-gaze center, or None.
+
+        ``GazeDetector`` reports the average iris position as a normalized
+        horizontal value where about 0.5 is centered. A missing or
+        malformed result returns None so an unknown gaze reading never
+        changes the eye-movement episode state.
+        """
+        if not isinstance(gaze, dict):
+            return None
+
+        average = gaze.get("average")
+
+        if not isinstance(average, dict):
+            return None
+
+        horizontal = average.get("horizontal")
+
+        if isinstance(horizontal, bool) or not isinstance(
+            horizontal, numbers.Real
+        ):
+            return None
+
+        try:
+            value = float(horizontal)
+        except (OverflowError, TypeError, ValueError):
+            return None
+
+        if not math.isfinite(value):
+            return None
+
+        return abs(value - 0.5)
+
+    def _evaluate_gaze(self, gaze, face_count):
+        """Record EYE_MOVEMENT after sustained gaze deviation.
+
+        A single noisy frame must not create an event: the deviation must
+        last for ``gaze_consecutive_frames`` valid readings. An unknown
+        gaze reading leaves the counter and episode state unchanged, so
+        a short dropout neither creates nor clears an event.
+        """
+        deviation = self._gaze_deviation(gaze)
+
+        if deviation is None:
+            return False
+
+        if deviation > self.gaze_deviation_threshold:
+            self._gaze_away_frames += 1
+        else:
+            self._gaze_away_frames = 0
+
+        sustained = (
+            self._gaze_away_frames >= self.gaze_consecutive_frames
+        )
+
+        return self._log_event_if_changed(
+            "EYE_MOVEMENT",
+            sustained,
+            "Eye gaze stayed away from the screen center.",
+            face_count=face_count
+        )
+
     def _update_calibration(self, pose):
         """Collect one sample and finish at the required count."""
         if pose is None:
@@ -391,6 +577,7 @@ class MonitoringEngine:
                 "face_count": None,
                 "head_pose": None,
                 "gaze": None,
+                "mouth": None,
                 "calibration": self.calibration_progress,
                 "recorded_events": recorded_events,
             }
@@ -400,7 +587,8 @@ class MonitoringEngine:
         observations = {
             "face_count": face_count,
             "head_pose": None,
-            "gaze": None
+            "gaze": None,
+            "mouth": None
         }
 
         if self._log_event_if_changed(
@@ -424,6 +612,17 @@ class MonitoringEngine:
 
             observations["head_pose"] = pose
             observations["gaze"] = self._estimate_gaze(frame)
+            observations["mouth"] = self._estimate_mouth(frame)
+
+            if self._evaluate_gaze(
+                observations["gaze"], face_count
+            ):
+                recorded_events.append("EYE_MOVEMENT")
+
+            if self._evaluate_mouth(
+                observations["mouth"], face_count
+            ):
+                recorded_events.append("MOUTH_MOVEMENT")
 
             if pose is not None:
                 self._update_calibration(pose)
@@ -485,3 +684,9 @@ class MonitoringEngine:
         except Exception:
             print("[MONITOR] Cleanup step failed: "
                   "gaze_detector.close")
+
+        try:
+            self.mouth_detector.close()
+        except Exception:
+            print("[MONITOR] Cleanup step failed: "
+                  "mouth_detector.close")

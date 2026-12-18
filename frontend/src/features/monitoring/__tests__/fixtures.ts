@@ -62,6 +62,7 @@ export function makeParticipant(): Participant {
     id: PARTICIPANT_ID,
     exam_session_id: EXAM_SESSION_ID,
     student_id: STUDENT_ID,
+    student_name: "Student One",
     join_status: "joined",
     joined_at: "2026-12-20T09:05:00Z",
     submitted_at: null,
@@ -96,6 +97,8 @@ export function makeEvent(
     "NO_FACE_DETECTED",
     "MULTIPLE_FACES",
     "HEAD_ORIENTATION_CHANGE",
+    "EYE_MOVEMENT",
+    "MOUTH_MOVEMENT",
   ] as const;
   return {
     id: `event-${index}`,

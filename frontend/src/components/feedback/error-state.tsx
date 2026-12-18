@@ -19,17 +19,17 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        "flex flex-col items-center justify-center gap-2 px-6 py-12 text-center",
+        "flex flex-col items-center justify-center gap-2 px-6 py-14 text-center",
         className
       )}
     >
-      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-danger/10 text-danger">
+      <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl border border-danger/15 bg-danger/10 text-danger">
         <AlertCircle className="h-5 w-5" />
       </div>
       <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-      <p className="max-w-sm text-sm text-secondary">{message}</p>
+      <p className="max-w-sm text-sm leading-6 text-secondary">{message}</p>
       {onRetry && (
-        <Button variant="secondary" size="sm" className="mt-2" onClick={onRetry}>
+        <Button variant="secondary" size="sm" className="mt-3" onClick={onRetry}>
           <RefreshCw className="mr-2 h-3.5 w-3.5" />
           Try again
         </Button>
@@ -39,5 +39,5 @@ export function ErrorState({
 }
 
 export function FormError({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs text-danger">{children}</p>;
+  return <p className="text-xs font-medium text-danger">{children}</p>;
 }

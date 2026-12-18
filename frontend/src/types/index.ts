@@ -83,6 +83,7 @@ export interface Participant {
   id: string;
   exam_session_id: string;
   student_id: string;
+  student_name?: string | null;
   join_status: ParticipantJoinStatus;
   joined_at: string | null;
   submitted_at: string | null;
@@ -123,7 +124,9 @@ export interface MonitoringSession {
 export type MonitoringEventType =
   | "NO_FACE_DETECTED"
   | "MULTIPLE_FACES"
-  | "HEAD_ORIENTATION_CHANGE";
+  | "HEAD_ORIENTATION_CHANGE"
+  | "EYE_MOVEMENT"
+  | "MOUTH_MOVEMENT";
 
 export interface MonitoringEvent {
   id: string;

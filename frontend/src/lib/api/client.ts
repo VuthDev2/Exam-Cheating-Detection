@@ -341,6 +341,28 @@ export const monitoringApi = {
       `/monitoring-sessions/${id}/stop`,
       { method: "POST" }
     ),
+  submitFrame: async (id: string, frame: Blob) => {
+    const form = new FormData();
+    form.append("frame", frame, "frame.jpg");
+    const headers: Record<string, string> = {};
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+    const response = await fetch(
+      `${API_BASE_URL}/monitoring-sessions/${id}/frame`,
+      { method: "POST", headers, body: form }
+    );
+    if (!response.ok) {
+      let message = response.statusText || "Request failed";
+      try {
+        const data = (await response.json()) as ApiErrorBody;
+        message = data.error?.message || data.detail || message;
+      } catch {
+        // ignore
+      }
+      if (response.status === 401) notifyUnauthorized();
+      throw new ApiError(message, response.status);
+    }
+    return (await response.json()) as Record<string, unknown>;
+  },
   listEvents: (id: string, params: ListMonitoringEventsParams = {}) =>
     apiRequest<PaginatedResponse<MonitoringEvent>>(
       withQuery(`/monitoring-sessions/${id}/events`, {

@@ -15,7 +15,7 @@ class ApiSmokeTests(unittest.TestCase):
         self.assertEqual(response.json().get("status"), "ok")
         self.assertEqual(
             response.json().get("application"),
-            "Online Exam Monitoring Platform",
+            "KIT Exam",
         )
 
 

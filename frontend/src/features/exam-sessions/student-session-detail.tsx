@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -41,6 +41,13 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
   const [monitoring, setMonitoring] = useState<MonitoringSession | null>(null);
   const [monitoringError, setMonitoringError] = useState<string | null>(null);
   const [confirmStop, setConfirmStop] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [lastObservations, setLastObservations] = useState<Record<string, unknown> | null>(null);
+  const [capturing, setCapturing] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const joinMutation = useMutation({
     mutationFn: () => examSessionsApi.join(sessionId),
@@ -103,6 +110,86 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
     },
   });
 
+  const stopCamera = () => {
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCapturing(false);
+  };
+
+  const captureFrame = async () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || !monitoring) return;
+    if (video.readyState < 2) return;
+    const width = video.videoWidth || 640;
+    const height = video.videoHeight || 480;
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.7)
+    );
+    if (!blob) return;
+    try {
+      const result = await monitoringApi.submitFrame(monitoring.id, blob);
+      setLastObservations(result);
+    } catch (error) {
+      setCameraError(getApiErrorMessage(error));
+    }
+  };
+
+  const startCamera = async () => {
+    setCameraError(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError("Camera access is not supported in this browser.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480 },
+      });
+      streamRef.current = stream;
+      if (videoRef.current) videoRef.current.srcObject = stream;
+      setCapturing(true);
+      if (intervalRef.current) clearInterval(intervalRef.current);
+      intervalRef.current = setInterval(() => {
+        void captureFrame();
+      }, 2000);
+    } catch (error) {
+      setCameraError(
+        error instanceof Error ? error.message : "Camera access denied."
+      );
+    }
+  };
+
+  useEffect(() => {
+    const active =
+      monitoring?.worker_available === true &&
+      monitoring?.worker_state === "running";
+    if (active && !streamRef.current) {
+      void startCamera();
+    }
+    if (!active && streamRef.current) {
+      stopCamera();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [monitoring?.worker_available, monitoring?.worker_state]);
+
+  useEffect(() => {
+    return () => {
+      stopCamera();
+    };
+  }, []);
+
   const backButton = (
     <Button asChild variant="secondary" size="sm">
       <Link href="/student/exams">
@@ -159,7 +246,7 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
 
       <PageHeader
         title={`Exam session ${shortId(session.id)}`}
-        description="Session schedule, participation, and monitoring."
+        description="Session schedule, participation, and camera detection."
       />
 
       <Card>
@@ -264,13 +351,67 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Monitoring</CardTitle>
+          <CardTitle>Camera & detection</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm text-secondary">
-            Monitoring is available only after you join. Camera and
-            video are not shown here; only persisted session status.
+            Start monitoring turns on your camera and begins cheating
+            detection. Your camera preview is shown below while
+            monitoring is active.
           </p>
+
+          <div className="overflow-hidden rounded-lg border border-border bg-black/5">
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="aspect-video w-full bg-black"
+            />
+            <canvas ref={canvasRef} className="hidden" />
+          </div>
+
+          {cameraError && (
+            <div
+              role="alert"
+              className="rounded-md border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger"
+            >
+              {cameraError}
+            </div>
+          )}
+
+          {capturing && (
+            <p className="text-xs text-secondary">
+              Capturing a frame every 2 seconds for detection.
+            </p>
+          )}
+
+          {lastObservations && (
+            <div className="rounded-md border border-border bg-surface px-3 py-2 text-xs text-secondary">
+              <p className="font-medium text-foreground">Last frame</p>
+              <p className="mt-1">
+                Faces: {String(lastObservations.face_count ?? "unknown")}
+                {Array.isArray(lastObservations.recorded_events) &&
+                (lastObservations.recorded_events as string[]).length > 0
+                  ? ` · Events: ${(lastObservations.recorded_events as string[]).join(", ")}`
+                  : " · No events"}
+              </p>
+              {lastObservations.calibration &&
+          typeof lastObservations.calibration === "object" ? (
+            <p className="mt-1">
+              Calibration:{" "}
+              {String(
+                (lastObservations.calibration as Record<string, unknown>)
+                  .samples ?? 0
+              )}
+              /{String(
+                (lastObservations.calibration as Record<string, unknown>)
+                  .required ?? 0
+              )}
+            </p>
+          ) : null}
+            </div>
+          )}
           {monitoringError && (
             <div
               role="alert"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { Info, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { MetricCard } from "@/features/dashboard/metric-card";
@@ -79,12 +79,19 @@ export function AdminDashboard() {
         />
       </section>
 
-      <p className="text-xs text-secondary">
-        Participant and monitoring totals are not shown because the backend does
-        not provide global list endpoints for them.
-      </p>
+      <div
+        role="note"
+        className="flex items-start gap-3 rounded-xl border border-blue-100 bg-primary-soft/60 px-4 py-3 text-sm text-slate-600"
+      >
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+        <p className="leading-6">
+          Participant and monitoring totals are not shown on this overview.
+          Open an exam session to view its participants, monitoring sessions,
+          and events.
+        </p>
+      </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-5 xl:grid-cols-2">
         <RecentSessions />
         <RecentExams />
       </div>

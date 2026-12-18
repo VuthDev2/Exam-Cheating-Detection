@@ -89,9 +89,10 @@ export function LoginForm() {
 
       <div className="space-y-1.5">
         <Label htmlFor="email">Email</Label>
-        <Input
-          id="email"
-          type="email"
+                  <Input
+            className="h-11"
+            id="email"
+            type="email"
           autoComplete="email"
           inputMode="email"
           placeholder="name@example.com"
@@ -111,11 +112,11 @@ export function LoginForm() {
         <Label htmlFor="password">Password</Label>
         <div className="relative">
           <Input
+            className="h-11 pr-11"
             id="password"
             type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             placeholder="Enter your password"
-            className="pr-10"
             aria-invalid={Boolean(errors.password)}
             aria-describedby={errors.password ? "password-error" : undefined}
             disabled={busy}
@@ -124,7 +125,7 @@ export function LoginForm() {
           <button
             type="button"
             onClick={() => setShowPassword((value) => !value)}
-            className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-secondary hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-slate-400 transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
             aria-label={showPassword ? "Hide password" : "Show password"}
             aria-pressed={showPassword}
             disabled={busy}
@@ -152,7 +153,7 @@ export function LoginForm() {
         </div>
       )}
 
-      <Button type="submit" className="w-full" disabled={busy}>
+      <Button type="submit" size="lg" className="w-full" disabled={busy}>
         {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         {busy ? "Signing in…" : "Sign in"}
       </Button>

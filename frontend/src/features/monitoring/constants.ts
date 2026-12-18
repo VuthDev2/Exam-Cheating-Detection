@@ -93,13 +93,18 @@ export const EVENT_TYPES: readonly MonitoringEventType[] = [
   "NO_FACE_DETECTED",
   "MULTIPLE_FACES",
   "HEAD_ORIENTATION_CHANGE",
+  "EYE_MOVEMENT",
+  "MOUTH_MOVEMENT",
 ];
 
 export const EVENT_TYPE_LABELS: Record<MonitoringEventType, string> = {
   NO_FACE_DETECTED: "No face detected",
   MULTIPLE_FACES: "Multiple faces",
   HEAD_ORIENTATION_CHANGE: "Head orientation change",
+  EYE_MOVEMENT: "Eye movement",
+  MOUTH_MOVEMENT: "Mouth movement",
 };
+
 
 export function eventTypeLabel(eventType: string) {
   return EVENT_TYPE_LABELS[eventType as MonitoringEventType] ?? eventType;

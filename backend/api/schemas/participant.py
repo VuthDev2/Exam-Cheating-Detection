@@ -23,6 +23,7 @@ class ParticipantRead(BaseModel):
     id: str
     exam_session_id: str
     student_id: str
+    student_name: str | None = None
     join_status: str
     joined_at: datetime | None
     submitted_at: datetime | None

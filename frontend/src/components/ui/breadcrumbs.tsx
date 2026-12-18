@@ -8,17 +8,23 @@ export interface BreadcrumbItem {
 
 export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
   return (
-    <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm text-secondary">
+    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
       {items.map((item, index) => {
         const isLast = index === items.length - 1;
         return (
-          <span key={`${item.label}-${index}`} className="flex items-center gap-1">
+          <span key={`${item.label}-${index}`} className="flex min-w-0 items-center gap-1.5">
             {item.href && !isLast ? (
-              <Link href={item.href} className="hover:text-foreground">
+              <Link href={item.href} className="truncate transition-colors hover:text-foreground">
                 {item.label}
               </Link>
             ) : (
-              <span className={isLast ? "text-foreground" : undefined}>
+              <span
+                className={
+                  isLast
+                    ? "truncate font-medium text-foreground"
+                    : "truncate"
+                }
+              >
                 {item.label}
               </span>
             )}

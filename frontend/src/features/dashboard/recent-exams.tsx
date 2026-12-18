@@ -1,12 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/data-table/data-table";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDashboardErrorMessage } from "@/features/dashboard/errors";
 import { formatDate, formatDateTime } from "@/features/dashboard/format";
 import { useRecentExams } from "@/features/dashboard/queries";
+import { examStatusLabel } from "@/features/exams/constants";
 import type { Exam, ExamStatus } from "@/types";
 
 const statusVariants: Record<ExamStatus, BadgeProps["variant"]> = {
@@ -20,9 +23,12 @@ const columns: ColumnDef<Exam>[] = [
     accessorKey: "title",
     header: "Title",
     cell: ({ row }) => (
-      <span className="font-medium text-foreground">
+      <Link
+        href={`/admin/exams/${row.original.id}`}
+        className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+      >
         {row.original.title}
-      </span>
+      </Link>
     ),
   },
   {
@@ -30,7 +36,7 @@ const columns: ColumnDef<Exam>[] = [
     header: "Status",
     cell: ({ row }) => (
       <Badge variant={statusVariants[row.original.status] ?? "default"}>
-        {row.original.status}
+        {examStatusLabel(row.original.status)}
       </Badge>
     ),
   },
@@ -56,13 +62,18 @@ export function RecentExams() {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Recently created exams</CardTitle>
-        <CardDescription>
-          The newest exams, ordered by creation record.
-        </CardDescription>
+      <CardHeader className="flex items-center justify-between gap-3">
+        <div>
+          <CardTitle>Recently created exams</CardTitle>
+          <CardDescription>
+            The newest exams, ordered by creation record.
+          </CardDescription>
+        </div>
+        <Button asChild variant="secondary" size="sm">
+          <Link href="/admin/exams">View all</Link>
+        </Button>
       </CardHeader>
-      <CardContent className="px-0 pb-0">
+      <CardContent className="px-0 pb-0 pt-0">
         <DataTable
           columns={columns}
           data={query.data?.items ?? []}

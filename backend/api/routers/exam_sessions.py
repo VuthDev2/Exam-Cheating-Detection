@@ -3,6 +3,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -368,8 +369,19 @@ def list_participants(
         )
     except ExamSessionNotFoundError as exc:
         raise APIError(404, "not_found", str(exc))
+
+    student_ids = {item.student_id for item in participants}
+    names: dict[str, str] = {}
+    if student_ids:
+        students = db.scalars(
+            select(User).where(User.id.in_(student_ids))
+        ).all()
+        names = {student.id: student.full_name for student in students}
+
     return [
-        ParticipantRead.model_validate(item)
+        ParticipantRead.model_validate(item).model_copy(
+            update={"student_name": names.get(item.student_id)}
+        )
         for item in participants
     ]
 

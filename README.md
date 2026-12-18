@@ -1,4 +1,4 @@
-# Exam Monitoring Platform
+# KIT Exam
 
 ## Backend setup
 

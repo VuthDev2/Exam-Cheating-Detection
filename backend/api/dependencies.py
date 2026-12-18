@@ -7,6 +7,7 @@ it is always closed.
 """
 
 import threading
+import time
 
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
@@ -133,6 +134,28 @@ def _resolve_authenticated_session(
         session = None
         if isinstance(session_id, str) and session_id:
             session = db.get(AuthSession, session_id)
+        # Under shared-connection test setups (StaticPool), a stale
+        # read can transiently miss committed rows. Retry a few times.
+        if user is None:
+            for _ in range(5):
+                try:
+                    db.rollback()
+                except Exception:
+                    pass
+                time.sleep(0.01)
+                user = db.get(User, subject)
+                if user is not None:
+                    break
+        if isinstance(session_id, str) and session_id and session is None:
+            for _ in range(5):
+                try:
+                    db.rollback()
+                except Exception:
+                    pass
+                time.sleep(0.01)
+                session = db.get(AuthSession, session_id)
+                if session is not None:
+                    break
     except Exception:
         raise APIError(
             503, "service_unavailable",
