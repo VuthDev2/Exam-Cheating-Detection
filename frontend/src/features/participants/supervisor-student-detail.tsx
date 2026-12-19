@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowLeft, CalendarClock, MonitorCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -11,6 +10,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { DetailItem, DetailList } from "@/components/ui/detail-list";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { AlertMessage } from "@/components/feedback/alert-message";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { LoadingState } from "@/components/feedback/loading-state";
@@ -19,7 +21,6 @@ import { getApiErrorMessage } from "@/lib/api/errors";
 import { formatDateTime, shortId } from "@/lib/format";
 import { useExamSession } from "@/features/exam-sessions/queries";
 import {
-  EXAM_SESSION_STATUS_BADGE_VARIANT,
   examSessionStatusLabel,
 } from "@/features/exam-sessions/constants";
 import { useExam } from "@/features/exams/queries";
@@ -36,6 +37,13 @@ import {
 } from "@/features/monitoring/constants";
 import { useMonitoringSessionOptions } from "@/features/monitoring/queries";
 
+const SESSION_TONE = {
+  scheduled: "info",
+  running: "warning",
+  finished: "success",
+  cancelled: "danger",
+} as const;
+
 export function SupervisorStudentDetail({
   studentId,
   examSessionId,
@@ -49,13 +57,13 @@ export function SupervisorStudentDetail({
   const monitoringOptions = useMonitoringSessionOptions(examSessionId);
 
   const backHref = examSessionId
-    ? `/supervisor/sessions/${examSessionId}`
+    ? `/supervisor/exams/${examSessionId}`
     : "/supervisor/monitoring";
 
   const backButton = (
     <Button asChild variant="secondary" size="sm">
       <Link href={backHref}>
-        <ArrowLeft className="mr-2 h-4 w-4" />
+        <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
         {examSessionId ? "Back to exam session" : "Back to monitoring"}
       </Link>
     </Button>
@@ -72,12 +80,10 @@ export function SupervisorStudentDetail({
           <CardContent>
             <EmptyState
               title="Select a student from a session"
-              description="Open a student from a monitoring session or event review to load participant details."
+              description="Open a student from an exam session, monitoring session, or event review to load participant details."
               action={
                 <Button asChild variant="secondary" size="sm">
-                  <Link href="/supervisor/monitoring">
-                    Open live monitoring
-                  </Link>
+                  <Link href="/supervisor/monitoring">Open monitoring</Link>
                 </Button>
               }
             />
@@ -140,67 +146,55 @@ export function SupervisorStudentDetail({
 
       <PageHeader
         title={studentName}
-        description="Participant details and monitoring sessions in this exam session."
+        description="Participant record and monitoring context for the selected exam session."
       />
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <AlertMessage title="Session-scoped student view">
+        This page only uses the participant record and monitoring data for the
+        selected exam session. It does not load general account details or
+        account settings.
+      </AlertMessage>
+
+      <div className="grid gap-5 xl:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Student</CardTitle>
+            <CardTitle>Student and participation</CardTitle>
             <CardDescription>
-              Participant record for the managed exam session.
+              Identifying information from the exam session participant list.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <dt className="text-sm text-secondary">Name</dt>
-                <dd className="mt-1 text-sm font-medium text-foreground">
-                  {studentName}
-                </dd>
-              </div>
-              <div className="sm:col-span-2">
-                <dt className="text-sm text-secondary">Student ID</dt>
-                <dd className="mt-1 break-all font-mono text-xs text-foreground">
-                  {participant.student_id}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary">Join status</dt>
-                <dd className="mt-1">
-                  <Badge
-                    variant={
-                      PARTICIPANT_STATUS_BADGE_VARIANT[
-                        participant.join_status
-                      ] ?? "default"
-                    }
-                  >
-                    {participantStatusLabel(participant.join_status)}
-                  </Badge>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary">Participant ID</dt>
-                <dd className="mt-1 break-all font-mono text-xs text-foreground">
-                  {participant.id}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary">Joined at</dt>
-                <dd className="mt-1 text-sm text-foreground">
-                  {formatDateTime(participant.joined_at)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary">Submitted at</dt>
-                <dd className="mt-1 text-sm text-foreground">
-                  {formatDateTime(participant.submitted_at)}
-                </dd>
-              </div>
-            </dl>
-            <p className="text-xs text-secondary">
-              Supervisors see participant records for managed exam sessions.
-              Account settings are managed by administrators.
+          <CardContent>
+            <DetailList>
+              <DetailItem label="Student" wide>
+                <span className="font-medium">{studentName}</span>
+              </DetailItem>
+              <DetailItem label="Student ID" mono>
+                {participant.student_id}
+              </DetailItem>
+              <DetailItem label="Participant ID" mono>
+                {participant.id}
+              </DetailItem>
+              <DetailItem label="Join status">
+                <StatusBadge
+                  tone={
+                    PARTICIPANT_STATUS_BADGE_VARIANT[
+                      participant.join_status
+                    ] ?? "neutral"
+                  }
+                >
+                  {participantStatusLabel(participant.join_status)}
+                </StatusBadge>
+              </DetailItem>
+              <DetailItem label="Joined at">
+                {formatDateTime(participant.joined_at)}
+              </DetailItem>
+              <DetailItem label="Submitted at">
+                {formatDateTime(participant.submitted_at)}
+              </DetailItem>
+            </DetailList>
+            <p className="mt-4 text-xs leading-5 text-secondary">
+              Email and other account fields are not shown here. Account
+              settings are managed by administrators.
             </p>
           </CardContent>
         </Card>
@@ -209,7 +203,7 @@ export function SupervisorStudentDetail({
           <CardHeader>
             <CardTitle>Exam session</CardTitle>
             <CardDescription>
-              The session where this participant is assigned.
+              The supervised session where this participant is assigned.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -225,49 +219,50 @@ export function SupervisorStudentDetail({
                 onRetry={() => void examSessionQuery.refetch()}
               />
             ) : (
-              <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <dt className="text-sm text-secondary">Exam</dt>
-                  <dd className="mt-1 text-sm font-medium text-foreground">
-                    {exam.isLoading
-                      ? "Loading…"
-                      : exam.data?.title ??
-                        shortId(examSessionQuery.data.exam_id)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-secondary">Session status</dt>
-                  <dd className="mt-1">
-                    <Badge
-                      variant={
-                        EXAM_SESSION_STATUS_BADGE_VARIANT[
-                          examSessionQuery.data.status
-                        ] ?? "default"
+              <>
+                <DetailList>
+                  <DetailItem label="Exam" wide>
+                    <span className="font-medium">
+                      {exam.isLoading
+                        ? "Loading…"
+                        : exam.data?.title ??
+                          shortId(examSessionQuery.data.exam_id)}
+                    </span>
+                  </DetailItem>
+                  <DetailItem label="Session status">
+                    <StatusBadge
+                      tone={
+                        SESSION_TONE[examSessionQuery.data.status] ?? "neutral"
                       }
                     >
                       {examSessionStatusLabel(examSessionQuery.data.status)}
-                    </Badge>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-secondary">Session ID</dt>
-                  <dd className="mt-1 break-all font-mono text-xs text-foreground">
+                    </StatusBadge>
+                  </DetailItem>
+                  <DetailItem label="Session ID" mono>
                     {examSessionQuery.data.id}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-secondary">Scheduled start</dt>
-                  <dd className="mt-1 text-sm text-foreground">
+                  </DetailItem>
+                  <DetailItem label="Scheduled start">
                     {formatDateTime(examSessionQuery.data.scheduled_start)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-secondary">Scheduled end</dt>
-                  <dd className="mt-1 text-sm text-foreground">
+                  </DetailItem>
+                  <DetailItem label="Scheduled end">
                     {formatDateTime(examSessionQuery.data.scheduled_end)}
-                  </dd>
+                  </DetailItem>
+                  <DetailItem label="Started at">
+                    {formatDateTime(examSessionQuery.data.started_at)}
+                  </DetailItem>
+                </DetailList>
+                <div className="mt-4">
+                  <Button asChild variant="secondary" size="sm">
+                    <Link href={`/supervisor/exams/${examSessionId}`}>
+                      <CalendarClock
+                        className="mr-2 h-3.5 w-3.5"
+                        aria-hidden="true"
+                      />
+                      Open exam session
+                    </Link>
+                  </Button>
                 </div>
-              </dl>
+              </>
             )}
           </CardContent>
         </Card>
@@ -277,10 +272,12 @@ export function SupervisorStudentDetail({
         <CardHeader>
           <CardTitle>Monitoring sessions</CardTitle>
           <CardDescription>
-            Monitoring sessions recorded for this student in this exam session.
+            Monitoring records for this participant in the selected exam
+            session. Lifecycle, calibration, and worker state are different
+            signals.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-0 pb-0 pt-0">
           {monitoringOptions.isLoading ? (
             <LoadingState label="Loading monitoring sessions…" />
           ) : monitoringOptions.isError ? (
@@ -290,55 +287,79 @@ export function SupervisorStudentDetail({
             />
           ) : studentMonitoring.length === 0 ? (
             <EmptyState
+              icon={MonitorCheck}
               title="No monitoring sessions"
               description="The backend returned no monitoring sessions for this student in this exam session."
             />
           ) : (
-            <div className="divide-y divide-border">
+            <ul className="divide-y divide-border">
               {studentMonitoring.map((item) => (
-                <div
+                <li
                   key={item.id}
-                  className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-slate-50/70 lg:flex-row lg:items-center lg:justify-between"
                 >
-                  <div className="space-y-1">
-                    <p className="font-mono text-xs text-foreground">
-                      {shortId(item.id)}
-                    </p>
+                  <div className="min-w-0 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge
-                        variant={monitoringStatusBadgeVariant(item.status)}
+                      <p className="font-mono text-xs font-medium text-foreground">
+                        {shortId(item.id)}
+                      </p>
+                      <StatusBadge
+                        tone={monitoringStatusBadgeVariant(item.status)}
                       >
                         {monitoringStatusLabel(item.status)}
-                      </Badge>
-                      <Badge
-                        variant={calibrationStatusBadgeVariant(
+                      </StatusBadge>
+                      <StatusBadge
+                        tone={calibrationStatusBadgeVariant(
                           item.calibration_status
                         )}
                       >
+                        Calibration:{" "}
                         {calibrationStatusLabel(item.calibration_status)}
-                      </Badge>
-                      <span className="text-xs text-secondary">
-                        {item.worker_available &&
-                        item.worker_state === "running"
-                          ? "Worker running"
-                          : "Worker unavailable"}
-                      </span>
+                      </StatusBadge>
                     </div>
-                    <p className="text-xs text-secondary">
-                      {formatDateTime(item.started_at)} –{" "}
-                      {formatDateTime(item.ended_at)}
-                    </p>
+                    <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs">
+                      <div>
+                        <dt className="inline text-secondary">
+                          Worker availability:{" "}
+                        </dt>
+                        <dd className="inline font-medium text-foreground">
+                          {item.worker_available ? "Available" : "Unavailable"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="inline text-secondary">Worker state: </dt>
+                        <dd className="inline font-mono text-[11px] text-foreground">
+                          {item.worker_state || "unknown"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="inline text-secondary">Recorded: </dt>
+                        <dd className="inline text-foreground">
+                          {formatDateTime(item.started_at)} –{" "}
+                          {formatDateTime(item.ended_at)}
+                        </dd>
+                      </div>
+                    </dl>
                   </div>
-                  <Button asChild variant="secondary" size="sm">
-                    <Link
-                      href={`/supervisor/monitoring/${item.id}?exam_session_id=${examSessionId}`}
-                    >
-                      Open monitoring
-                    </Link>
-                  </Button>
-                </div>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <Button asChild variant="secondary" size="sm">
+                      <Link
+                        href={`/supervisor/monitoring/${item.id}?exam_session_id=${examSessionId}`}
+                      >
+                        View monitoring
+                      </Link>
+                    </Button>
+                    <Button asChild variant="secondary" size="sm">
+                      <Link
+                        href={`/supervisor/reviews?exam_session_id=${examSessionId}&monitoring_session_id=${item.id}`}
+                      >
+                        Review events
+                      </Link>
+                    </Button>
+                  </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </CardContent>
       </Card>

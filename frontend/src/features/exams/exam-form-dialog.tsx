@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Label, RequiredMark } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
@@ -39,6 +39,7 @@ import {
 } from "@/features/exams/constants";
 import { fromDateTimeLocal, toDateTimeLocal } from "@/features/exams/datetime";
 import { examsQueryKeys } from "@/features/exams/queries";
+import { examSessionsQueryKeys } from "@/features/exam-sessions/queries";
 import {
   examFormSchema,
   type ExamFormValues,
@@ -98,6 +99,7 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: examsQueryKeys.all });
+    void queryClient.invalidateQueries({ queryKey: examSessionsQueryKeys.examOptions });
     void queryClient.invalidateQueries({ queryKey: ["admin", "dashboard"] });
   };
 
@@ -148,14 +150,23 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
 
       <form className="space-y-4" onSubmit={onSubmit} noValidate>
         <div className="space-y-1.5">
-          <Label htmlFor="exam-title">Title</Label>
+          <Label htmlFor="exam-title">
+            Title
+            <RequiredMark />
+          </Label>
           <Input
             id="exam-title"
             aria-invalid={Boolean(form.formState.errors.title)}
+            aria-required="true"
+            aria-describedby={
+              form.formState.errors.title ? "exam-title-error" : undefined
+            }
             {...form.register("title")}
           />
           {form.formState.errors.title && (
-            <FormError>{form.formState.errors.title.message}</FormError>
+            <FormError id="exam-title-error">
+              {form.formState.errors.title.message}
+            </FormError>
           )}
         </div>
 
@@ -174,10 +185,15 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
               id="exam-start"
               type="datetime-local"
               aria-invalid={Boolean(form.formState.errors.scheduled_start)}
+              aria-describedby={
+                form.formState.errors.scheduled_start
+                  ? "exam-start-error"
+                  : undefined
+              }
               {...form.register("scheduled_start")}
             />
             {form.formState.errors.scheduled_start && (
-              <FormError>
+              <FormError id="exam-start-error">
                 {form.formState.errors.scheduled_start.message}
               </FormError>
             )}
@@ -189,10 +205,15 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
               id="exam-end"
               type="datetime-local"
               aria-invalid={Boolean(form.formState.errors.scheduled_end)}
+              aria-describedby={
+                form.formState.errors.scheduled_end
+                  ? "exam-end-error"
+                  : undefined
+              }
               {...form.register("scheduled_end")}
             />
             {form.formState.errors.scheduled_end && (
-              <FormError>
+              <FormError id="exam-end-error">
                 {form.formState.errors.scheduled_end.message}
               </FormError>
             )}
@@ -201,16 +222,25 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="exam-duration">Duration (minutes)</Label>
+            <Label htmlFor="exam-duration">
+              Duration (minutes)
+              <RequiredMark />
+            </Label>
             <Input
               id="exam-duration"
               type="number"
               min={1}
               aria-invalid={Boolean(form.formState.errors.duration_minutes)}
+              aria-required="true"
+              aria-describedby={
+                form.formState.errors.duration_minutes
+                  ? "exam-duration-error"
+                  : undefined
+              }
               {...form.register("duration_minutes", { valueAsNumber: true })}
             />
             {form.formState.errors.duration_minutes && (
-              <FormError>
+              <FormError id="exam-duration-error">
                 {form.formState.errors.duration_minutes.message}
               </FormError>
             )}

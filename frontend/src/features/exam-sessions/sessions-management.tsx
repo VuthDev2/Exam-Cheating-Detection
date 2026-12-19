@@ -5,9 +5,13 @@ import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Plus } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
-import { Badge } from "@/components/ui/badge";
+import {
+  FilterGroup,
+  TableToolbar,
+} from "@/components/data-table/table-toolbar";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   Select,
@@ -60,16 +64,20 @@ export function SessionsManagement() {
         accessorKey: "id",
         header: "Session",
         cell: ({ row }) => (
-          <span className="font-mono text-xs text-foreground">
+          <Link
+            href={`/admin/exam-sessions/${row.original.id}`}
+            className="font-mono text-xs font-medium text-primary underline-offset-4 hover:underline"
+          >
             {shortId(row.original.id)}
-          </span>
+          </Link>
         ),
       },
       {
         accessorKey: "exam_id",
         header: "Exam",
+        meta: { className: "hidden lg:table-cell" },
         cell: ({ row }) => (
-          <span className="text-foreground">
+          <span className="block max-w-[160px] break-words text-foreground lg:max-w-[240px]">
             {examTitles.get(row.original.exam_id) ??
               shortId(row.original.exam_id)}
           </span>
@@ -79,33 +87,45 @@ export function SessionsManagement() {
         accessorKey: "status",
         header: "Status",
         cell: ({ row }) => (
-          <Badge
-            variant={
+          <StatusBadge
+            tone={
               EXAM_SESSION_STATUS_BADGE_VARIANT[row.original.status] ??
-              "default"
+              "neutral"
             }
           >
             {examSessionStatusLabel(row.original.status)}
-          </Badge>
+          </StatusBadge>
         ),
       },
       {
         accessorKey: "scheduled_start",
         header: "Scheduled start",
-        cell: ({ row }) => formatDateTime(row.original.scheduled_start),
+        meta: { className: "hidden xl:table-cell" },
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap text-secondary">
+            {formatDateTime(row.original.scheduled_start)}
+          </span>
+        ),
       },
       {
         accessorKey: "scheduled_end",
         header: "Scheduled end",
-        cell: ({ row }) => formatDateTime(row.original.scheduled_end),
+        meta: { className: "hidden min-[1440px]:table-cell" },
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap text-secondary">
+            {formatDateTime(row.original.scheduled_end)}
+          </span>
+        ),
       },
       {
         id: "actions",
         header: "",
         cell: ({ row }) => (
-          <Button asChild variant="secondary" size="sm">
-            <Link href={`/admin/exam-sessions/${row.original.id}`}>View</Link>
-          </Button>
+          <div className="text-right">
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`/admin/exam-sessions/${row.original.id}`}>View</Link>
+            </Button>
+          </div>
         ),
       },
     ],
@@ -120,19 +140,19 @@ export function SessionsManagement() {
     <div className="space-y-6">
       <PageHeader
         title="Exam sessions"
-        description="Schedule sessions and manage their lifecycle."
+        description="Schedule sessions, assign students, and manage the session lifecycle."
         actions={
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
             Create session
           </Button>
         }
       />
 
       <Card>
-        <CardContent className="space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <div className="w-full sm:w-64">
+        <div className="px-5 pt-5">
+          <TableToolbar>
+            <FilterGroup label="Exam" className="sm:min-w-60">
               <Select
                 value={examFilter ?? "all"}
                 onValueChange={(value) => {
@@ -152,9 +172,9 @@ export function SessionsManagement() {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </FilterGroup>
 
-            <div className="w-full sm:w-48">
+            <FilterGroup label="Session status">
               <Select
                 value={statusFilter ?? "all"}
                 onValueChange={(value) => {
@@ -176,26 +196,26 @@ export function SessionsManagement() {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-          </div>
+            </FilterGroup>
+          </TableToolbar>
+        </div>
 
-          <DataTable
-            columns={columns}
-            data={query.data?.items ?? []}
-            loading={query.isLoading}
-            error={query.isError ? getApiErrorMessage(query.error) : null}
-            onRetry={() => void query.refetch()}
-            emptyTitle="No exam sessions found"
-            emptyDescription={
-              filtered
-                ? "No exam sessions match the selected filters."
-                : "Create an exam session to get started."
-            }
-            page={page}
-            pageCount={pageCount}
-            onPageChange={setPage}
-          />
-        </CardContent>
+        <DataTable
+          columns={columns}
+          data={query.data?.items ?? []}
+          loading={query.isLoading}
+          error={query.isError ? getApiErrorMessage(query.error) : null}
+          onRetry={() => void query.refetch()}
+          emptyTitle="No exam sessions found"
+          emptyDescription={
+            filtered
+              ? "No exam sessions match the selected filters."
+              : "Create an exam session to get started."
+          }
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
+        />
       </Card>
 
       <ExamSessionFormDialog open={createOpen} onOpenChange={setCreateOpen} />

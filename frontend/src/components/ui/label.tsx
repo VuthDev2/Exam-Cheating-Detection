@@ -15,3 +15,13 @@ export const Label = React.forwardRef<
   />
 ));
 Label.displayName = LabelPrimitive.Root.displayName;
+
+/** Visible marker for required fields. Controls expose aria-required. */
+export function RequiredMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="ml-0.5 text-danger after:content-['*']"
+    />
+  );
+}

@@ -13,15 +13,9 @@ import {
   Play,
   Trash2,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { AlertMessage } from "@/components/feedback/alert-message";
 import { LoadingState } from "@/components/feedback/loading-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -30,17 +24,17 @@ import {
   type ExamSessionUpdateInput,
 } from "@/lib/api";
 import { getApiErrorMessage } from "@/lib/api/errors";
-import { formatDateTime, shortId } from "@/lib/format";
+import { shortId } from "@/lib/format";
 import { useExam } from "@/features/exams/queries";
 import {
-  EXAM_SESSION_STATUS_BADGE_VARIANT,
   canCancelSession,
   canFinishSession,
   canStartSession,
-  examSessionStatusLabel,
 } from "@/features/exam-sessions/constants";
 import { examSessionsQueryKeys, useExamSession } from "@/features/exam-sessions/queries";
 import { ExamSessionFormDialog } from "@/features/exam-sessions/exam-session-form-dialog";
+import { SessionOverview } from "@/features/exam-sessions/session-overview";
+import { SessionMonitoringRecords } from "@/features/exam-sessions/session-monitoring-records";
 import { SessionParticipants } from "@/features/participants/session-participants";
 
 type ConfirmAction = "start" | "finish" | "cancel" | "delete" | null;
@@ -59,6 +53,7 @@ export function SupervisorExamSessionDetail({ sessionId }: { sessionId: string }
       queryKey: examSessionsQueryKeys.all,
     });
     void queryClient.invalidateQueries({ queryKey: ["admin", "dashboard"] });
+    void queryClient.invalidateQueries({ queryKey: ["admin", "monitoring"] });
   };
 
   const statusMutation = useMutation({
@@ -110,8 +105,8 @@ export function SupervisorExamSessionDetail({ sessionId }: { sessionId: string }
   const backButton = (
     <Button asChild variant="secondary" size="sm">
       <Link href="/supervisor/exams">
-        <ArrowLeft className="mr-2 h-4 w-4" />
-        Back to exam sessions
+        <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
+        Back to assigned exams
       </Link>
     </Button>
   );
@@ -148,7 +143,8 @@ export function SupervisorExamSessionDetail({ sessionId }: { sessionId: string }
   const confirmCopy = {
     start: {
       title: "Start session",
-      description: `Start this session? The status will change to running.`,
+      description:
+        "Start this session? The status will change to running.",
       label: "Start session",
     },
     finish: {
@@ -177,7 +173,7 @@ export function SupervisorExamSessionDetail({ sessionId }: { sessionId: string }
 
       <PageHeader
         title={examTitle}
-        description="Session schedule, lifecycle, and participants."
+        description="Supervised session overview, schedule, participants, and monitoring records."
         actions={
           <>
             <Button
@@ -185,7 +181,7 @@ export function SupervisorExamSessionDetail({ sessionId }: { sessionId: string }
               size="sm"
               onClick={() => setEditOpen(true)}
             >
-              <Pencil className="mr-2 h-4 w-4" />
+              <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
               Edit schedule
             </Button>
             {canStartSession(session.status) && (
@@ -195,7 +191,7 @@ export function SupervisorExamSessionDetail({ sessionId }: { sessionId: string }
                 onClick={() => setConfirmAction("start")}
                 disabled={pending}
               >
-                <Play className="mr-2 h-4 w-4" />
+                <Play className="mr-2 h-4 w-4" aria-hidden="true" />
                 Start
               </Button>
             )}
@@ -206,7 +202,7 @@ export function SupervisorExamSessionDetail({ sessionId }: { sessionId: string }
                 onClick={() => setConfirmAction("finish")}
                 disabled={pending}
               >
-                <CheckCircle2 className="mr-2 h-4 w-4" />
+                <CheckCircle2 className="mr-2 h-4 w-4" aria-hidden="true" />
                 Finish
               </Button>
             )}
@@ -217,7 +213,7 @@ export function SupervisorExamSessionDetail({ sessionId }: { sessionId: string }
                 onClick={() => setConfirmAction("cancel")}
                 disabled={pending}
               >
-                <Ban className="mr-2 h-4 w-4" />
+                <Ban className="mr-2 h-4 w-4" aria-hidden="true" />
                 Cancel
               </Button>
             )}
@@ -227,7 +223,7 @@ export function SupervisorExamSessionDetail({ sessionId }: { sessionId: string }
               onClick={() => setConfirmAction("delete")}
               disabled={pending}
             >
-              <Trash2 className="mr-2 h-4 w-4" />
+              <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
               Delete
             </Button>
           </>
@@ -235,97 +231,20 @@ export function SupervisorExamSessionDetail({ sessionId }: { sessionId: string }
       />
 
       {actionError && (
-        <div
-          role="alert"
-          className="rounded-md border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger"
-        >
+        <AlertMessage tone="danger" role="alert">
           {actionError}
-        </div>
+        </AlertMessage>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Session details</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-            <div>
-              <dt className="text-sm text-secondary">Status</dt>
-              <dd className="mt-1">
-                <Badge
-                  variant={
-                    EXAM_SESSION_STATUS_BADGE_VARIANT[session.status] ??
-                    "default"
-                  }
-                >
-                  {examSessionStatusLabel(session.status)}
-                </Badge>
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Exam</dt>
-              <dd className="mt-1 text-sm">
-                <Link
-                  href={`/supervisor/exams/${session.exam_id}`}
-                  className="text-primary underline-offset-4 hover:underline"
-                >
-                  {examTitle}
-                </Link>
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Scheduled start</dt>
-              <dd className="mt-1 text-sm text-foreground">
-                {formatDateTime(session.scheduled_start)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Scheduled end</dt>
-              <dd className="mt-1 text-sm text-foreground">
-                {formatDateTime(session.scheduled_end)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Started at</dt>
-              <dd className="mt-1 text-sm text-foreground">
-                {formatDateTime(session.started_at)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Ended at</dt>
-              <dd className="mt-1 text-sm text-foreground">
-                {formatDateTime(session.ended_at)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Created</dt>
-              <dd className="mt-1 text-sm text-foreground">
-                {formatDateTime(session.created_at)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Last updated</dt>
-              <dd className="mt-1 text-sm text-foreground">
-                {formatDateTime(session.updated_at)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Session ID</dt>
-              <dd className="mt-1 break-all font-mono text-xs text-foreground">
-                {session.id}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Exam ID</dt>
-              <dd className="mt-1 break-all font-mono text-xs text-foreground">
-                {session.exam_id}
-              </dd>
-            </div>
-          </dl>
-        </CardContent>
-      </Card>
+      <SessionOverview session={session} examTitle={examTitle} />
 
-      <SessionParticipants sessionId={sessionId} />
+      <SessionParticipants sessionId={sessionId} context="supervisor" />
+
+      <SessionMonitoringRecords
+        examSessionId={sessionId}
+        basePath="/supervisor"
+        reviewBasePath="/supervisor/reviews"
+      />
 
       <ExamSessionFormDialog
         open={editOpen}

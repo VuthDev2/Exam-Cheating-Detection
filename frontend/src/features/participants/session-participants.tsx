@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus, UserX } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -15,6 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { AlertMessage } from "@/components/feedback/alert-message";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { participantsApi } from "@/lib/api";
 import { getApiErrorMessage } from "@/lib/api/errors";
@@ -33,7 +34,13 @@ import { AddParticipantDialog } from "@/features/participants/add-participant-di
 import { ParticipantDetailDialog } from "@/features/participants/participant-detail-dialog";
 import type { Participant } from "@/types";
 
-export function SessionParticipants({ sessionId }: { sessionId: string }) {
+export function SessionParticipants({
+  sessionId,
+  context = "admin",
+}: {
+  sessionId: string;
+  context?: "admin" | "supervisor";
+}) {
   const queryClient = useQueryClient();
   const query = useParticipants(sessionId);
   const students = useActiveStudentOptions();
@@ -56,6 +63,11 @@ export function SessionParticipants({ sessionId }: { sessionId: string }) {
     return map;
   }, [students.data]);
 
+  const assignedStudentIds = useMemo(
+    () => (query.data ?? []).map((participant) => participant.student_id),
+    [query.data]
+  );
+
   const columns = useMemo<ColumnDef<Participant>[]>(
     () => [
       {
@@ -63,11 +75,11 @@ export function SessionParticipants({ sessionId }: { sessionId: string }) {
         header: "Student",
         cell: ({ row }) => (
           <div>
-            <p className="font-medium text-foreground">
+            <p className="max-w-[120px] break-words font-medium text-foreground sm:max-w-[180px] lg:max-w-[240px]">
               {studentNames.get(row.original.student_id) ??
                 shortId(row.original.student_id)}
             </p>
-            <p className="font-mono text-xs text-secondary">
+            <p className="hidden font-mono text-xs text-secondary sm:block">
               {shortId(row.original.student_id)}
             </p>
           </div>
@@ -77,34 +89,46 @@ export function SessionParticipants({ sessionId }: { sessionId: string }) {
         accessorKey: "join_status",
         header: "Status",
         cell: ({ row }) => (
-          <Badge
-            variant={
+          <StatusBadge
+            tone={
               PARTICIPANT_STATUS_BADGE_VARIANT[row.original.join_status] ??
-              "default"
+              "neutral"
             }
           >
             {participantStatusLabel(row.original.join_status)}
-          </Badge>
+          </StatusBadge>
         ),
       },
       {
         accessorKey: "joined_at",
         header: "Joined",
-        cell: ({ row }) => formatDateTime(row.original.joined_at),
+        meta: { className: "hidden min-[1440px]:table-cell" },
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap text-secondary">
+            {formatDateTime(row.original.joined_at)}
+          </span>
+        ),
       },
       {
         accessorKey: "submitted_at",
         header: "Submitted",
-        cell: ({ row }) => formatDateTime(row.original.submitted_at),
+        meta: { className: "hidden min-[1440px]:table-cell" },
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap text-secondary">
+            {formatDateTime(row.original.submitted_at)}
+          </span>
+        ),
       },
       {
         id: "actions",
         header: "",
+        meta: { className: "whitespace-nowrap" },
         cell: ({ row }) => (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col items-stretch gap-1.5 lg:flex-row lg:items-center lg:justify-end lg:gap-2">
             <Button
               variant="secondary"
               size="sm"
+              className="w-full lg:w-auto"
               onClick={() => setDetailParticipant(row.original)}
             >
               View
@@ -113,10 +137,12 @@ export function SessionParticipants({ sessionId }: { sessionId: string }) {
               <Button
                 variant="secondary"
                 size="sm"
+                className="w-full lg:w-auto"
+                aria-label="Mark absent"
                 onClick={() => setAbsentTarget(row.original)}
               >
-                <UserX className="mr-1.5 h-3.5 w-3.5" />
-                Mark absent
+                <UserX className="h-3.5 w-3.5 lg:mr-1.5" aria-hidden="true" />
+                <span className="hidden lg:inline">Mark absent</span>
               </Button>
             )}
           </div>
@@ -145,6 +171,7 @@ export function SessionParticipants({ sessionId }: { sessionId: string }) {
   };
 
   const count = query.data?.length;
+  const isSupervisor = context === "supervisor";
 
   return (
     <Card>
@@ -158,18 +185,19 @@ export function SessionParticipants({ sessionId }: { sessionId: string }) {
           </CardDescription>
         </div>
         <Button size="sm" onClick={() => setAddOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" />
+          <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
           Add participant
         </Button>
       </CardHeader>
       <CardContent className="space-y-4 px-0 pb-0">
         {actionError && (
-          <div
+          <AlertMessage
+            tone="danger"
             role="alert"
-            className="mx-5 rounded-md border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger"
+            className="mx-5"
           >
             {actionError}
-          </div>
+          </AlertMessage>
         )}
 
         <DataTable
@@ -187,6 +215,7 @@ export function SessionParticipants({ sessionId }: { sessionId: string }) {
         open={addOpen}
         onOpenChange={setAddOpen}
         sessionId={sessionId}
+        assignedStudentIds={assignedStudentIds}
       />
 
       <ParticipantDetailDialog
@@ -194,6 +223,16 @@ export function SessionParticipants({ sessionId }: { sessionId: string }) {
         onOpenChange={(open) => {
           if (!open) setDetailParticipant(null);
         }}
+        userDetailHref={
+          isSupervisor
+            ? (studentId) =>
+                `/supervisor/users/${studentId}?exam_session_id=${sessionId}`
+            : undefined
+        }
+        userDetailLabel={
+          isSupervisor ? "View student details" : "View user account"
+        }
+        fetchStudentProfile={!isSupervisor}
       />
 
       <ConfirmDialog
@@ -202,7 +241,7 @@ export function SessionParticipants({ sessionId }: { sessionId: string }) {
           if (!open) setAbsentTarget(null);
         }}
         title="Mark participant absent"
-        description="Mark this participant absent? This status cannot be changed back through the administrator screen."
+        description="Mark this participant absent? This status cannot be changed back through this screen."
         confirmLabel="Mark absent"
         destructive
         loading={absentMutation.isPending}

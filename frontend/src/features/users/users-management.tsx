@@ -5,9 +5,13 @@ import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Plus } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
-import { Badge } from "@/components/ui/badge";
+import {
+  FilterGroup,
+  TableToolbar,
+} from "@/components/data-table/table-toolbar";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   Select,
@@ -35,48 +39,65 @@ const columns: ColumnDef<User>[] = [
     accessorKey: "full_name",
     header: "Name",
     cell: ({ row }) => (
-      <span className="font-medium text-foreground">
+      <Link
+        href={`/admin/users/${row.original.id}`}
+        className="block max-w-[120px] break-words font-medium text-foreground underline-offset-4 hover:text-primary hover:underline sm:max-w-[220px] lg:max-w-[260px]"
+      >
         {row.original.full_name}
-      </span>
+      </Link>
     ),
   },
   {
     accessorKey: "email",
     header: "Email",
+    meta: { className: "hidden xl:table-cell" },
     cell: ({ row }) => (
-      <span className="text-secondary">{row.original.email}</span>
+      <span className="block max-w-[200px] break-all text-secondary">
+        {row.original.email}
+      </span>
     ),
   },
   {
     accessorKey: "role",
     header: "Role",
+    meta: { className: "hidden sm:table-cell md:hidden lg:table-cell" },
     cell: ({ row }) => (
-      <Badge variant={ROLE_BADGE_VARIANT[row.original.role] ?? "default"}>
+      <StatusBadge
+        tone={ROLE_BADGE_VARIANT[row.original.role] ?? "neutral"}
+        dot={false}
+      >
         {roleLabel(row.original.role)}
-      </Badge>
+      </StatusBadge>
     ),
   },
   {
     accessorKey: "status",
     header: "Status",
     cell: ({ row }) => (
-      <Badge variant={STATUS_BADGE_VARIANT[row.original.status] ?? "default"}>
+      <StatusBadge
+        tone={STATUS_BADGE_VARIANT[row.original.status] ?? "neutral"}
+      >
         {statusLabel(row.original.status)}
-      </Badge>
+      </StatusBadge>
     ),
   },
   {
     accessorKey: "created_at",
     header: "Created",
-    cell: ({ row }) => formatDate(row.original.created_at),
+    meta: { className: "hidden 2xl:table-cell" },
+    cell: ({ row }) => (
+      <span className="whitespace-nowrap text-secondary">{formatDate(row.original.created_at)}</span>
+    ),
   },
   {
     id: "actions",
     header: "",
     cell: ({ row }) => (
-      <Button asChild variant="secondary" size="sm">
-        <Link href={`/admin/users/${row.original.id}`}>View</Link>
-      </Button>
+      <div className="text-right">
+        <Button asChild variant="secondary" size="sm">
+          <Link href={`/admin/users/${row.original.id}`}>View</Link>
+        </Button>
+      </div>
     ),
   },
 ];
@@ -103,17 +124,17 @@ export function UsersManagement() {
         title="Users"
         description="Manage administrator, supervisor, and student accounts."
         actions={
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
             Create user
           </Button>
         }
       />
 
       <Card>
-        <CardContent className="space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="w-full sm:w-48">
+        <div className="px-5 pt-5">
+          <TableToolbar>
+            <FilterGroup label="Role">
               <Select
                 value={roleFilter ?? "all"}
                 onValueChange={(value) => {
@@ -135,9 +156,9 @@ export function UsersManagement() {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </FilterGroup>
 
-            <div className="w-full sm:w-48">
+            <FilterGroup label="Account status">
               <Select
                 value={statusFilter ?? "all"}
                 onValueChange={(value) => {
@@ -159,26 +180,26 @@ export function UsersManagement() {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-          </div>
+            </FilterGroup>
+          </TableToolbar>
+        </div>
 
-          <DataTable
-            columns={columns}
-            data={query.data?.items ?? []}
-            loading={query.isLoading}
-            error={query.isError ? getApiErrorMessage(query.error) : null}
-            onRetry={() => void query.refetch()}
-            emptyTitle="No users found"
-            emptyDescription={
-              filtered
-                ? "No users match the selected filters."
-                : "Create a user to get started."
-            }
-            page={page}
-            pageCount={pageCount}
-            onPageChange={setPage}
-          />
-        </CardContent>
+        <DataTable
+          columns={columns}
+          data={query.data?.items ?? []}
+          loading={query.isLoading}
+          error={query.isError ? getApiErrorMessage(query.error) : null}
+          onRetry={() => void query.refetch()}
+          emptyTitle="No users found"
+          emptyDescription={
+            filtered
+              ? "No users match the selected filters."
+              : "Create a user to get started."
+          }
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
+        />
       </Card>
 
       <UserFormDialog open={createOpen} onOpenChange={setCreateOpen} />

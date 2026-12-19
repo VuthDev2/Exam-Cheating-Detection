@@ -13,7 +13,7 @@ import { resolveRoleHome } from "@/lib/permissions";
 import { ApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Label, RequiredMark } from "@/components/ui/label";
 import { FormError } from "@/components/feedback/error-state";
 
 const loginSchema = z.object({
@@ -88,7 +88,10 @@ export function LoginForm() {
       )}
 
       <div className="space-y-1.5">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">
+          Email
+          <RequiredMark />
+        </Label>
                   <Input
             className="h-11"
             id="email"
@@ -97,6 +100,7 @@ export function LoginForm() {
           inputMode="email"
           placeholder="name@example.com"
           aria-invalid={Boolean(errors.email)}
+          aria-required="true"
           aria-describedby={errors.email ? "email-error" : undefined}
           disabled={busy}
           {...register("email")}
@@ -109,7 +113,10 @@ export function LoginForm() {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="password">
+          Password
+          <RequiredMark />
+        </Label>
         <div className="relative">
           <Input
             className="h-11 pr-11"
@@ -118,6 +125,7 @@ export function LoginForm() {
             autoComplete="current-password"
             placeholder="Enter your password"
             aria-invalid={Boolean(errors.password)}
+            aria-required="true"
             aria-describedby={errors.password ? "password-error" : undefined}
             disabled={busy}
             {...register("password")}

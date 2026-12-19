@@ -2,23 +2,95 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
 import { monitoringApi, examSessionsApi } from "@/lib/api";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { formatDateTime, shortId } from "@/lib/format";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { EmptyState } from "@/components/feedback/empty-state";
-import { LoadingState } from "@/components/feedback/loading-state";
-import { ErrorState } from "@/components/feedback/error-state";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { DataTable } from "@/components/data-table/data-table";
+import { AlertMessage } from "@/components/feedback/alert-message";
 import {
   reviewDecisionBadgeVariant,
   reviewDecisionLabel,
 } from "@/features/monitoring/constants";
 import type { SupervisorReview } from "@/types";
 
+const PAGE_SIZE = 10;
+
+const columns: ColumnDef<SupervisorReview>[] = [
+  {
+    accessorKey: "decision",
+    header: "Decision",
+    cell: ({ row }) => (
+      <StatusBadge
+        tone={reviewDecisionBadgeVariant(row.original.decision)}
+      >
+        {reviewDecisionLabel(row.original.decision)}
+      </StatusBadge>
+    ),
+  },
+  {
+    accessorKey: "notes",
+    header: "Notes",
+    cell: ({ row }) => (
+      <span className="block max-w-[160px] break-words text-sm text-foreground sm:max-w-[240px] lg:max-w-xs xl:max-w-sm">
+        {row.original.notes || (
+          <span className="text-secondary">No notes provided.</span>
+        )}
+      </span>
+    ),
+  },
+  {
+    id: "event",
+    header: "Event reference",
+    meta: { className: "hidden lg:table-cell" },
+    cell: ({ row }) => (
+      <div>
+        <p className="font-mono text-xs text-foreground">
+          {row.original.monitoring_event_id
+            ? shortId(row.original.monitoring_event_id)
+            : "Session-level review"}
+        </p>
+        <p className="mt-0.5 font-mono text-[11px] text-secondary">
+          Monitoring {shortId(row.original.monitoring_session_id)}
+        </p>
+      </div>
+    ),
+  },
+  {
+    accessorKey: "created_at",
+    header: "Reviewed at",
+    meta: { className: "hidden xl:table-cell" },
+    cell: ({ row }) => (
+      <span className="whitespace-nowrap text-secondary">
+        {formatDateTime(row.original.created_at)}
+      </span>
+    ),
+  },
+  {
+    accessorKey: "reviewer_id",
+    header: "Reviewer ID",
+    meta: { className: "hidden 2xl:table-cell" },
+    cell: ({ row }) => (
+      <span className="break-all font-mono text-xs text-secondary">
+        {row.original.reviewer_id}
+      </span>
+    ),
+  },
+];
+
 export function SupervisorHistory() {
   const [decisionFilter, setDecisionFilter] = useState<string>("all");
+  const [page, setPage] = useState(1);
 
   const query = useQuery({
     queryKey: ["supervisor", "history", "reviews"],
@@ -52,79 +124,77 @@ export function SupervisorHistory() {
     return reviews.filter((review) => review.decision === decisionFilter);
   }, [reviews, decisionFilter]);
 
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const visible = filtered.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Review history"
-        description="Submitted supervisor review decisions."
+        description="Human review decisions recorded for monitoring observations."
       />
 
+      <AlertMessage title="Scope of this history">
+        This view collects reviews from up to 100 exam sessions returned for
+        your account, including up to 100 monitoring sessions per exam session.
+        It may not include every review in the organization. Results are
+        filtered and paged in this browser after they load.
+      </AlertMessage>
+
       <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle>Submitted reviews</CardTitle>
-          <div className="w-full sm:w-48">
-            <select
-              aria-label="Filter by decision"
-              className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm"
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <CardTitle>Submitted reviews</CardTitle>
+            <p className="mt-1 text-sm text-secondary">
+              {query.isSuccess
+                ? `${filtered.length} review${filtered.length === 1 ? "" : "s"} loaded`
+                : "Loading review records"}
+            </p>
+          </div>
+          <div className="w-full sm:w-52">
+            <span className="mb-1.5 block text-xs font-medium text-secondary">
+              Decision
+            </span>
+            <Select
               value={decisionFilter}
-              onChange={(event) => setDecisionFilter(event.target.value)}
+              onValueChange={(value) => {
+                setDecisionFilter(value);
+                setPage(1);
+              }}
             >
-              <option value="all">All decisions</option>
-              <option value="no_issue">No issue</option>
-              <option value="needs_attention">Needs attention</option>
-              <option value="inconclusive">Inconclusive</option>
-            </select>
+              <SelectTrigger aria-label="Filter by decision">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All decisions</SelectItem>
+                <SelectItem value="no_issue">No issue</SelectItem>
+                <SelectItem value="needs_attention">Needs attention</SelectItem>
+                <SelectItem value="inconclusive">Inconclusive</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </CardHeader>
-        <CardContent>
-          {query.isLoading ? (
-            <LoadingState label="Loading review history…" />
-          ) : query.isError ? (
-            <ErrorState
-              message={getApiErrorMessage(query.error)}
-              onRetry={() => void query.refetch()}
-            />
-          ) : filtered.length === 0 ? (
-            <EmptyState
-              title="No reviews recorded"
-              description="No supervisor reviews have been submitted for your assigned sessions."
-            />
-          ) : (
-            <div className="divide-y divide-border">
-              {filtered.map((review) => (
-                <div
-                  key={review.id}
-                  className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge
-                        variant={reviewDecisionBadgeVariant(review.decision)}
-                      >
-                        {reviewDecisionLabel(review.decision)}
-                      </Badge>
-                      <span className="text-xs text-secondary">
-                        {formatDateTime(review.created_at)}
-                      </span>
-                    </div>
-                    <p className="text-sm text-foreground">
-                      {review.notes || "No notes provided."}
-                    </p>
-                    <p className="text-xs text-secondary">
-                      Event:{" "}
-                      {review.monitoring_event_id
-                        ? shortId(review.monitoring_event_id)
-                        : "Session-level review"}
-                    </p>
-                  </div>
-                  <div className="space-y-1 text-xs text-secondary">
-                    <p>Monitoring session: {shortId(review.monitoring_session_id)}</p>
-                    <p>Reviewer ID: {review.reviewer_id}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+        <CardContent className="px-0 pb-0 pt-0">
+          <DataTable
+            columns={columns}
+            data={visible}
+            loading={query.isLoading}
+            error={query.isError ? getApiErrorMessage(query.error) : null}
+            onRetry={() => void query.refetch()}
+            emptyTitle="No reviews recorded"
+            emptyDescription={
+              decisionFilter === "all"
+                ? "No supervisor reviews have been submitted for your assigned sessions."
+                : "No loaded reviews match the selected decision."
+            }
+            page={safePage}
+            pageCount={pageCount}
+            onPageChange={setPage}
+          />
         </CardContent>
       </Card>
     </div>

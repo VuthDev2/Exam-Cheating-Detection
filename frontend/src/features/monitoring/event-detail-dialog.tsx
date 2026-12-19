@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,6 +10,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DetailItem, DetailList } from "@/components/ui/detail-list";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { AlertMessage } from "@/components/feedback/alert-message";
 import { formatDateTime, shortId } from "@/lib/format";
 import {
   eventTypeLabel,
@@ -47,7 +49,7 @@ export function EventDetailDialog({
         if (!open) onOpenChange(false);
       }}
     >
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-2xl overflow-y-auto">
         {event && (
           <>
             <DialogHeader>
@@ -58,81 +60,46 @@ export function EventDetailDialog({
               </DialogDescription>
             </DialogHeader>
 
-            <div
-              role="note"
-              className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-secondary"
-            >
-              <p className="font-medium text-foreground">
-                Automated detection, not a human decision.
-              </p>
-              <p className="mt-1">
-                This event is an observation. It is not proof of misconduct and
-                does not label the student as cheating.
-              </p>
-            </div>
+            <AlertMessage title="Automated detection, not a human decision.">
+              This event is an observation. It is not proof of misconduct and
+              does not label the student as cheating.
+            </AlertMessage>
 
-            <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-              <div>
-                <dt className="text-sm text-secondary">Event type</dt>
-                <dd className="mt-1">
-                  <Badge variant="default">
-                    {eventTypeLabel(event.event_type)}
-                  </Badge>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary">Occurred at</dt>
-                <dd className="mt-1 text-sm text-foreground">
-                  {formatDateTime(event.occurred_at)}
-                </dd>
-              </div>
-              <div className="sm:col-span-2">
-                <dt className="text-sm text-secondary">Observation</dt>
-                <dd className="mt-1 text-sm text-foreground">
-                  {event.description}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary">Confidence</dt>
-                <dd className="mt-1 text-sm text-foreground">
-                  {event.confidence === null
-                    ? "Not provided"
-                    : event.confidence}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary">Face count</dt>
-                <dd className="mt-1 text-sm text-foreground">
-                  {event.face_count === null
-                    ? "Not available"
-                    : event.face_count}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary">Monitoring session</dt>
-                <dd className="mt-1 text-sm text-foreground">
-                  {shortId(monitoringSessionId)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary">Participant</dt>
-                <dd className="mt-1 text-sm text-foreground">
-                  {participantLabel}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary">Exam session</dt>
-                <dd className="mt-1 text-sm text-foreground">
-                  {examSessionLabel || "Context not provided"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary">Event ID</dt>
-                <dd className="mt-1 break-all font-mono text-xs text-foreground">
-                  {event.id}
-                </dd>
-              </div>
-            </dl>
+            <DetailList>
+              <DetailItem label="Event type">
+                <StatusBadge tone="neutral" dot={false}>
+                  {eventTypeLabel(event.event_type)}
+                </StatusBadge>
+              </DetailItem>
+              <DetailItem label="Occurred at">
+                {formatDateTime(event.occurred_at)}
+              </DetailItem>
+              <DetailItem label="Observation" wide>
+                {event.description}
+              </DetailItem>
+              <DetailItem label="Confidence">
+                {event.confidence === null
+                  ? "Not provided"
+                  : event.confidence}
+              </DetailItem>
+              <DetailItem label="Face count">
+                {event.face_count === null
+                  ? "Not available"
+                  : event.face_count}
+              </DetailItem>
+              <DetailItem label="Monitoring session">
+                {shortId(monitoringSessionId)}
+              </DetailItem>
+              <DetailItem label="Participant">
+                {participantLabel}
+              </DetailItem>
+              <DetailItem label="Exam session">
+                {examSessionLabel || "Context not provided"}
+              </DetailItem>
+              <DetailItem label="Event ID" mono>
+                {event.id}
+              </DetailItem>
+            </DetailList>
 
             <section
               aria-label="Supervisor reviews for this event"
@@ -142,7 +109,7 @@ export function EventDetailDialog({
                 <h3 className="text-sm font-semibold text-foreground">
                   Human review records for this event
                 </h3>
-                <p className="mt-1 text-xs text-secondary">
+                <p className="mt-1 text-xs leading-5 text-secondary">
                   Supervisor reviews are separate manual decisions. They are
                   not created by the monitoring engine.
                 </p>
@@ -156,14 +123,14 @@ export function EventDetailDialog({
                   {eventReviews.map((review) => (
                     <div
                       key={review.id}
-                      className="rounded-md border border-border px-3 py-2"
+                      className="rounded-lg border border-border bg-slate-50/60 px-3.5 py-3"
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge
-                          variant={reviewDecisionBadgeVariant(review.decision)}
+                        <StatusBadge
+                          tone={reviewDecisionBadgeVariant(review.decision)}
                         >
                           {reviewDecisionLabel(review.decision)}
-                        </Badge>
+                        </StatusBadge>
                         <span className="text-xs text-secondary">
                           {formatDateTime(review.created_at)}
                         </span>

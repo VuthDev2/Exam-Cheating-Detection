@@ -23,7 +23,7 @@ export function ErrorState({
         className
       )}
     >
-      <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl border border-danger/15 bg-danger/10 text-danger">
+      <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg border border-danger/15 bg-danger/10 text-danger">
         <AlertCircle className="h-5 w-5" />
       </div>
       <h3 className="text-sm font-semibold text-foreground">{title}</h3>
@@ -38,6 +38,16 @@ export function ErrorState({
   );
 }
 
-export function FormError({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs font-medium text-danger">{children}</p>;
+export function FormError({
+  id,
+  children,
+}: {
+  id?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <p id={id} role="alert" className="text-xs font-medium text-danger">
+      {children}
+    </p>
+  );
 }

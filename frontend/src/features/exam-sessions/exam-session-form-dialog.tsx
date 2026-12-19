@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Label, RequiredMark } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -169,7 +169,10 @@ function CreateSessionForm({
 
       <form className="space-y-4" onSubmit={onSubmit} noValidate>
         <div className="space-y-1.5">
-          <Label htmlFor="session-exam">Exam</Label>
+          <Label htmlFor="session-exam">
+            Exam
+            <RequiredMark />
+          </Label>
           <Controller
             control={form.control}
             name="exam_id"
@@ -179,7 +182,16 @@ function CreateSessionForm({
                 onValueChange={field.onChange}
                 disabled={examsLoading}
               >
-                <SelectTrigger id="session-exam">
+                <SelectTrigger
+                  id="session-exam"
+                  aria-invalid={Boolean(form.formState.errors.exam_id)}
+                  aria-required="true"
+                  aria-describedby={
+                    form.formState.errors.exam_id
+                      ? "session-exam-error"
+                      : undefined
+                  }
+                >
                   <SelectValue placeholder="Select exam" />
                 </SelectTrigger>
                 <SelectContent>
@@ -193,7 +205,9 @@ function CreateSessionForm({
             )}
           />
           {form.formState.errors.exam_id && (
-            <FormError>{form.formState.errors.exam_id.message}</FormError>
+            <FormError id="session-exam-error">
+              {form.formState.errors.exam_id.message}
+            </FormError>
           )}
           {!examsLoading && exams.length === 0 && (
             <p className="text-xs text-secondary">
@@ -204,29 +218,47 @@ function CreateSessionForm({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="session-start">Scheduled start</Label>
+            <Label htmlFor="session-start">
+              Scheduled start
+              <RequiredMark />
+            </Label>
             <Input
               id="session-start"
               type="datetime-local"
               aria-invalid={Boolean(form.formState.errors.scheduled_start)}
+              aria-required="true"
+              aria-describedby={
+                form.formState.errors.scheduled_start
+                  ? "session-start-error"
+                  : undefined
+              }
               {...form.register("scheduled_start")}
             />
             {form.formState.errors.scheduled_start && (
-              <FormError>
+              <FormError id="session-start-error">
                 {form.formState.errors.scheduled_start.message}
               </FormError>
             )}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="session-end">Scheduled end</Label>
+            <Label htmlFor="session-end">
+              Scheduled end
+              <RequiredMark />
+            </Label>
             <Input
               id="session-end"
               type="datetime-local"
               aria-invalid={Boolean(form.formState.errors.scheduled_end)}
+              aria-required="true"
+              aria-describedby={
+                form.formState.errors.scheduled_end
+                  ? "session-end-error"
+                  : undefined
+              }
               {...form.register("scheduled_end")}
             />
             {form.formState.errors.scheduled_end && (
-              <FormError>
+              <FormError id="session-end-error">
                 {form.formState.errors.scheduled_end.message}
               </FormError>
             )}
@@ -323,29 +355,47 @@ function EditSessionForm({
       <form className="space-y-4" onSubmit={onSubmit} noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="edit-session-start">Scheduled start</Label>
+            <Label htmlFor="edit-session-start">
+              Scheduled start
+              <RequiredMark />
+            </Label>
             <Input
               id="edit-session-start"
               type="datetime-local"
               aria-invalid={Boolean(form.formState.errors.scheduled_start)}
+              aria-required="true"
+              aria-describedby={
+                form.formState.errors.scheduled_start
+                  ? "edit-session-start-error"
+                  : undefined
+              }
               {...form.register("scheduled_start")}
             />
             {form.formState.errors.scheduled_start && (
-              <FormError>
+              <FormError id="edit-session-start-error">
                 {form.formState.errors.scheduled_start.message}
               </FormError>
             )}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="edit-session-end">Scheduled end</Label>
+            <Label htmlFor="edit-session-end">
+              Scheduled end
+              <RequiredMark />
+            </Label>
             <Input
               id="edit-session-end"
               type="datetime-local"
               aria-invalid={Boolean(form.formState.errors.scheduled_end)}
+              aria-required="true"
+              aria-describedby={
+                form.formState.errors.scheduled_end
+                  ? "edit-session-end-error"
+                  : undefined
+              }
               {...form.register("scheduled_end")}
             />
             {form.formState.errors.scheduled_end && (
-              <FormError>
+              <FormError id="edit-session-end-error">
                 {form.formState.errors.scheduled_end.message}
               </FormError>
             )}

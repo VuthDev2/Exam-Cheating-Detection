@@ -116,6 +116,7 @@ class HealthRouteTests(unittest.TestCase):
                 "/api/v1/me/monitoring-sessions",
                 "/api/v1/monitoring-sessions/{monitoring_session_id}",
                 "/api/v1/monitoring-sessions/{monitoring_session_id}/events",
+                "/api/v1/monitoring-sessions/{monitoring_session_id}/frame",
                 "/api/v1/monitoring-sessions/{monitoring_session_id}/reviews",
                 "/api/v1/monitoring-sessions/{monitoring_session_id}/stop",
                 "/api/v1/participants/{participant_id}",

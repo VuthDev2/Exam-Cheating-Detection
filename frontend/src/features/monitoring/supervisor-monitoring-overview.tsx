@@ -6,8 +6,10 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
+import { FilterGroup } from "@/components/data-table/table-toolbar";
+import { AlertMessage } from "@/components/feedback/alert-message";
 import { EmptyState } from "@/components/feedback/empty-state";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -16,7 +18,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   Select,
@@ -146,24 +147,24 @@ export function SupervisorMonitoringOverview({
         accessorKey: "status",
         header: "Lifecycle",
         cell: ({ row }) => (
-          <Badge
-            variant={monitoringStatusBadgeVariant(row.original.status)}
+          <StatusBadge
+            tone={monitoringStatusBadgeVariant(row.original.status)}
           >
             {monitoringStatusLabel(row.original.status)}
-          </Badge>
+          </StatusBadge>
         ),
       },
       {
         accessorKey: "calibration_status",
         header: "Calibration",
         cell: ({ row }) => (
-          <Badge
-            variant={calibrationStatusBadgeVariant(
+          <StatusBadge
+            tone={calibrationStatusBadgeVariant(
               row.original.calibration_status
             )}
           >
             {calibrationStatusLabel(row.original.calibration_status)}
-          </Badge>
+          </StatusBadge>
         ),
       },
       {
@@ -174,9 +175,17 @@ export function SupervisorMonitoringOverview({
             row.original.worker_available &&
             row.original.worker_state === "running";
           return (
-            <Badge variant={running ? "success" : "default"}>
-              {running ? "Running" : "Unavailable"}
-            </Badge>
+            <div className="space-y-1">
+              <StatusBadge tone={running ? "success" : "neutral"}>
+                {running ? "Running" : "Unavailable"}
+              </StatusBadge>
+              <p className="text-[11px] text-secondary">
+                State:{" "}
+                <span className="font-mono">
+                  {row.original.worker_state || "unknown"}
+                </span>
+              </p>
+            </div>
           );
         },
       },
@@ -235,19 +244,11 @@ export function SupervisorMonitoringOverview({
         }
       />
 
-      <div
-        role="note"
-        className="rounded-md border border-border bg-surface px-4 py-3 text-sm text-secondary"
-      >
-        <p className="font-medium text-foreground">
-          Live video and real-time updates are not connected.
-        </p>
-        <p className="mt-1">
-          The backend provides no video stream and no WebSocket. This page
-          shows persisted monitoring state and in-memory worker registry state.
-          Use Refresh to reload the data.
-        </p>
-      </div>
+      <AlertMessage title="Live video and real-time updates are not connected.">
+        The backend provides no video stream and no WebSocket. This page shows
+        persisted monitoring state and in-memory worker registry state. Use
+        Refresh to reload the data.
+      </AlertMessage>
 
       <Card>
         <CardHeader>
@@ -258,8 +259,7 @@ export function SupervisorMonitoringOverview({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="max-w-xl space-y-1.5">
-            <Label htmlFor="monitoring-exam-session">Exam session</Label>
+          <FilterGroup label="Exam session" className="max-w-xl">
             <Select
               value={examSessionId || undefined}
               onValueChange={(value) => {
@@ -268,7 +268,7 @@ export function SupervisorMonitoringOverview({
               }}
               disabled={examSessionOptions.isLoading}
             >
-              <SelectTrigger id="monitoring-exam-session">
+              <SelectTrigger id="monitoring-exam-session" aria-label="Exam session">
                 <SelectValue placeholder="Select exam session" />
               </SelectTrigger>
               <SelectContent>
@@ -288,12 +288,12 @@ export function SupervisorMonitoringOverview({
               </p>
             )}
             {optionsTotal > optionsShown && optionsShown > 0 && (
-              <p className="text-xs text-secondary">
+              <p className="mt-1.5 text-xs text-secondary">
                 Showing the {optionsShown} most recent exam sessions of{" "}
                 {optionsTotal}.
               </p>
             )}
-          </div>
+          </FilterGroup>
 
           {!examSessionId ? (
             <EmptyState

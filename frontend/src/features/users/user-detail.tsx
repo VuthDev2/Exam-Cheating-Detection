@@ -6,15 +6,18 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeft, Pencil, Trash2, UserCheck, UserX } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { DetailItem, DetailList } from "@/components/ui/detail-list";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { PageHeader } from "@/components/ui/page-header";
+import { AlertMessage } from "@/components/feedback/alert-message";
 import { LoadingState } from "@/components/feedback/loading-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -96,7 +99,7 @@ export function UserDetail({ userId }: UserDetailProps) {
   const backButton = (
     <Button asChild variant="secondary" size="sm">
       <Link href="/admin/users">
-        <ArrowLeft className="mr-2 h-4 w-4" />
+        <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
         Back to users
       </Link>
     </Button>
@@ -145,7 +148,7 @@ export function UserDetail({ userId }: UserDetailProps) {
               size="sm"
               onClick={() => setEditOpen(true)}
             >
-              <Pencil className="mr-2 h-4 w-4" />
+              <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
               Edit
             </Button>
             <Button
@@ -155,9 +158,9 @@ export function UserDetail({ userId }: UserDetailProps) {
               disabled={pending}
             >
               {isActive ? (
-                <UserX className="mr-2 h-4 w-4" />
+                <UserX className="mr-2 h-4 w-4" aria-hidden="true" />
               ) : (
-                <UserCheck className="mr-2 h-4 w-4" />
+                <UserCheck className="mr-2 h-4 w-4" aria-hidden="true" />
               )}
               {isActive ? "Deactivate" : "Activate"}
             </Button>
@@ -167,7 +170,7 @@ export function UserDetail({ userId }: UserDetailProps) {
               onClick={() => setDeleteConfirmOpen(true)}
               disabled={pending}
             >
-              <Trash2 className="mr-2 h-4 w-4" />
+              <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
               Delete
             </Button>
           </>
@@ -175,65 +178,71 @@ export function UserDetail({ userId }: UserDetailProps) {
       />
 
       {actionError && (
-        <div
-          role="alert"
-          className="rounded-md border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger"
-        >
+        <AlertMessage tone="danger" role="alert">
           {actionError}
-        </div>
+        </AlertMessage>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Account details</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-            <div>
-              <dt className="text-sm text-secondary">Email</dt>
-              <dd className="mt-1 text-sm font-medium text-foreground">
-                {user.email}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Role</dt>
-              <dd className="mt-1">
-                <Badge variant={ROLE_BADGE_VARIANT[user.role] ?? "default"}>
+      <div className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
+        <Card>
+          <CardHeader>
+            <CardTitle>Account details</CardTitle>
+            <CardDescription>
+              Identity, access role, and saved account metadata.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <DetailList>
+              <DetailItem label="Email">{user.email}</DetailItem>
+              <DetailItem label="Role">
+                <StatusBadge
+                  tone={ROLE_BADGE_VARIANT[user.role] ?? "neutral"}
+                  dot={false}
+                >
                   {roleLabel(user.role)}
-                </Badge>
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Status</dt>
-              <dd className="mt-1">
-                <Badge
-                  variant={STATUS_BADGE_VARIANT[user.status] ?? "default"}
+                </StatusBadge>
+              </DetailItem>
+              <DetailItem label="Account status">
+                <StatusBadge
+                  tone={STATUS_BADGE_VARIANT[user.status] ?? "neutral"}
                 >
                   {statusLabel(user.status)}
-                </Badge>
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">User ID</dt>
-              <dd className="mt-1 break-all font-mono text-xs text-foreground">
+                </StatusBadge>
+              </DetailItem>
+              <DetailItem label="User ID" mono>
                 {user.id}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Created</dt>
-              <dd className="mt-1 text-sm text-foreground">
+              </DetailItem>
+              <DetailItem label="Created">
                 {formatDateTime(user.created_at)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Last updated</dt>
-              <dd className="mt-1 text-sm text-foreground">
+              </DetailItem>
+              <DetailItem label="Last updated">
                 {formatDateTime(user.updated_at)}
-              </dd>
-            </div>
-          </dl>
-        </CardContent>
-      </Card>
+              </DetailItem>
+            </DetailList>
+          </CardContent>
+        </Card>
+
+        <Card className="h-fit">
+          <CardHeader>
+            <CardTitle>Access and status</CardTitle>
+            <CardDescription>
+              What the current account state means.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <AlertMessage tone={isActive ? "success" : "warning"}>
+              {isActive
+                ? "This account is active and can sign in with its assigned role."
+                : "This account is disabled. The user cannot sign in until an administrator activates it."}
+            </AlertMessage>
+            <p className="text-xs leading-5 text-secondary">
+              Email changes, password resets, and other account settings are not
+              available from this screen. Only the supported name, role, and
+              status fields can be changed.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
 
       <UserFormDialog
         open={editOpen}

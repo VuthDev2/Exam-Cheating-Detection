@@ -2,7 +2,6 @@
 
 import {
   Activity,
-  CalendarClock,
   ClipboardList,
   History,
   LayoutDashboard,
@@ -13,15 +12,18 @@ import { AppShell, type NavItem } from "@/components/layout/app-shell";
 const navItems: NavItem[] = [
   { label: "Dashboard", href: "/supervisor/dashboard", icon: LayoutDashboard },
   { label: "Assigned exams", href: "/supervisor/exams", icon: ClipboardList },
-  { label: "Exam sessions", href: "/supervisor/sessions", icon: CalendarClock },
-  { label: "Live monitoring", href: "/supervisor/monitoring", icon: Activity },
+  { label: "Monitoring", href: "/supervisor/monitoring", icon: Activity },
   { label: "Reviews", href: "/supervisor/reviews", icon: MessageSquareCheck },
   { label: "History", href: "/supervisor/history", icon: History },
 ];
 
 export function SupervisorLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AppShell navItems={navItems} workspaceLabel="Supervisor">
+    <AppShell
+      navItems={navItems}
+      workspaceLabel="Examination oversight"
+      role="supervisor"
+    >
       {children}
     </AppShell>
   );

@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Label, RequiredMark } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -151,14 +151,23 @@ function UserForm({ user, onDone }: { user?: User; onDone: () => void }) {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="edit-full-name">Full name</Label>
+            <Label htmlFor="edit-full-name">
+              Full name
+              <RequiredMark />
+            </Label>
             <Input
               id="edit-full-name"
               aria-invalid={Boolean(updateForm.formState.errors.full_name)}
+              aria-required="true"
+              aria-describedby={
+                updateForm.formState.errors.full_name
+                  ? "edit-full-name-error"
+                  : undefined
+              }
               {...updateForm.register("full_name")}
             />
             {updateForm.formState.errors.full_name && (
-              <FormError>
+              <FormError id="edit-full-name-error">
                 {updateForm.formState.errors.full_name.message}
               </FormError>
             )}
@@ -237,52 +246,82 @@ function UserForm({ user, onDone }: { user?: User; onDone: () => void }) {
       ) : (
         <form className="space-y-4" onSubmit={submitCreate} noValidate>
           <div className="space-y-1.5">
-            <Label htmlFor="create-email">Email</Label>
+            <Label htmlFor="create-email">
+              Email
+              <RequiredMark />
+            </Label>
             <Input
               id="create-email"
               type="email"
               aria-invalid={Boolean(createForm.formState.errors.email)}
+              aria-required="true"
+              aria-describedby={
+                createForm.formState.errors.email
+                  ? "create-email-error"
+                  : undefined
+              }
               {...createForm.register("email")}
             />
             {createForm.formState.errors.email && (
-              <FormError>
+              <FormError id="create-email-error">
                 {createForm.formState.errors.email.message}
               </FormError>
             )}
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="create-full-name">Full name</Label>
+            <Label htmlFor="create-full-name">
+              Full name
+              <RequiredMark />
+            </Label>
             <Input
               id="create-full-name"
               aria-invalid={Boolean(createForm.formState.errors.full_name)}
+              aria-required="true"
+              aria-describedby={
+                createForm.formState.errors.full_name
+                  ? "create-full-name-error"
+                  : undefined
+              }
               {...createForm.register("full_name")}
             />
             {createForm.formState.errors.full_name && (
-              <FormError>
+              <FormError id="create-full-name-error">
                 {createForm.formState.errors.full_name.message}
               </FormError>
             )}
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="create-password">Password</Label>
+            <Label htmlFor="create-password">
+              Password
+              <RequiredMark />
+            </Label>
             <Input
               id="create-password"
               type="password"
               autoComplete="new-password"
               aria-invalid={Boolean(createForm.formState.errors.password)}
+              aria-required="true"
+              aria-describedby={
+                createForm.formState.errors.password
+                  ? "create-password-error"
+                  : undefined
+              }
               {...createForm.register("password")}
             />
             {createForm.formState.errors.password && (
-              <FormError>
+              <FormError id="create-password-error">
                 {createForm.formState.errors.password.message}
               </FormError>
             )}
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="create-role">Role</Label>
+            <Label htmlFor="create-role">
+              Role
+              <RequiredMark />
+            </Label>
             <Controller
               control={createForm.control}
               name="role"

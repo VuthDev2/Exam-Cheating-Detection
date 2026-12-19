@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export interface BreadcrumbItem {
   label: string;
@@ -8,13 +9,28 @@ export interface BreadcrumbItem {
 
 export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
   return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
+    <nav
+      aria-label="Breadcrumb"
+      className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted"
+    >
       {items.map((item, index) => {
         const isLast = index === items.length - 1;
+        // On narrow screens keep the two most specific items readable.
+        const hideOnMobile = index < items.length - 2;
         return (
-          <span key={`${item.label}-${index}`} className="flex min-w-0 items-center gap-1.5">
+          <span
+            key={`${item.label}-${index}`}
+            className={cn(
+              "items-center gap-1.5",
+              isLast ? "flex shrink-0" : "flex min-w-0",
+              hideOnMobile && "hidden lg:flex"
+            )}
+          >
             {item.href && !isLast ? (
-              <Link href={item.href} className="truncate transition-colors hover:text-foreground">
+              <Link
+                href={item.href}
+                className="truncate transition-colors hover:text-foreground"
+              >
                 {item.label}
               </Link>
             ) : (
@@ -28,7 +44,12 @@ export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
                 {item.label}
               </span>
             )}
-            {!isLast && <ChevronRight className="h-3.5 w-3.5" />}
+            {!isLast && (
+              <ChevronRight
+                className="h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+              />
+            )}
           </span>
         );
       })}

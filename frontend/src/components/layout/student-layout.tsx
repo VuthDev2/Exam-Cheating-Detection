@@ -17,7 +17,11 @@ const navItems: NavItem[] = [
 
 export function StudentLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AppShell navItems={navItems} workspaceLabel="Student">
+    <AppShell
+      navItems={navItems}
+      workspaceLabel="Student portal"
+      role="student"
+    >
       {children}
     </AppShell>
   );

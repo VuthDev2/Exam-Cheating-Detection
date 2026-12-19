@@ -5,9 +5,13 @@ import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Plus } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
-import { Badge } from "@/components/ui/badge";
+import {
+  FilterGroup,
+  TableToolbar,
+} from "@/components/data-table/table-toolbar";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   Select,
@@ -30,48 +34,62 @@ import type { Exam, ExamStatus } from "@/types";
 const columns: ColumnDef<Exam>[] = [
   {
     accessorKey: "title",
-    header: "Title",
+    header: "Exam",
     cell: ({ row }) => (
-      <span className="font-medium text-foreground">
+      <Link
+        href={`/admin/exams/${row.original.id}`}
+        className="block max-w-[130px] break-words font-medium text-foreground underline-offset-4 hover:text-primary hover:underline sm:max-w-[180px] lg:max-w-[260px] xl:max-w-[340px]"
+      >
         {row.original.title}
-      </span>
+      </Link>
     ),
   },
   {
     accessorKey: "status",
     header: "Status",
     cell: ({ row }) => (
-      <Badge
-        variant={
-          EXAM_STATUS_BADGE_VARIANT[row.original.status] ?? "default"
-        }
+      <StatusBadge
+        tone={EXAM_STATUS_BADGE_VARIANT[row.original.status] ?? "neutral"}
       >
         {examStatusLabel(row.original.status)}
-      </Badge>
+      </StatusBadge>
     ),
   },
   {
     accessorKey: "duration_minutes",
     header: "Duration",
+    meta: { className: "hidden lg:table-cell" },
     cell: ({ row }) => `${row.original.duration_minutes} min`,
   },
   {
     accessorKey: "scheduled_start",
     header: "Scheduled start",
-    cell: ({ row }) => formatDateTime(row.original.scheduled_start),
+    meta: { className: "hidden xl:table-cell" },
+    cell: ({ row }) => (
+      <span className="whitespace-nowrap text-secondary">
+        {formatDateTime(row.original.scheduled_start)}
+      </span>
+    ),
   },
   {
     accessorKey: "created_at",
     header: "Created",
-    cell: ({ row }) => formatDateTime(row.original.created_at),
+    meta: { className: "hidden 2xl:table-cell" },
+    cell: ({ row }) => (
+      <span className="whitespace-nowrap text-secondary">
+        {formatDateTime(row.original.created_at)}
+      </span>
+    ),
   },
   {
     id: "actions",
     header: "",
     cell: ({ row }) => (
-      <Button asChild variant="secondary" size="sm">
-        <Link href={`/admin/exams/${row.original.id}`}>View</Link>
-      </Button>
+      <div className="text-right">
+        <Button asChild variant="secondary" size="sm">
+          <Link href={`/admin/exams/${row.original.id}`}>View</Link>
+        </Button>
+      </div>
     ),
   },
 ];
@@ -91,56 +109,58 @@ export function ExamsManagement() {
         title="Exams"
         description="Create, review, and manage examination records."
         actions={
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
             Create exam
           </Button>
         }
       />
 
       <Card>
-        <CardContent className="space-y-4">
-          <div className="w-full sm:w-48">
-            <Select
-              value={statusFilter ?? "all"}
-              onValueChange={(value) => {
-                setStatusFilter(
-                  value === "all" ? undefined : (value as ExamStatus)
-                );
-                setPage(1);
-              }}
-            >
-              <SelectTrigger aria-label="Filter by status">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
-                {EXAM_STATUSES.map((status) => (
-                  <SelectItem key={status} value={status}>
-                    {examStatusLabel(status)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        <div className="px-5 pt-5">
+          <TableToolbar>
+            <FilterGroup label="Exam status">
+              <Select
+                value={statusFilter ?? "all"}
+                onValueChange={(value) => {
+                  setStatusFilter(
+                    value === "all" ? undefined : (value as ExamStatus)
+                  );
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger aria-label="Filter by status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All statuses</SelectItem>
+                  {EXAM_STATUSES.map((status) => (
+                    <SelectItem key={status} value={status}>
+                      {examStatusLabel(status)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FilterGroup>
+          </TableToolbar>
+        </div>
 
-          <DataTable
-            columns={columns}
-            data={query.data?.items ?? []}
-            loading={query.isLoading}
-            error={query.isError ? getApiErrorMessage(query.error) : null}
-            onRetry={() => void query.refetch()}
-            emptyTitle="No exams found"
-            emptyDescription={
-              statusFilter
-                ? "No exams match the selected status."
-                : "Create an exam to get started."
-            }
-            page={page}
-            pageCount={pageCount}
-            onPageChange={setPage}
-          />
-        </CardContent>
+        <DataTable
+          columns={columns}
+          data={query.data?.items ?? []}
+          loading={query.isLoading}
+          error={query.isError ? getApiErrorMessage(query.error) : null}
+          onRetry={() => void query.refetch()}
+          emptyTitle="No exams found"
+          emptyDescription={
+            statusFilter
+              ? "No exams match the selected status."
+              : "Create an exam to get started."
+          }
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
+        />
       </Card>
 
       <ExamFormDialog open={createOpen} onOpenChange={setCreateOpen} />

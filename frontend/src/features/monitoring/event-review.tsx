@@ -7,9 +7,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import { EmptyState } from "@/components/feedback/empty-state";
+import { AlertMessage } from "@/components/feedback/alert-message";
 import { LoadingState } from "@/components/feedback/loading-state";
 import { ErrorState } from "@/components/feedback/error-state";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -142,22 +143,28 @@ export function EventReview({
       {
         accessorKey: "event_type",
         header: "Event type",
+        meta: { className: "hidden sm:table-cell" },
         cell: ({ row }) => (
-          <Badge variant="default">
+          <StatusBadge tone="neutral" dot={false}>
             {eventTypeLabel(row.original.event_type)}
-          </Badge>
+          </StatusBadge>
         ),
       },
       {
         accessorKey: "occurred_at",
         header: "Occurred at",
-        cell: ({ row }) => formatDateTime(row.original.occurred_at),
+        meta: { className: "hidden lg:table-cell" },
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap">
+            {formatDateTime(row.original.occurred_at)}
+          </span>
+        ),
       },
       {
         accessorKey: "description",
         header: "Observation",
         cell: ({ row }) => (
-          <span className="block max-w-xs text-foreground">
+          <span className="block max-w-[140px] break-words text-foreground lg:max-w-[130px] xl:max-w-[220px] 2xl:max-w-xs">
             {row.original.description}
           </span>
         ),
@@ -165,6 +172,7 @@ export function EventReview({
       {
         id: "monitoring_session",
         header: "Monitoring session",
+        meta: { className: "hidden 2xl:table-cell" },
         cell: () => (
           <span className="font-mono text-xs text-foreground">
             {shortId(monitoringSessionId ?? "")}
@@ -174,11 +182,13 @@ export function EventReview({
       {
         id: "participant",
         header: "Participant",
+        meta: { className: "hidden 2xl:table-cell" },
         cell: () => <span className="text-foreground">{participantLabel}</span>,
       },
       {
         accessorKey: "confidence",
         header: "Confidence",
+        meta: { className: "hidden 2xl:table-cell" },
         cell: ({ row }) =>
           row.original.confidence === null
             ? "Not provided"
@@ -187,6 +197,7 @@ export function EventReview({
       {
         accessorKey: "face_count",
         header: "Face count",
+        meta: { className: "hidden 2xl:table-cell" },
         cell: ({ row }) =>
           row.original.face_count === null
             ? "Not available"
@@ -195,19 +206,22 @@ export function EventReview({
       {
         id: "review",
         header: "Supervisor review",
+        meta: { className: "hidden xl:table-cell" },
         cell: ({ row }) => {
           const eventReviews = reviewsByEvent.get(row.original.id) ?? [];
           if (eventReviews.length === 0) {
             return (
-              <span className="text-xs text-secondary">Not reviewed</span>
+              <StatusBadge tone="neutral" dot={false}>
+                Not reviewed
+              </StatusBadge>
             );
           }
           const latest = eventReviews[eventReviews.length - 1];
           return (
             <div>
-              <Badge variant={reviewDecisionBadgeVariant(latest.decision)}>
+              <StatusBadge tone={reviewDecisionBadgeVariant(latest.decision)}>
                 {reviewDecisionLabel(latest.decision)}
-              </Badge>
+              </StatusBadge>
               {eventReviews.length > 1 && (
                 <p className="mt-1 text-xs text-secondary">
                   {eventReviews.length} review records
@@ -220,6 +234,7 @@ export function EventReview({
       {
         id: "actions",
         header: "",
+        meta: { className: "whitespace-nowrap" },
         cell: ({ row }) => (
           <Button
             variant="secondary"
@@ -275,21 +290,12 @@ export function EventReview({
         }
       />
 
-      <div
-        role="note"
-        className="rounded-md border border-border bg-surface px-4 py-3 text-sm text-secondary"
-      >
-        <p className="font-medium text-foreground">
-          Read-only review. Events are automated observations, not proof of
-          misconduct.
-        </p>
-        <p className="mt-1">
-          The backend does not allow administrators to create review decisions;
-          that action is restricted to supervisors. Human decisions appear
-          separately as supervisor review records. Real-time updates are not
-          available, so use Refresh to reload the data.
-        </p>
-      </div>
+      <AlertMessage title="Read-only review. Events are automated observations, not proof of misconduct.">
+        The backend does not allow administrators to create review decisions;
+        that action is restricted to supervisors. Human decisions appear
+        separately as supervisor review records. Real-time updates are not
+        available, so use Refresh to reload the data.
+      </AlertMessage>
 
       <Card>
         <CardHeader>
@@ -419,25 +425,23 @@ export function EventReview({
                     <span className="text-sm font-medium text-foreground">
                       Monitoring session {shortId(session.id)}
                     </span>
-                    <Badge
-                      variant={monitoringStatusBadgeVariant(session.status)}
+                    <StatusBadge
+                      tone={monitoringStatusBadgeVariant(session.status)}
                     >
                       {monitoringStatusLabel(session.status)}
-                    </Badge>
-                    <Badge
-                      variant={
-                        session.worker_available &&
-                        session.worker_state === "running"
-                          ? "success"
-                          : "default"
-                      }
+                    </StatusBadge>
+                    <StatusBadge
+                      tone={session.worker_available ? "success" : "neutral"}
                     >
-                      Worker:{" "}
-                      {session.worker_available &&
-                      session.worker_state === "running"
-                        ? "Running"
-                        : "Unavailable"}
-                    </Badge>
+                      Worker availability:{" "}
+                      {session.worker_available ? "Available" : "Unavailable"}
+                    </StatusBadge>
+                    <span className="text-xs text-secondary">
+                      Worker state:{" "}
+                      <span className="font-mono text-foreground">
+                        {session.worker_state || "unknown"}
+                      </span>
+                    </span>
                   </div>
                   <p className="text-sm text-secondary">
                     Participant:{" "}
@@ -573,13 +577,13 @@ export function EventReview({
                     >
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge
-                            variant={reviewDecisionBadgeVariant(
+                          <StatusBadge
+                            tone={reviewDecisionBadgeVariant(
                               review.decision
                             )}
                           >
                             {reviewDecisionLabel(review.decision)}
-                          </Badge>
+                          </StatusBadge>
                           <span className="text-xs text-secondary">
                             {review.monitoring_event_id
                               ? `Event ${shortId(review.monitoring_event_id)}`

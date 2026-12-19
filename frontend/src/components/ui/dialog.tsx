@@ -5,7 +5,39 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const Dialog = DialogPrimitive.Root;
+const DialogReturnFocusContext = React.createContext<
+  React.RefObject<HTMLElement | null>
+>({ current: null });
+
+function Dialog({
+  children,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  const returnFocusRef = React.useRef<HTMLElement | null>(null);
+  const wasOpenRef = React.useRef(false);
+
+  // Radix only restores focus to a DialogTrigger. Most dialogs in this app
+  // are controlled by a plain button, so record the focused element ourselves.
+  React.useLayoutEffect(() => {
+    if (props.open && !wasOpenRef.current) {
+      const active = document.activeElement;
+      returnFocusRef.current =
+        active instanceof HTMLElement && active !== document.body
+          ? active
+          : null;
+    }
+    wasOpenRef.current = Boolean(props.open);
+  }, [props.open]);
+
+  return (
+    <DialogPrimitive.Root {...props}>
+      <DialogReturnFocusContext.Provider value={returnFocusRef}>
+        {children}
+      </DialogReturnFocusContext.Provider>
+    </DialogPrimitive.Root>
+  );
+}
+
 const DialogTrigger = DialogPrimitive.Trigger;
 const DialogPortal = DialogPrimitive.Portal;
 const DialogClose = DialogPrimitive.Close;
@@ -16,7 +48,7 @@ const DialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn("fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px] data-[state=open]:animate-fade-in", className)}
+    className={cn("fixed inset-0 z-50 bg-slate-950/45 data-[state=open]:animate-fade-in", className)}
     {...props}
   />
 ));
@@ -25,13 +57,22 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, ...props }, ref) => {
+  const returnFocusRef = React.useContext(DialogReturnFocusContext);
+  return (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
+      onCloseAutoFocus={(event) => {
+        const target = returnFocusRef.current;
+        if (target && target.isConnected) {
+          event.preventDefault();
+          target.focus();
+        }
+      }}
       className={cn(
-        "fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-2xl border border-border bg-surface p-6 shadow-pop data-[state=open]:animate-scale-in",
+        "fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border border-border bg-surface p-5 shadow-pop data-[state=open]:animate-scale-in sm:p-6",
         className
       )}
       {...props}
@@ -43,7 +84,8 @@ const DialogContent = React.forwardRef<
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>
-));
+  );
+});
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 function DialogHeader({

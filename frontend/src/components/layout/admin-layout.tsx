@@ -21,7 +21,11 @@ const navItems: NavItem[] = [
 
 export function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AppShell navItems={navItems} workspaceLabel="Administrator">
+    <AppShell
+      navItems={navItems}
+      workspaceLabel="Administration"
+      role="administrator"
+    >
       {children}
     </AppShell>
   );

@@ -16,6 +16,8 @@ export const examSessionsQueryKeys = {
     ["admin", "exam-sessions", "list", params] as const,
   detail: (id: string) =>
     ["admin", "exam-sessions", "detail", id] as const,
+  forExam: (examId: string) =>
+    ["admin", "exam-sessions", "for-exam", examId] as const,
   examOptions: ["admin", "exams", "options"] as const,
 };
 
@@ -47,6 +49,15 @@ export function useExamSession(id: string | undefined) {
   });
 }
 
+export function useExamSessionsForExam(examId: string, limit = 5) {
+  return useQuery({
+    queryKey: examSessionsQueryKeys.forExam(examId),
+    queryFn: () =>
+      examSessionsApi.list({ exam_id: examId, limit, offset: 0 }),
+    enabled: Boolean(examId),
+  });
+}
+
 export function useExamOptions() {
   return useQuery<Exam[]>({
     queryKey: examSessionsQueryKeys.examOptions,
@@ -54,6 +65,8 @@ export function useExamOptions() {
       const result = await examsApi.list({ limit: 100, offset: 0 });
       return result.items;
     },
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 }
 

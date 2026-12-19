@@ -4,16 +4,25 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { DataTable } from "@/components/data-table/data-table";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
+import { AlertMessage } from "@/components/feedback/alert-message";
 import { LoadingState } from "@/components/feedback/loading-state";
 import { ErrorState } from "@/components/feedback/error-state";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Card,
   CardContent,
@@ -31,6 +40,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { getApiErrorMessage } from "@/lib/api/errors";
+import { cn } from "@/lib/utils";
 import { monitoringApi } from "@/lib/api";
 import { formatDate, formatDateTime, shortId } from "@/lib/format";
 import {
@@ -42,6 +52,8 @@ import { useParticipantMap } from "@/features/monitoring/use-participant-map";
 import { EventDetailDialog } from "@/features/monitoring/event-detail-dialog";
 import {
   EVENT_TYPES,
+  REVIEW_DECISIONS,
+  REVIEW_DECISION_LABELS,
   eventTypeLabel,
   monitoringStatusBadgeVariant,
   monitoringStatusLabel,
@@ -60,8 +72,15 @@ import {
 import type {
   MonitoringEvent,
   MonitoringEventType,
+  ReviewDecision,
   SupervisorReview,
 } from "@/types";
+
+const REVIEW_DECISION_HINTS: Record<ReviewDecision, string> = {
+  no_issue: "The observation does not need follow-up.",
+  needs_attention: "A supervisor should follow up on this observation.",
+  inconclusive: "The available evidence is not enough to decide.",
+};
 
 export function SupervisorEventReview({
   initialExamSessionId,
@@ -87,6 +106,7 @@ export function SupervisorEventReview({
     "no_issue" | "needs_attention" | "inconclusive"
   >("no_issue");
   const [reviewNotes, setReviewNotes] = useState("");
+  const [reviewError, setReviewError] = useState<string | null>(null);
   const [confirmReview, setConfirmReview] = useState(false);
 
   const examSessionOptions = useMonitoringExamSessionOptions();
@@ -150,22 +170,28 @@ export function SupervisorEventReview({
       {
         accessorKey: "event_type",
         header: "Event type",
+        meta: { className: "hidden sm:table-cell" },
         cell: ({ row }) => (
-          <Badge variant="default">
+          <StatusBadge tone="neutral" dot={false}>
             {eventTypeLabel(row.original.event_type)}
-          </Badge>
+          </StatusBadge>
         ),
       },
       {
         accessorKey: "occurred_at",
         header: "Occurred at",
-        cell: ({ row }) => formatDateTime(row.original.occurred_at),
+        meta: { className: "hidden lg:table-cell" },
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap">
+            {formatDateTime(row.original.occurred_at)}
+          </span>
+        ),
       },
       {
         accessorKey: "description",
         header: "Observation",
         cell: ({ row }) => (
-          <span className="block max-w-xs text-foreground">
+          <span className="block max-w-[140px] break-words text-foreground lg:max-w-[130px] xl:max-w-[220px] 2xl:max-w-xs">
             {row.original.description}
           </span>
         ),
@@ -173,6 +199,7 @@ export function SupervisorEventReview({
       {
         id: "monitoring_session",
         header: "Monitoring session",
+        meta: { className: "hidden 2xl:table-cell" },
         cell: () => (
           <span className="font-mono text-xs text-foreground">
             {shortId(monitoringSessionId ?? "")}
@@ -182,11 +209,13 @@ export function SupervisorEventReview({
       {
         id: "participant",
         header: "Participant",
+        meta: { className: "hidden 2xl:table-cell" },
         cell: () => <span className="text-foreground">{participantLabel}</span>,
       },
       {
         accessorKey: "confidence",
         header: "Confidence",
+        meta: { className: "hidden 2xl:table-cell" },
         cell: ({ row }) =>
           row.original.confidence === null
             ? "Not provided"
@@ -195,6 +224,7 @@ export function SupervisorEventReview({
       {
         accessorKey: "face_count",
         header: "Face count",
+        meta: { className: "hidden 2xl:table-cell" },
         cell: ({ row }) =>
           row.original.face_count === null
             ? "Not available"
@@ -203,19 +233,22 @@ export function SupervisorEventReview({
       {
         id: "review",
         header: "Supervisor review",
+        meta: { className: "hidden xl:table-cell" },
         cell: ({ row }) => {
           const eventReviews = reviewsByEvent.get(row.original.id) ?? [];
           if (eventReviews.length === 0) {
             return (
-              <span className="text-xs text-secondary">Not reviewed</span>
+              <StatusBadge tone="neutral" dot={false}>
+                Not reviewed
+              </StatusBadge>
             );
           }
           const latest = eventReviews[eventReviews.length - 1];
           return (
             <div>
-              <Badge variant={reviewDecisionBadgeVariant(latest.decision)}>
+              <StatusBadge tone={reviewDecisionBadgeVariant(latest.decision)}>
                 {reviewDecisionLabel(latest.decision)}
-              </Badge>
+              </StatusBadge>
               {eventReviews.length > 1 && (
                 <p className="mt-1 text-xs text-secondary">
                   {eventReviews.length} review records
@@ -228,8 +261,9 @@ export function SupervisorEventReview({
       {
         id: "actions",
         header: "",
+        meta: { className: "whitespace-nowrap" },
         cell: ({ row }) => (
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2 lg:flex-row">
             <Button
               variant="secondary"
               size="sm"
@@ -244,6 +278,7 @@ export function SupervisorEventReview({
                 setReviewEvent(row.original);
                 setReviewNotes("");
                 setReviewDecision("no_issue");
+                setReviewError(null);
               }}
             >
               Review
@@ -279,6 +314,7 @@ export function SupervisorEventReview({
   });
 
   const handleReviewSubmit = async () => {
+    setReviewError(null);
     try {
       await createReviewMutation.mutateAsync();
       toast.success("Review submitted.");
@@ -289,6 +325,7 @@ export function SupervisorEventReview({
       refresh();
     } catch (error) {
       const message = getApiErrorMessage(error);
+      setReviewError(message);
       toast.error(message);
       setConfirmReview(false);
     }
@@ -321,19 +358,11 @@ export function SupervisorEventReview({
         }
       />
 
-      <div
-        role="note"
-        className="rounded-md border border-border bg-surface px-4 py-3 text-sm text-secondary"
-      >
-        <p className="font-medium text-foreground">
-          Events are automated observations, not proof of misconduct.
-        </p>
-        <p className="mt-1">
-          You can review a persisted event and submit a human decision. Human
-          decisions appear separately as supervisor review records. Real-time
-          updates are not available, so use Refresh to reload the data.
-        </p>
-      </div>
+      <AlertMessage title="Events are automated observations, not proof of misconduct.">
+        You can review a persisted event and submit a human decision. Human
+        decisions appear separately as supervisor review records. Real-time
+        updates are not available, so use Refresh to reload the data.
+      </AlertMessage>
 
       <Card>
         <CardHeader>
@@ -463,25 +492,23 @@ export function SupervisorEventReview({
                     <span className="text-sm font-medium text-foreground">
                       Monitoring session {shortId(session.id)}
                     </span>
-                    <Badge
-                      variant={monitoringStatusBadgeVariant(session.status)}
+                    <StatusBadge
+                      tone={monitoringStatusBadgeVariant(session.status)}
                     >
                       {monitoringStatusLabel(session.status)}
-                    </Badge>
-                    <Badge
-                      variant={
-                        session.worker_available &&
-                        session.worker_state === "running"
-                          ? "success"
-                          : "default"
-                      }
+                    </StatusBadge>
+                    <StatusBadge
+                      tone={session.worker_available ? "success" : "neutral"}
                     >
-                      Worker:{" "}
-                      {session.worker_available &&
-                      session.worker_state === "running"
-                        ? "Running"
-                        : "Unavailable"}
-                    </Badge>
+                      Worker availability:{" "}
+                      {session.worker_available ? "Available" : "Unavailable"}
+                    </StatusBadge>
+                    <span className="text-xs text-secondary">
+                      Worker state:{" "}
+                      <span className="font-mono text-foreground">
+                        {session.worker_state || "unknown"}
+                      </span>
+                    </span>
                   </div>
                   <p className="text-sm text-secondary">
                     Participant:{" "}
@@ -508,6 +535,7 @@ export function SupervisorEventReview({
                     {participant && examSessionId && (
                       <Button asChild variant="secondary" size="sm">
                         <Link
+                          prefetch={false}
                           href={`/supervisor/users/${participant.student_id}?exam_session_id=${examSessionId}`}
                         >
                           View student details
@@ -532,9 +560,10 @@ export function SupervisorEventReview({
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <CardTitle>Persisted events</CardTitle>
-                <CardDescription>
+                                        <CardDescription>
                   Automated observations in backend order (oldest first).
-                  Select an event to review its details.
+                  Open an observation for full details, or choose Review to
+                  record your human assessment.
                 </CardDescription>
               </div>
               <div className="w-full sm:w-56">
@@ -619,13 +648,13 @@ export function SupervisorEventReview({
                     >
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge
-                            variant={reviewDecisionBadgeVariant(
+                          <StatusBadge
+                            tone={reviewDecisionBadgeVariant(
                               review.decision
                             )}
                           >
                             {reviewDecisionLabel(review.decision)}
-                          </Badge>
+                          </StatusBadge>
                           <span className="text-xs text-secondary">
                             {review.monitoring_event_id
                               ? `Event ${shortId(review.monitoring_event_id)}`
@@ -655,74 +684,159 @@ export function SupervisorEventReview({
         </>
       )}
 
-      {reviewEvent && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-lg rounded-md border border-border bg-surface p-6 shadow-lg">
-            <h2 className="text-lg font-semibold text-foreground">
-              Review event
-            </h2>
-            <p className="mt-1 text-sm text-secondary">
-              {reviewEvent.description}
-            </p>
-            <div className="mt-4 space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="review-decision">Decision</Label>
-                <Select
-                  value={reviewDecision}
-                  onValueChange={(value) =>
-                    setReviewDecision(
-                      value as "no_issue" | "needs_attention" | "inconclusive"
-                    )
-                  }
+      <Dialog
+        open={reviewEvent !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setReviewEvent(null);
+            setReviewError(null);
+          }
+        }}
+      >
+        <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto">
+          {reviewEvent && (
+            <>
+              <DialogHeader>
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
+                  Human review
+                </p>
+                <DialogTitle>Review event</DialogTitle>
+                <DialogDescription>
+                  Record your assessment of this automated observation. This
+                  does not label the student as cheating.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-3 rounded-lg border border-border bg-slate-50/70 p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge tone="neutral" dot={false}>
+                    {eventTypeLabel(reviewEvent.event_type)}
+                  </StatusBadge>
+                  <span className="text-xs text-secondary">
+                    {formatDateTime(reviewEvent.occurred_at)}
+                  </span>
+                </div>
+                <p className="text-sm font-medium leading-6 text-foreground">
+                  {reviewEvent.description}
+                </p>
+                <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+                  <div>
+                    <dt className="text-secondary">Participant</dt>
+                    <dd className="mt-0.5 text-foreground">{participantLabel}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-secondary">Confidence</dt>
+                    <dd className="mt-0.5 text-foreground">
+                      {reviewEvent.confidence === null
+                        ? "Not provided"
+                        : reviewEvent.confidence}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-secondary">Face count</dt>
+                    <dd className="mt-0.5 text-foreground">
+                      {reviewEvent.face_count === null
+                        ? "Not available"
+                        : reviewEvent.face_count}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div className="space-y-4">
+                <fieldset className="space-y-2">
+                  <legend className="text-sm font-medium text-foreground">
+                    Decision
+                  </legend>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {REVIEW_DECISIONS.map((decision) => {
+                      const selected = reviewDecision === decision;
+                      return (
+                        <label
+                          key={decision}
+                          className={cn(
+                            "flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/30",
+                            selected
+                              ? "border-primary bg-primary-soft/60"
+                              : "border-border bg-surface hover:border-slate-300"
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name="review-decision"
+                            value={decision}
+                            checked={selected}
+                            onChange={() => setReviewDecision(decision)}
+                            className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+                          />
+                          <span className="min-w-0">
+                            <span className="block text-sm font-medium text-foreground">
+                              {REVIEW_DECISION_LABELS[decision]}
+                            </span>
+                            <span className="mt-0.5 block text-xs leading-5 text-secondary">
+                              {REVIEW_DECISION_HINTS[decision]}
+                            </span>
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs leading-5 text-secondary">
+                    Choose the outcome that best matches your review.
+                    Decisions are human records, not cheating verdicts.
+                  </p>
+                </fieldset>
+                <div className="space-y-1.5">
+                  <Label htmlFor="review-notes">Notes (optional)</Label>
+                  <Textarea
+                    id="review-notes"
+                    value={reviewNotes}
+                    onChange={(event) => setReviewNotes(event.target.value)}
+                    rows={4}
+                    placeholder="Add context for this decision."
+                  />
+                  <p className="text-xs leading-5 text-secondary">
+                    Notes are saved with the review record. A decision cannot be
+                    deleted after submission.
+                  </p>
+                </div>
+              </div>
+
+              {reviewError && (
+                <AlertMessage tone="danger" role="alert">
+                  {reviewError}
+                </AlertMessage>
+              )}
+
+              <DialogFooter>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setReviewEvent(null);
+                    setReviewError(null);
+                  }}
+                  disabled={createReviewMutation.isPending}
                 >
-                  <SelectTrigger id="review-decision">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="no_issue">No issue</SelectItem>
-                    <SelectItem value="needs_attention">
-                      Needs attention
-                    </SelectItem>
-                    <SelectItem value="inconclusive">
-                      Inconclusive
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="review-notes">Notes (optional)</Label>
-                <Textarea
-                  id="review-notes"
-                  value={reviewNotes}
-                  onChange={(event) => setReviewNotes(event.target.value)}
-                  rows={4}
-                />
-              </div>
-            </div>
-            <div className="mt-6 flex justify-end gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setReviewEvent(null)}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setConfirmReview(true)}
-                disabled={createReviewMutation.isPending}
-              >
-                Submit review
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => setConfirmReview(true)}
+                  disabled={createReviewMutation.isPending}
+                >
+                  {createReviewMutation.isPending && (
+                    <Loader2
+                      className="mr-2 h-4 w-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                  )}
+                  Submit review
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={confirmReview}

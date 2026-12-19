@@ -1,29 +1,18 @@
-import type { Metadata } from "next";
-import { SupervisorEventReview } from "@/features/monitoring/supervisor-event-review";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Event review" };
-
-export default async function SupervisorEventsPage({
+export default async function SupervisorEventsAliasPage({
   searchParams,
 }: {
-  searchParams: Promise<{
-    exam_session_id?: string | string[];
-    monitoring_session_id?: string | string[];
-  }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = await searchParams;
-  const examSessionId =
-    typeof query.exam_session_id === "string"
-      ? query.exam_session_id
-      : undefined;
-  const monitoringSessionId =
-    typeof query.monitoring_session_id === "string"
-      ? query.monitoring_session_id
-      : undefined;
-  return (
-    <SupervisorEventReview
-      initialExamSessionId={examSessionId}
-      initialMonitoringSessionId={monitoringSessionId}
-    />
-  );
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (typeof value === "string") params.set(key, value);
+    else if (Array.isArray(value)) {
+      for (const item of value) params.append(key, item);
+    }
+  }
+  const suffix = params.toString();
+  redirect(`/supervisor/reviews${suffix ? `?${suffix}` : ""}`);
 }

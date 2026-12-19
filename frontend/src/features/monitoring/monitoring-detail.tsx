@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeft, RefreshCw, Square } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -19,6 +19,7 @@ import { LoadingState } from "@/components/feedback/loading-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
+import { AlertMessage } from "@/components/feedback/alert-message";
 import { monitoringApi } from "@/lib/api";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { formatDateTime, shortId } from "@/lib/format";
@@ -168,27 +169,16 @@ export function MonitoringDetail({
       />
 
       {actionResult && (
-        <div
-          role="status"
-          className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground"
-        >
+        <AlertMessage tone="info" role="status">
           {actionResult}
-        </div>
+        </AlertMessage>
       )}
 
-      <div
-        role="note"
-        className="rounded-md border border-border bg-surface px-4 py-3 text-sm text-secondary"
-      >
-        <p className="font-medium text-foreground">
-          Live video is not connected.
-        </p>
-        <p className="mt-1">
-          The backend does not provide a camera stream, frame feed, or WebSocket.
-          This page shows persisted monitoring state, in-memory worker registry
-          state, and saved event records. It is not a real-time view.
-        </p>
-      </div>
+      <AlertMessage title="Live video is not connected.">
+        The backend does not provide a camera stream, frame feed, or WebSocket.
+        This page shows persisted monitoring state, in-memory worker registry
+        state, and saved event records. It is not a real-time view.
+      </AlertMessage>
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
@@ -203,23 +193,23 @@ export function MonitoringDetail({
               <div>
                 <dt className="text-sm text-secondary">Monitoring status</dt>
                 <dd className="mt-1">
-                  <Badge
-                    variant={monitoringStatusBadgeVariant(session.status)}
+                  <StatusBadge
+                    tone={monitoringStatusBadgeVariant(session.status)}
                   >
                     {monitoringStatusLabel(session.status)}
-                  </Badge>
+                  </StatusBadge>
                 </dd>
               </div>
               <div>
                 <dt className="text-sm text-secondary">Calibration status</dt>
                 <dd className="mt-1">
-                  <Badge
-                    variant={calibrationStatusBadgeVariant(
+                  <StatusBadge
+                    tone={calibrationStatusBadgeVariant(
                       session.calibration_status
                     )}
                   >
                     {calibrationStatusLabel(session.calibration_status)}
-                  </Badge>
+                  </StatusBadge>
                 </dd>
               </div>
               <div>
@@ -279,9 +269,9 @@ export function MonitoringDetail({
               <div>
                 <dt className="text-sm text-secondary">Worker availability</dt>
                 <dd className="mt-1">
-                  <Badge variant={workerRunning ? "success" : "default"}>
+                  <StatusBadge tone={workerRunning ? "success" : "neutral"}>
                     {workerRunning ? "Running" : "Unavailable"}
-                  </Badge>
+                  </StatusBadge>
                 </dd>
               </div>
               <div>
@@ -368,15 +358,15 @@ export function MonitoringDetail({
                     Participant join status
                   </dt>
                   <dd className="mt-1">
-                    <Badge
-                      variant={
+                    <StatusBadge
+                      tone={
                         PARTICIPANT_STATUS_BADGE_VARIANT[
                           participant.join_status
-                        ] ?? "default"
+                        ] ?? "neutral"
                       }
                     >
                       {participantStatusLabel(participant.join_status)}
-                    </Badge>
+                    </StatusBadge>
                   </dd>
                 </div>
                 <div>
@@ -489,9 +479,9 @@ export function MonitoringDetail({
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="default">
+                      <StatusBadge tone="neutral" dot={false}>
                         {eventTypeLabel(event.event_type)}
-                      </Badge>
+                      </StatusBadge>
                       <span className="text-xs text-secondary">
                         {formatDateTime(event.occurred_at)}
                       </span>

@@ -6,27 +6,40 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   ArrowRight,
-  Info,
+  CalendarClock,
+  ClipboardList,
+  ClipboardCheck,
+  Clock3,
   MessageSquareCheck,
+  PlayCircle,
   RefreshCw,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { MetricCard } from "@/features/dashboard/metric-card";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AlertMessage } from "@/components/feedback/alert-message";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { LoadingState } from "@/components/feedback/loading-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { formatDateTime, shortId } from "@/lib/format";
 import { examsApi, examSessionsApi } from "@/lib/api";
-import {
-  EXAM_SESSION_STATUS_BADGE_VARIANT,
-  examSessionStatusLabel,
-} from "@/features/exam-sessions/constants";
+import { examSessionStatusLabel } from "@/features/exam-sessions/constants";
+import type { ExamSessionStatus } from "@/types";
 
 const RECENT_LIMIT = 5;
+
+const SESSION_STATUS_TONE: Record<
+  ExamSessionStatus,
+  "info" | "warning" | "success" | "danger"
+> = {
+  scheduled: "info",
+  running: "warning",
+  finished: "success",
+  cancelled: "danger",
+};
 
 export function SupervisorDashboard() {
   const queryClient = useQueryClient();
@@ -55,9 +68,7 @@ export function SupervisorDashboard() {
 
   const recentSessions = useMemo(() => {
     return [...sessions]
-      .sort((a, b) =>
-        b.scheduled_start.localeCompare(a.scheduled_start)
-      )
+      .sort((a, b) => b.scheduled_start.localeCompare(a.scheduled_start))
       .slice(0, RECENT_LIMIT);
   }, [sessions]);
 
@@ -79,10 +90,10 @@ export function SupervisorDashboard() {
     <div className="space-y-6">
       <PageHeader
         title="Dashboard"
-        description="Assigned examinations, sessions, and monitoring status."
+        description="Welcome back. Stay on top of your assigned exams, session schedules, and review work."
         actions={
-          <Button variant="secondary" size="sm" onClick={refresh}>
-            <RefreshCw className="mr-2 h-3.5 w-3.5" />
+          <Button variant="secondary" onClick={refresh}>
+            <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
             Refresh
           </Button>
         }
@@ -97,31 +108,44 @@ export function SupervisorDashboard() {
           value={totalSessions}
           loading={sessionsQuery.isLoading}
           error={sessionsQuery.isError}
+          icon={CalendarClock}
+          hint="Sessions available to supervise"
         />
         <MetricCard
           label="Running sessions"
           value={runningSessions}
           loading={sessionsQuery.isLoading}
           error={sessionsQuery.isError}
+          icon={PlayCircle}
+          hint="Sessions currently in progress"
         />
         <MetricCard
           label="Scheduled sessions"
           value={scheduledSessions}
           loading={sessionsQuery.isLoading}
           error={sessionsQuery.isError}
+          icon={Clock3}
+          hint="Sessions planned to start"
         />
         <MetricCard
           label="Exams you manage"
           value={examsQuery.data?.total ?? null}
           loading={examsQuery.isLoading}
           error={examsQuery.isError}
+          icon={ClipboardCheck}
+          hint="Exams within your scope"
         />
       </section>
 
       <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
         <Card>
           <CardHeader className="flex items-center justify-between gap-3">
-            <CardTitle>Recent assigned exam sessions</CardTitle>
+            <div>
+              <CardTitle>Recent assigned exam sessions</CardTitle>
+              <p className="mt-1 text-sm text-secondary">
+                Ordered by scheduled start time.
+              </p>
+            </div>
             <Button asChild variant="secondary" size="sm">
               <Link href="/supervisor/exams">View all</Link>
             </Button>
@@ -136,6 +160,7 @@ export function SupervisorDashboard() {
               />
             ) : recentSessions.length === 0 ? (
               <EmptyState
+                icon={CalendarClock}
                 title="No sessions assigned"
                 description="No exam sessions are assigned to you."
               />
@@ -144,7 +169,7 @@ export function SupervisorDashboard() {
                 {recentSessions.map((session) => (
                   <li
                     key={session.id}
-                    className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-slate-50/60 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0 space-y-1">
                       <Link
@@ -155,18 +180,15 @@ export function SupervisorDashboard() {
                           shortId(session.exam_id)}
                       </Link>
                       <p className="font-mono text-xs text-secondary">
-                        {shortId(session.id)}
+                        Session {shortId(session.id)}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <Badge
-                        variant={
-                          EXAM_SESSION_STATUS_BADGE_VARIANT[session.status] ??
-                          "default"
-                        }
+                      <StatusBadge
+                        tone={SESSION_STATUS_TONE[session.status] ?? "neutral"}
                       >
                         {examSessionStatusLabel(session.status)}
-                      </Badge>
+                      </StatusBadge>
                       <span className="text-xs text-secondary">
                         {formatDateTime(session.scheduled_start)}
                       </span>
@@ -187,56 +209,79 @@ export function SupervisorDashboard() {
           <Card>
             <CardHeader>
               <CardTitle>Quick access</CardTitle>
+              <p className="mt-1 text-sm text-secondary">
+                Your main oversight tasks.
+              </p>
             </CardHeader>
             <CardContent className="space-y-2.5">
               <Link
-                href="/supervisor/monitoring"
-                className="group flex items-center gap-3 rounded-lg border border-border px-4 py-3 transition-colors hover:border-primary/30 hover:bg-primary-soft/50"
+                href="/supervisor/exams"
+                className="group flex items-center gap-3 rounded-lg border border-border px-4 py-3 transition-colors hover:border-primary/40 hover:bg-primary-soft/30"
               >
                 <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-soft text-primary">
-                  <Activity className="h-4 w-4" />
+                  <ClipboardList className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-foreground">
-                    Live monitoring
+                    Assigned exams
                   </span>
                   <span className="block text-xs text-secondary">
-                    Inspect sessions and workers
+                    Open your exam sessions
                   </span>
                 </span>
-                <ArrowRight className="h-4 w-4 text-slate-400 transition-colors group-hover:text-primary" />
+                <ArrowRight
+                  aria-hidden="true"
+                  className="h-4 w-4 text-slate-400 transition-colors group-hover:text-primary"
+                />
+              </Link>
+              <Link
+                href="/supervisor/monitoring"
+                className="group flex items-center gap-3 rounded-lg border border-border px-4 py-3 transition-colors hover:border-primary/40 hover:bg-primary-soft/30"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                  <Activity className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-foreground">
+                    Monitoring
+                  </span>
+                  <span className="block text-xs text-secondary">
+                    Inspect sessions and worker state
+                  </span>
+                </span>
+                <ArrowRight
+                  aria-hidden="true"
+                  className="h-4 w-4 text-slate-400 transition-colors group-hover:text-primary"
+                />
               </Link>
               <Link
                 href="/supervisor/reviews"
-                className="group flex items-center gap-3 rounded-lg border border-border px-4 py-3 transition-colors hover:border-primary/30 hover:bg-primary-soft/50"
+                className="group flex items-center gap-3 rounded-lg border border-border px-4 py-3 transition-colors hover:border-primary/40 hover:bg-primary-soft/30"
               >
                 <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-soft text-primary">
-                  <MessageSquareCheck className="h-4 w-4" />
+                  <MessageSquareCheck className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-foreground">
-                    Reviews
+                    Event review
                   </span>
                   <span className="block text-xs text-secondary">
-                    Review observations and decisions
+                    Review observations and record decisions
                   </span>
                 </span>
-                <ArrowRight className="h-4 w-4 text-slate-400 transition-colors group-hover:text-primary" />
+                <ArrowRight
+                  aria-hidden="true"
+                  className="h-4 w-4 text-slate-400 transition-colors group-hover:text-primary"
+                />
               </Link>
             </CardContent>
           </Card>
 
-          <div
-            role="note"
-            className="flex items-start gap-3 rounded-xl border border-blue-100 bg-primary-soft/60 px-4 py-3.5 text-sm text-slate-600"
-          >
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            <p className="leading-6">
-              Monitoring sessions and events are grouped by exam session. Open
-              an assigned exam session to view its monitoring sessions and
-              review observations.
-            </p>
-          </div>
+          <AlertMessage title="Monitoring is grouped by exam session.">
+            Open an assigned exam session to view its monitoring sessions and
+            review observations. Monitoring events are observations for human
+            review, not confirmed misconduct.
+          </AlertMessage>
         </div>
       </div>
     </div>

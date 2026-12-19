@@ -4,16 +4,25 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, Play, Square } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import {
+  ArrowLeft,
+  CalendarClock,
+  Camera,
+  CheckCircle2,
+  Play,
+  Square,
+} from "lucide-react";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { AlertMessage } from "@/components/feedback/alert-message";
 import { LoadingState } from "@/components/feedback/loading-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -21,18 +30,36 @@ import { examSessionsApi, monitoringApi } from "@/lib/api";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { formatDateTime, shortId } from "@/lib/format";
 import type { ExamSessionStatus } from "@/types";
-import {
-  EXAM_SESSION_STATUS_BADGE_VARIANT,
-  examSessionStatusLabel,
-} from "@/features/exam-sessions/constants";
-import { useExamSession } from "@/features/exam-sessions/queries";
+import { examSessionStatusLabel } from "@/features/exam-sessions/constants";
 import {
   studentExamSessionsQueryKeys,
+  useExamSession,
 } from "@/features/exam-sessions/queries";
+import { studentMonitoringQueryKeys } from "@/features/monitoring/queries";
 import {
-  studentMonitoringQueryKeys,
-} from "@/features/monitoring/queries";
+  calibrationStatusBadgeVariant,
+  calibrationStatusLabel,
+  monitoringStatusBadgeVariant,
+  monitoringStatusLabel,
+} from "@/features/monitoring/constants";
 import type { Participant, MonitoringSession } from "@/types";
+
+const SESSION_TONE: Record<
+  ExamSessionStatus,
+  "info" | "warning" | "success" | "danger"
+> = {
+  scheduled: "info",
+  running: "warning",
+  finished: "success",
+  cancelled: "danger",
+};
+
+const PARTICIPANT_STATUS_LABELS: Record<string, string> = {
+  invited: "Invited",
+  joined: "Joined",
+  submitted: "Submitted",
+  absent: "Absent",
+};
 
 export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
   const queryClient = useQueryClient();
@@ -42,7 +69,10 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
   const [monitoringError, setMonitoringError] = useState<string | null>(null);
   const [confirmStop, setConfirmStop] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [lastObservations, setLastObservations] = useState<Record<string, unknown> | null>(null);
+  const [lastObservations, setLastObservations] = useState<Record<
+    string,
+    unknown
+  > | null>(null);
   const [capturing, setCapturing] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -193,7 +223,7 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
   const backButton = (
     <Button asChild variant="secondary" size="sm">
       <Link href="/student/exams">
-        <ArrowLeft className="mr-2 h-4 w-4" />
+        <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
         Back to my exams
       </Link>
     </Button>
@@ -239,6 +269,7 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
     !terminal &&
     (participant?.join_status === "joined" ||
       participant?.join_status === "submitted");
+  const workerAvailable = monitoring?.worker_available === true;
 
   return (
     <div className="space-y-6">
@@ -246,231 +277,342 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
 
       <PageHeader
         title={`Exam session ${shortId(session.id)}`}
-        description="Session schedule, participation, and camera detection."
+        description="Review the schedule, join the session, and manage camera detection."
+        actions={
+          <StatusBadge tone={SESSION_TONE[session.status] ?? "neutral"}>
+            {examSessionStatusLabel(session.status)}
+          </StatusBadge>
+        }
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Session details</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-            <div>
-              <dt className="text-sm text-secondary">Status</dt>
-              <dd className="mt-1">
-                <Badge
-                  variant={
-                    EXAM_SESSION_STATUS_BADGE_VARIANT[session.status as ExamSessionStatus] ??
-                    "default"
-                  }
-                >
-                  {examSessionStatusLabel(session.status)}
-                </Badge>
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Exam ID</dt>
-              <dd className="mt-1 break-all font-mono text-xs text-foreground">
-                {session.exam_id}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Scheduled start</dt>
-              <dd className="mt-1 text-sm text-foreground">
-                {formatDateTime(session.scheduled_start)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Scheduled end</dt>
-              <dd className="mt-1 text-sm text-foreground">
-                {formatDateTime(session.scheduled_end)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Started at</dt>
-              <dd className="mt-1 text-sm text-foreground">
-                {formatDateTime(session.started_at)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-secondary">Ended at</dt>
-              <dd className="mt-1 text-sm text-foreground">
-                {formatDateTime(session.ended_at)}
-              </dd>
-            </div>
-          </dl>
-        </CardContent>
-      </Card>
+      {terminal && (
+        <AlertMessage>
+          This session is {examSessionStatusLabel(session.status).toLowerCase()}.
+          No further actions are available.
+        </AlertMessage>
+      )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Participation</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {participant && (
-            <p className="text-sm text-secondary">
-              Join status: <strong>{participant.join_status}</strong>
-              {participant.submitted_at
-                ? ` · Submitted ${formatDateTime(participant.submitted_at)}`
-                : ""}
-            </p>
-          )}
-          {!participant && (
-            <p className="text-sm text-secondary">
-              Join status is not loaded until you join or submit.
-            </p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            {canJoin && (
+      <div className="grid gap-5 xl:grid-cols-[1fr_1.05fr]">
+        <div className="space-y-5">
+          <Card>
+            <CardHeader className="flex items-center gap-2.5">
+              <CalendarClock className="h-4 w-4 text-primary" aria-hidden="true" />
+              <CardTitle>Session details</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <dt className="text-xs font-medium text-secondary">
+                    Session ID
+                  </dt>
+                  <dd className="mt-1 break-all font-mono text-xs text-foreground">
+                    {session.id}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-secondary">
+                    Scheduled start
+                  </dt>
+                  <dd className="mt-1 text-sm font-medium text-foreground">
+                    {formatDateTime(session.scheduled_start)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-secondary">
+                    Scheduled end
+                  </dt>
+                  <dd className="mt-1 text-sm font-medium text-foreground">
+                    {formatDateTime(session.scheduled_end)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-secondary">
+                    Started at
+                  </dt>
+                  <dd className="mt-1 text-sm text-foreground">
+                    {formatDateTime(session.started_at)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-secondary">
+                    Ended at
+                  </dt>
+                  <dd className="mt-1 text-sm text-foreground">
+                    {formatDateTime(session.ended_at)}
+                  </dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="text-xs font-medium text-secondary">Exam</dt>
+                  <dd className="mt-1 text-sm text-secondary">
+                    Exam details and question content are not available in this
+                    version. Your session uses exam reference{" "}
+                    <span className="break-all font-mono text-xs text-foreground">
+                      {session.exam_id}
+                    </span>
+                    .
+                  </dd>
+                </div>
+              </dl>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex items-center gap-2.5">
+              <CheckCircle2 className="h-4 w-4 text-primary" aria-hidden="true" />
+              <CardTitle>Participation</CardTitle>
+              <CardDescription className="sr-only">
+                Join status and session actions
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {participant ? (
+                <div className="flex flex-wrap items-center gap-2 text-sm text-secondary">
+                  <span>Join status:</span>
+                  <StatusBadge
+                    tone={
+                      participant.join_status === "joined"
+                        ? "success"
+                        : participant.join_status === "submitted"
+                          ? "info"
+                          : participant.join_status === "absent"
+                            ? "danger"
+                            : "neutral"
+                    }
+                  >
+                    {PARTICIPANT_STATUS_LABELS[participant.join_status] ??
+                      participant.join_status}
+                  </StatusBadge>
+                  {participant.submitted_at && (
+                    <span className="text-xs">
+                      Submitted {formatDateTime(participant.submitted_at)}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm leading-6 text-secondary">
+                  Join status is not loaded until you join or submit. If you
+                  already joined, your saved record is still used by the
+                  monitoring worker.
+                </p>
+              )}
+
+              {!terminal && (
+                <div className="flex flex-wrap gap-2">
+                  {canJoin && (
+                    <Button
+                      onClick={() => joinMutation.mutate()}
+                      disabled={busy}
+                    >
+                      {joinMutation.isPending ? "Joining…" : "Join exam session"}
+                    </Button>
+                  )}
+                  {canSubmit && (
+                    <Button
+                      variant={
+                        participant?.join_status === "submitted"
+                          ? "secondary"
+                          : "primary"
+                      }
+                      onClick={() => submitMutation.mutate()}
+                      disabled={busy || participant?.join_status === "submitted"}
+                    >
+                      {participant?.join_status === "submitted"
+                        ? "Submitted"
+                        : submitMutation.isPending
+                          ? "Submitting…"
+                          : "Submit exam session"}
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {!terminal && !participant && (
+                <p className="text-xs leading-5 text-secondary">
+                  Use the join action first. After you join, the submit action
+                  appears in this card.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card>
+          <CardHeader className="flex items-center gap-2.5">
+            <Camera className="h-4 w-4 text-primary" aria-hidden="true" />
+            <div>
+              <CardTitle>Camera &amp; monitoring</CardTitle>
+              <CardDescription>
+                Start monitoring to turn on your camera and send frames to the
+                detection worker.
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {monitoring && (
+              <dl className="grid gap-4 rounded-lg border border-border bg-slate-50/70 p-4 sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs font-medium text-secondary">
+                    Persisted monitoring status
+                  </dt>
+                  <dd className="mt-1.5">
+                    <StatusBadge
+                      tone={monitoringStatusBadgeVariant(monitoring.status)}
+                    >
+                      {monitoringStatusLabel(monitoring.status)}
+                    </StatusBadge>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-secondary">
+                    Calibration status
+                  </dt>
+                  <dd className="mt-1.5">
+                    <StatusBadge
+                      tone={calibrationStatusBadgeVariant(
+                        monitoring.calibration_status
+                      )}
+                    >
+                      {calibrationStatusLabel(monitoring.calibration_status)}
+                    </StatusBadge>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-secondary">
+                    Worker availability
+                  </dt>
+                  <dd className="mt-1 text-sm font-medium text-foreground">
+                    {workerAvailable ? "Available" : "Unavailable"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-secondary">
+                    Worker state
+                  </dt>
+                  <dd className="mt-1 break-all font-mono text-xs text-foreground">
+                    {monitoring.worker_state || "unknown"}
+                  </dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="text-xs font-medium text-secondary">
+                    Monitoring started
+                  </dt>
+                  <dd className="mt-1 text-sm text-foreground">
+                    {monitoring.started_at
+                      ? formatDateTime(monitoring.started_at)
+                      : "Not started"}
+                  </dd>
+                </div>
+              </dl>
+            )}
+
+            <div className="overflow-hidden rounded-lg border border-border bg-slate-900">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className={
+                  capturing
+                    ? "aspect-video w-full bg-slate-900"
+                    : "hidden"
+                }
+              />
+              <canvas ref={canvasRef} className="hidden" />
+              {!capturing && (
+                <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 px-5 text-center">
+                  <Camera className="h-6 w-6 text-slate-400" aria-hidden="true" />
+                  <p className="text-sm font-medium text-slate-200">
+                    Camera preview is off
+                  </p>
+                  <p className="max-w-xs text-xs leading-5 text-slate-400">
+                    The preview appears here only after monitoring starts and
+                    the worker is running.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {capturing && (
+              <p className="text-xs text-secondary" role="status">
+                Camera preview is on. Sending a frame to the detector every 2
+                seconds.
+              </p>
+            )}
+
+            {cameraError && (
+              <AlertMessage tone="danger" role="alert">
+                {cameraError}
+              </AlertMessage>
+            )}
+
+            {lastObservations && (
+              <div className="rounded-lg border border-border bg-slate-50/70 px-4 py-3 text-xs text-secondary">
+                <p className="font-medium text-foreground">Last frame</p>
+                <p className="mt-1">
+                  Faces: {String(lastObservations.face_count ?? "unknown")}
+                  {Array.isArray(lastObservations.recorded_events) &&
+                  (lastObservations.recorded_events as string[]).length > 0
+                    ? ` · Events: ${(lastObservations.recorded_events as string[]).join(", ")}`
+                    : " · No events"}
+                </p>
+                {lastObservations.calibration &&
+                typeof lastObservations.calibration === "object" ? (
+                  <p className="mt-1">
+                    Calibration:{" "}
+                    {String(
+                      (lastObservations.calibration as Record<string, unknown>)
+                        .samples ?? 0
+                    )}
+                    /
+                    {String(
+                      (lastObservations.calibration as Record<string, unknown>)
+                        .required ?? 0
+                    )}
+                  </p>
+                ) : null}
+              </div>
+            )}
+
+            {monitoringError && (
+              <AlertMessage tone="danger" role="alert">
+                {monitoringError}
+              </AlertMessage>
+            )}
+
+            <div className="flex flex-wrap gap-2">
               <Button
-                onClick={() => joinMutation.mutate()}
+                onClick={() => startMonitoringMutation.mutate()}
                 disabled={busy}
               >
-                Join exam session
+                <Play className="mr-2 h-4 w-4" aria-hidden="true" />
+                {startMonitoringMutation.isPending
+                  ? "Starting…"
+                  : monitoring
+                    ? "Refresh monitoring"
+                    : "Start monitoring"}
               </Button>
-            )}
-            {canSubmit && (
-              <Button
-                variant="secondary"
-                onClick={() => submitMutation.mutate()}
-                disabled={busy || participant?.join_status === "submitted"}
-              >
-                {participant?.join_status === "submitted"
-                  ? "Submitted"
-                  : "Submit exam session"}
-              </Button>
-            )}
-            {terminal && (
-              <p className="text-sm text-secondary">
-                This session is {session.status}; no further actions.
-              </p>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Camera & detection</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-sm text-secondary">
-            Start monitoring turns on your camera and begins cheating
-            detection. Your camera preview is shown below while
-            monitoring is active.
-          </p>
-
-          <div className="overflow-hidden rounded-lg border border-border bg-black/5">
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              className="aspect-video w-full bg-black"
-            />
-            <canvas ref={canvasRef} className="hidden" />
-          </div>
-
-          {cameraError && (
-            <div
-              role="alert"
-              className="rounded-md border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger"
-            >
-              {cameraError}
+              {monitoring &&
+                monitoring.status !== "ended" &&
+                monitoring.status !== "failed" && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => setConfirmStop(true)}
+                    disabled={busy}
+                  >
+                    <Square className="mr-2 h-4 w-4" aria-hidden="true" />
+                    Stop monitoring
+                  </Button>
+                )}
             </div>
-          )}
 
-          {capturing && (
-            <p className="text-xs text-secondary">
-              Capturing a frame every 2 seconds for detection.
-            </p>
-          )}
-
-          {lastObservations && (
-            <div className="rounded-md border border-border bg-surface px-3 py-2 text-xs text-secondary">
-              <p className="font-medium text-foreground">Last frame</p>
-              <p className="mt-1">
-                Faces: {String(lastObservations.face_count ?? "unknown")}
-                {Array.isArray(lastObservations.recorded_events) &&
-                (lastObservations.recorded_events as string[]).length > 0
-                  ? ` · Events: ${(lastObservations.recorded_events as string[]).join(", ")}`
-                  : " · No events"}
-              </p>
-              {lastObservations.calibration &&
-          typeof lastObservations.calibration === "object" ? (
-            <p className="mt-1">
-              Calibration:{" "}
-              {String(
-                (lastObservations.calibration as Record<string, unknown>)
-                  .samples ?? 0
-              )}
-              /{String(
-                (lastObservations.calibration as Record<string, unknown>)
-                  .required ?? 0
-              )}
-            </p>
-          ) : null}
-            </div>
-          )}
-          {monitoringError && (
-            <div
-              role="alert"
-              className="rounded-md border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger"
-            >
-              {monitoringError}
-            </div>
-          )}
-          {monitoring && (
-            <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
-              <div>
-                <dt className="text-sm text-secondary">Monitoring status</dt>
-                <dd className="mt-1 text-sm text-foreground">
-                  {monitoring.status}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary">Calibration</dt>
-                <dd className="mt-1 text-sm text-foreground">
-                  {monitoring.calibration_status}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary">Worker</dt>
-                <dd className="mt-1 text-sm text-foreground">
-                  {monitoring.worker_state}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary">Started at</dt>
-                <dd className="mt-1 text-sm text-foreground">
-                  {formatDateTime(monitoring.started_at)}
-                </dd>
-              </div>
-            </dl>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              onClick={() => startMonitoringMutation.mutate()}
-              disabled={busy}
-            >
-              <Play className="mr-2 h-4 w-4" />
-              {monitoring ? "Refresh monitoring" : "Start monitoring"}
-            </Button>
-            {monitoring &&
-              monitoring.status !== "ended" &&
-              monitoring.status !== "failed" && (
-                <Button
-                  variant="secondary"
-                  onClick={() => setConfirmStop(true)}
-                  disabled={busy}
-                >
-                  <Square className="mr-2 h-4 w-4" />
-                  Stop monitoring
-                </Button>
-              )}
-          </div>
-        </CardContent>
-      </Card>
+            <AlertMessage>
+              Start monitoring only works while a monitoring worker is running.
+              Your camera preview stays on this page. Staff see saved
+              observations and states, not a live video stream.
+            </AlertMessage>
+          </CardContent>
+        </Card>
+      </div>
 
       <ConfirmDialog
         open={confirmStop}
@@ -478,8 +620,8 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
           if (!open) setConfirmStop(false);
         }}
         title="Stop monitoring"
-        description="Stop the monitoring session for this exam?"
-        confirmLabel="Stop"
+        description="Stop the monitoring session and camera capture for this exam session? You can start it again if the worker is available."
+        confirmLabel="Stop monitoring"
         destructive
         loading={stopMonitoringMutation.isPending}
         onConfirm={() => stopMonitoringMutation.mutate()}

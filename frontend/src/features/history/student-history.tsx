@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
+import { CalendarClock, MonitorCheck } from "lucide-react";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -12,10 +13,10 @@ import { getApiErrorMessage } from "@/lib/api/errors";
 import { formatDateTime, shortId } from "@/lib/format";
 import type { ExamSessionStatus } from "@/types";
 import {
-  EXAM_SESSION_STATUS_BADGE_VARIANT,
   examSessionStatusLabel,
 } from "@/features/exam-sessions/constants";
 import {
+  calibrationStatusBadgeVariant,
   calibrationStatusLabel,
   monitoringStatusBadgeVariant,
   monitoringStatusLabel,
@@ -23,25 +24,39 @@ import {
 import { useStudentExamSessions } from "@/features/exam-sessions/queries";
 import { useStudentMonitoringSessions } from "@/features/monitoring/queries";
 
+const SESSION_TONE: Record<
+  ExamSessionStatus,
+  "info" | "warning" | "success" | "danger"
+> = {
+  scheduled: "info",
+  running: "warning",
+  finished: "success",
+  cancelled: "danger",
+};
+
 export function StudentHistory() {
   const sessionsQuery = useStudentExamSessions();
   const monitoringQuery = useStudentMonitoringSessions({ page: 1 });
 
   const sessions = sessionsQuery.data ?? [];
   const monitoringItems = monitoringQuery.data?.items ?? [];
+  const monitoringTotal = monitoringQuery.data?.total ?? monitoringItems.length;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="History"
-        description="Your exam and monitoring session records."
+        description="Your assigned exam sessions and saved monitoring records."
       />
 
       <Card>
         <CardHeader>
           <CardTitle>Exam sessions</CardTitle>
+          <p className="mt-1 text-sm text-secondary">
+            Schedule and lifecycle status for your assigned sessions.
+          </p>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-0 pb-0 pt-0">
           {sessionsQuery.isLoading ? (
             <LoadingState label="Loading exam sessions…" />
           ) : sessionsQuery.isError ? (
@@ -51,35 +66,37 @@ export function StudentHistory() {
             />
           ) : sessions.length === 0 ? (
             <EmptyState
+              icon={CalendarClock}
               title="No exam sessions"
-              description="No exam session records."
+              description="You have no exam session records yet."
             />
           ) : (
-            <ul className="space-y-3">
+            <ul className="divide-y divide-border">
               {sessions.map((session) => (
                 <li
                   key={session.id}
-                  className="flex flex-col gap-3 rounded-lg border border-border p-4 transition-colors hover:bg-slate-50/60 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="space-y-1">
-                    <p className="text-sm font-medium text-foreground">
-                      Exam session {shortId(session.id)}
-                    </p>
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-medium text-foreground">
+                        Exam session {shortId(session.id)}
+                      </p>
+                      <StatusBadge
+                        tone={SESSION_TONE[session.status] ?? "neutral"}
+                      >
+                        {examSessionStatusLabel(session.status)}
+                      </StatusBadge>
+                    </div>
                     <p className="text-xs text-secondary">
                       {formatDateTime(session.scheduled_start)} –{" "}
                       {formatDateTime(session.scheduled_end)}
                     </p>
-                    <Badge
-                      variant={
-                        EXAM_SESSION_STATUS_BADGE_VARIANT[session.status as ExamSessionStatus] ??
-                        "default"
-                      }
-                    >
-                      {examSessionStatusLabel(session.status)}
-                    </Badge>
                   </div>
                   <Button asChild variant="secondary" size="sm">
-                    <Link href={`/student/exams/${session.id}`}>View details</Link>
+                    <Link href={`/student/exams/${session.id}`}>
+                      View details
+                    </Link>
                   </Button>
                 </li>
               ))}
@@ -90,9 +107,13 @@ export function StudentHistory() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Monitoring sessions</CardTitle>
+          <CardTitle>Monitoring records</CardTitle>
+          <p className="mt-1 text-sm text-secondary">
+            Saved detection sessions. Lifecycle status, calibration, and worker
+            state are shown separately.
+          </p>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-0 pb-0 pt-0">
           {monitoringQuery.isLoading ? (
             <LoadingState label="Loading monitoring sessions…" />
           ) : monitoringQuery.isError ? (
@@ -102,34 +123,67 @@ export function StudentHistory() {
             />
           ) : monitoringItems.length === 0 ? (
             <EmptyState
+              icon={MonitorCheck}
               title="No monitoring sessions"
-              description="No monitoring session records."
+              description="You have no monitoring session records yet."
             />
           ) : (
-            <ul className="space-y-3">
-              {monitoringItems.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex flex-col gap-1 rounded-lg border border-border p-4 transition-colors hover:bg-slate-50/60"
-                >
-                  <p className="text-sm font-medium text-foreground">
-                    Monitoring session {shortId(item.id)}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={monitoringStatusBadgeVariant(item.status)}>
-                      {monitoringStatusLabel(item.status)}
-                    </Badge>
-                    <span className="text-xs text-secondary">
-                      Calibration: {calibrationStatusLabel(item.calibration_status)}
-                    </span>
-                  </div>
-                  <p className="text-xs text-secondary">
-                    {formatDateTime(item.started_at)} –{" "}
-                    {formatDateTime(item.ended_at)}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="divide-y divide-border">
+                {monitoringItems.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-medium text-foreground">
+                          Monitoring session {shortId(item.id)}
+                        </p>
+                        <StatusBadge
+                          tone={monitoringStatusBadgeVariant(item.status)}
+                        >
+                          {monitoringStatusLabel(item.status)}
+                        </StatusBadge>
+                        <StatusBadge
+                          tone={calibrationStatusBadgeVariant(
+                            item.calibration_status
+                          )}
+                          dot={false}
+                        >
+                          Calibration:{" "}
+                          {calibrationStatusLabel(item.calibration_status)}
+                        </StatusBadge>
+                      </div>
+                      <p className="text-xs text-secondary">
+                        {formatDateTime(item.started_at)} –{" "}
+                        {formatDateTime(item.ended_at)}
+                      </p>
+                    </div>
+                    <dl className="flex shrink-0 gap-5 text-xs">
+                      <div>
+                        <dt className="text-secondary">Worker availability</dt>
+                        <dd className="mt-0.5 font-medium text-foreground">
+                          {item.worker_available ? "Available" : "Unavailable"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-secondary">Worker state</dt>
+                        <dd className="mt-0.5 font-mono text-[11px] text-foreground">
+                          {item.worker_state || "unknown"}
+                        </dd>
+                      </div>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+              {monitoringTotal > monitoringItems.length && (
+                <p className="border-t border-border px-5 py-3 text-xs text-secondary">
+                  Showing the {monitoringItems.length} most recent monitoring
+                  sessions of {monitoringTotal}.
+                </p>
+              )}
+            </>
           )}
         </CardContent>
       </Card>
