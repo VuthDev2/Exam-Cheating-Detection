@@ -56,6 +56,20 @@ class Settings:
     login_rate_limit_max_attempts_per_account: int = 5
     # Worker watchdog interval in seconds.
     worker_watchdog_interval_seconds: int = 5
+    # Maximum monitoring frame file size in bytes.
+    monitoring_frame_max_bytes: int = 2 * 1024 * 1024
+
+    @property
+    def frame_max_bytes(self) -> int:
+        return self.monitoring_frame_max_bytes
+
+    @property
+    def max_frame_bytes(self) -> int:
+        return self.monitoring_frame_max_bytes
+
+    @property
+    def max_frame_size_bytes(self) -> int:
+        return self.monitoring_frame_max_bytes
 
     @property
     def is_production(self) -> bool:
@@ -70,6 +84,14 @@ class Settings:
         Local development and tests keep permissive defaults.
         Production requires an explicit, strong JWT secret.
         """
+        if (
+            not isinstance(self.monitoring_frame_max_bytes, int)
+            or isinstance(self.monitoring_frame_max_bytes, bool)
+            or self.monitoring_frame_max_bytes <= 0
+        ):
+            raise ValueError(
+                "MONITORING_FRAME_MAX_BYTES must be a positive integer."
+            )
         if not self.is_production:
             return
         if (
@@ -117,6 +139,8 @@ class Settings:
                 "LOGIN_RATE_LIMIT_MAX_ATTEMPTS_PER_ACCOUNT", default=5),
             worker_watchdog_interval_seconds=_env_int(
                 "WORKER_WATCHDOG_INTERVAL_SECONDS", default=5),
+            monitoring_frame_max_bytes=_env_int(
+                "MONITORING_FRAME_MAX_BYTES", default=2 * 1024 * 1024),
         )
 
 

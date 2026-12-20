@@ -35,6 +35,30 @@ class FakeWorker:
             "ok": True,
         }
 
+    def submit_frame(self, frame):
+        """Return a deterministic synthetic observation (test data only).
+
+        This does not perform face detection, pose estimation, or any
+        image processing. The ``frame`` argument is accepted and
+        ignored. The returned dictionary matches the structure produced
+        by ``MonitoringEngine.process_frame`` so endpoint and frontend
+        contracts remain valid in tests.
+        """
+        return {
+            "face_count": 1,
+            "head_pose": None,
+            "gaze": None,
+            "mouth": None,
+            "calibration": {
+                "state": "IDLE",
+                "samples": 0,
+                "required": 30,
+                "remaining": 30,
+                "calibrated": False,
+            },
+                        "recorded_events": [],
+        }
+
     @property
     def thread(self):
         owner = self
@@ -44,7 +68,6 @@ class FakeWorker:
                 return owner._alive
 
         return Thread()
-
 
 def make_test_engine():
     engine = create_engine(
@@ -67,6 +90,7 @@ def make_settings():
         jwt_algorithm="HS256",
         jwt_access_token_expire_minutes=60,
         worker_watchdog_interval_seconds=3600,
+        monitoring_frame_max_bytes=2 * 1024 * 1024,
     )
 
 

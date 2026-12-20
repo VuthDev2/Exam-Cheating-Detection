@@ -4,3 +4,9 @@ out
 .env
 .env.local
 next-env.d.ts
+playwright-report/
+test-results/
+tsconfig.tsbuildinfo
+e2e/.student-state.json
+e2e/.e2e-run-state.json
+e2e/.e2e-workflow-state.json

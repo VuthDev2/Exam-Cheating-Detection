@@ -191,6 +191,13 @@ class MonitoringSessionStopApiTests(unittest.TestCase):
         return {"Authorization": f"Bearer {token}"}
 
     def _start_session(self, token):
+        asgi_request(
+            self.app,
+            "POST",
+            f"/api/v1/exam-sessions/{self.exam_session.id}/monitoring-notice-acknowledgement",
+            headers=self.auth(token),
+            json_body={"notice_version": "1"},
+        )
         response = asgi_request(
             self.app,
             "POST",

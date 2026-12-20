@@ -13,6 +13,8 @@ export default defineConfig({
   workers: 1,
   retries: 1,
   reporter: [["html", { outputFolder: "playwright-report", open: "never" }]],
+  globalSetup: "./e2e/global-setup.ts",
+  globalTeardown: "./e2e/global-teardown.ts",
   use: {
     baseURL: process.env.E2E_BASE_URL || `http://127.0.0.1:${frontendPort}`,
     trace: "on-first-retry",

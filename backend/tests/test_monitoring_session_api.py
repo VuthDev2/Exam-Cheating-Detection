@@ -172,6 +172,12 @@ class MonitoringSessionApiTests(unittest.TestCase):
     def test_role_restriction(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
         response = asgi_request(
             self.app, "POST",
             f"/api/v1/exam-sessions/{self.session_id}/monitoring-session",
@@ -199,6 +205,12 @@ class MonitoringSessionApiTests(unittest.TestCase):
     def test_inactive_student(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
         # disable student in database
         session = self.Session()
         user = session.get(UserModel, self.student_id)
@@ -216,6 +228,12 @@ class MonitoringSessionApiTests(unittest.TestCase):
         self.assign()
         self.join()
         asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
+        asgi_request(
             self.app, "PATCH",
             f"/api/v1/exam-sessions/{self.session_id}",
             headers=self.auth(self.supervisor_token),
@@ -231,6 +249,12 @@ class MonitoringSessionApiTests(unittest.TestCase):
     def test_finished_session(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
         asgi_request(
             self.app, "PATCH",
             f"/api/v1/exam-sessions/{self.session_id}",
@@ -253,6 +277,12 @@ class MonitoringSessionApiTests(unittest.TestCase):
     def test_start_success_and_repeat(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
         # Real worker startup is not allowed in these tests, so use a
         # controlled fake factory.
         worker = type("FakeWorker", (), {"state": None})()
@@ -286,6 +316,12 @@ class MonitoringSessionApiTests(unittest.TestCase):
         self.join()
         asgi_request(
             self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
+        asgi_request(
+            self.app, "POST",
             f"/api/v1/exam-sessions/{self.session_id}/monitoring-session",
             headers=self.auth(self.student_token),
         )
@@ -306,6 +342,12 @@ class MonitoringSessionApiTests(unittest.TestCase):
     def test_detail_cross_student(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
         response = asgi_request(
             self.app, "POST",
             f"/api/v1/exam-sessions/{self.session_id}/monitoring-session",
@@ -341,6 +383,12 @@ class MonitoringSessionApiTests(unittest.TestCase):
     def _create_monitoring_session(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
         response = asgi_request(
             self.app, "POST",
             f"/api/v1/exam-sessions/{self.session_id}/monitoring-session",
@@ -558,6 +606,12 @@ class MonitoringSessionApiTests(unittest.TestCase):
             self.app, "POST",
             f"/api/v1/exam-sessions/{self.session_id}/join",
             headers=self.auth(token3),
+        )
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(token3),
+            json_body={"notice_version": "1"},
         )
         asgi_request(
             self.app, "POST",
@@ -1003,6 +1057,12 @@ class MonitoringSessionApiTests(unittest.TestCase):
             self.app, "POST",
             f"/api/v1/exam-sessions/{self.session_id}/join",
             headers=self.auth(self.student2_token),
+        )
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student2_token),
+            json_body={"notice_version": "1"},
         )
         second = asgi_request(
             self.app, "POST",

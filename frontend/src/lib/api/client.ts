@@ -317,6 +317,26 @@ export const monitoringApi = {
       `/exam-sessions/${examSessionId}/monitoring-session`,
       { method: "POST" }
     ),
+  getNoticeAcknowledgement: (examSessionId: string) =>
+    apiRequest<{
+      notice_version: string;
+      acknowledged: boolean;
+      acknowledged_at: string | null;
+    }>(
+      `/exam-sessions/${examSessionId}/monitoring-notice-acknowledgement`
+    ),
+  acknowledgeNotice: (
+    examSessionId: string,
+    noticeVersion: string
+  ) =>
+    apiRequest<{
+      notice_version: string;
+      acknowledged: boolean;
+      acknowledged_at: string | null;
+    }>(
+      `/exam-sessions/${examSessionId}/monitoring-notice-acknowledgement`,
+      { method: "POST", body: { notice_version: noticeVersion } }
+    ),
   listMine: (params: { limit?: number; offset?: number } = {}) =>
     apiRequest<PaginatedResponse<MonitoringSession>>(
       withQuery("/me/monitoring-sessions", {

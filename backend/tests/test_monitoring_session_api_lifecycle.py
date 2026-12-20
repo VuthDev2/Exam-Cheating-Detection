@@ -186,6 +186,12 @@ class MonitoringSessionApiLifecycleTests(unittest.TestCase):
     def test_commit_failure_prevents_worker_and_rolls_back(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
 
         calls = []
 
@@ -223,6 +229,12 @@ class MonitoringSessionApiLifecycleTests(unittest.TestCase):
     def test_supervisor_cannot_start_monitoring_session(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
         response = asgi_request(
             self.app,
             "POST",
@@ -251,6 +263,12 @@ class MonitoringSessionApiLifecycleTests(unittest.TestCase):
         )
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
         response = asgi_request(
             self.app,
             "POST",
@@ -262,6 +280,12 @@ class MonitoringSessionApiLifecycleTests(unittest.TestCase):
     def test_eligible_student_can_start_monitoring_session(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
         response = asgi_request(
             self.app,
             "POST",
@@ -274,6 +298,12 @@ class MonitoringSessionApiLifecycleTests(unittest.TestCase):
     def test_api_startup_timeout_returns_503_without_duplicate(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
 
         started = threading.Event()
         release = threading.Event()

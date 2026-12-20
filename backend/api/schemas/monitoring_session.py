@@ -86,3 +86,21 @@ class MonitoringSessionStopResponse(BaseModel):
     worker_available: bool
     worker_state: str
     result: str
+
+
+class MonitoringNoticeAcknowledgementCreate(BaseModel):
+    """Request body for acknowledging the monitoring notice."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    notice_version: str
+
+
+class MonitoringNoticeAcknowledgementRead(BaseModel):
+    """Read-only view of a monitoring notice acknowledgement."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    notice_version: str
+    acknowledged: bool
+    acknowledged_at: datetime | None = None

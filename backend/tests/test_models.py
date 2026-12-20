@@ -22,7 +22,10 @@ from api.models import (
     ExamSession,
     LoginAttempt,
     MonitoringEvent,
+    MonitoringNoticeAcknowledgement,
+    MonitoringDataAccessAudit,
     MonitoringSession,
+    RetentionPolicy,
     Participant,
     SupervisorReview,
     User,
@@ -31,6 +34,9 @@ from api.models import (
 ALL_MODELS = [
     User, AuthSession, Exam, ExamSession, Participant, MonitoringSession,
     MonitoringEvent, SupervisorReview, LoginAttempt,
+    MonitoringNoticeAcknowledgement,
+    MonitoringDataAccessAudit,
+    RetentionPolicy,
 ]
 
 
@@ -44,7 +50,7 @@ def constraint_names(table, kind):
 class ModelImportTests(unittest.TestCase):
 
     def test_all_seven_models_import_and_register(self):
-        self.assertEqual(len(ALL_MODELS), 9)
+        self.assertEqual(len(ALL_MODELS), 12)
         for model in ALL_MODELS:
             self.assertIn(model.__tablename__, Base.metadata.tables)
 
@@ -54,6 +60,9 @@ class ModelImportTests(unittest.TestCase):
             "users", "auth_sessions", "exams", "exam_sessions", "participants",
             "monitoring_sessions", "monitoring_events",
             "supervisor_reviews", "login_attempts",
+            "monitoring_notice_acknowledgements",
+            "monitoring_data_access_audits",
+            "retention_policies",
         })
 
 
@@ -77,7 +86,7 @@ class ColumnTests(unittest.TestCase):
                     self.assertFalse(
                         col.type.as_uuid,
                         f"{model.__tablename__}.{col.name}")
-        self.assertEqual(checked, 19)
+        self.assertEqual(checked, 25)
 
     def test_fk_types_match_referenced_pk_types(self):
         for model in ALL_MODELS:
@@ -233,6 +242,9 @@ class SqliteMetadataTests(unittest.TestCase):
                 "users", "auth_sessions", "exams", "exam_sessions", "participants",
                 "monitoring_sessions", "monitoring_events",
                 "supervisor_reviews", "login_attempts",
+                "monitoring_notice_acknowledgements",
+            "monitoring_data_access_audits",
+            "retention_policies",
             })
         finally:
             engine.dispose()

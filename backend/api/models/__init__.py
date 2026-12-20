@@ -24,7 +24,14 @@ from api.models.exam_session import ExamSession
 from api.models.login_attempt import LoginAttempt
 from api.models.monitoring_event import MonitoringEvent
 from api.models.monitoring_session import MonitoringSession
+from api.models.monitoring_notice_acknowledgement import (
+    MonitoringNoticeAcknowledgement
+)
+from api.models.monitoring_data_access_audit import (
+    MonitoringDataAccessAudit
+)
 from api.models.participant import Participant
+from api.models.retention_policy import RetentionPolicy
 from api.models.supervisor_review import SupervisorReview
 from api.models.user import User
 

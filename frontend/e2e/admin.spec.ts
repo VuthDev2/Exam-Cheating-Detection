@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
 import { expect, test } from "./fixtures/auth.fixture";
 import { loadManifest } from "./fixtures/data.fixture";
-import type { Page } from "@playwright/test";
+import { uniqueTestId } from "./fixtures/cleanup.fixture";
+import type { APIRequestContext, Page } from "@playwright/test";
 
 function generateSecurePassword(): string {
   return `E2e!${crypto.randomBytes(12).toString("base64url")}Aa1`;
@@ -21,6 +22,60 @@ function futureDateTime(hoursFromNow: number): string {
 async function navTo(page: Page, label: string) {
   const navigation = page.getByRole("navigation", { name: "Primary navigation" });
   await navigation.getByRole("link", { name: label }).click();
+}
+
+async function apiLogin(
+  request: APIRequestContext,
+  email: string,
+  password: string
+): Promise<string> {
+  const res = await request.post("http://127.0.0.1:8000/api/v1/auth/login", {
+    data: { email, password },
+  });
+  if (!res.ok()) {
+    throw new Error(`login failed: ${res.status()} ${await res.text()}`);
+  }
+  return (await res.json()).access_token;
+}
+
+async function findRowAcrossPages(
+  page: Page,
+  text: string,
+  listPath: string
+) {
+  await expect(page.locator("table tr").first()).toBeVisible();
+  const row = page.locator("tr", { hasText: text });
+  for (let i = 0; i < 50; i++) {
+    if ((await row.count()) > 0) return row.first();
+    const next = page.getByRole("button", { name: "Next page" });
+    if ((await next.count()) === 0 || (await next.isDisabled())) break;
+    await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.request().method() === "GET" && r.url().includes(listPath)
+      ),
+      next.click(),
+    ]);
+    await page.waitForTimeout(100);
+  }
+  await expect(row.first()).toBeVisible();
+  return row.first();
+}
+
+async function textAbsentAcrossPages(page: Page, text: string, listPath: string) {
+  for (let i = 0; i < 50; i++) {
+    await expect(page.getByText(text)).toHaveCount(0);
+    const next = page.getByRole("button", { name: "Next page" });
+    if ((await next.count()) === 0 || (await next.isDisabled())) break;
+    await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.request().method() === "GET" && r.url().includes(listPath)
+      ),
+      next.click(),
+    ]);
+    await page.waitForTimeout(100);
+  }
 }
 
 test.describe.serial("Administrator authentication and dashboard", () => {
@@ -56,8 +111,7 @@ test.describe.serial("Administrator authentication and dashboard", () => {
 });
 
 test.describe.serial("Administrator user management", () => {
-  let disposableUserId = "";
-  const disposableEmail = `e2e-admin-disposable-${Date.now()}@example.test`;
+  let disposableEmail = "";
   const disposableName = "E2E Disposable User";
   const updatedName = "E2E Disposable User Updated";
   const disposablePassword = generateSecurePassword();
@@ -72,7 +126,8 @@ test.describe.serial("Administrator user management", () => {
     await expect(page.getByText("e2e-student-b-" + manifest.runId + "@example.test")).toBeVisible();
   });
 
-  test("creates, edits, deactivates, and deletes a disposable user", async ({ page, loginAsRole }) => {
+  test("creates, edits, deactivates, and deletes a disposable user", async ({ page, loginAsRole, resources }) => {
+    disposableEmail = `${uniqueTestId("e2e-admin-disposable")}@example.test`;
     await loginAsRole(page, "admin");
     await navTo(page, "Users");
     await page.getByRole("button", { name: "Create user" }).click();
@@ -88,11 +143,13 @@ test.describe.serial("Administrator user management", () => {
     const createResponse = await createResponsePromise;
     expect(createResponse.ok()).toBeTruthy();
     const created = await createResponse.json();
-    disposableUserId = created.id;
+    const disposableUserId = created.id;
+    resources.track({ type: "user", id: disposableUserId, email: disposableEmail });
     await expect(page.getByText("User created.")).toBeVisible();
 
-    // Navigate to detail via View link of the new user row
-    await page.locator("tr", { hasText: disposableEmail }).getByRole("link", { name: "View" }).click();
+    // The list is ordered oldest first, so find the row across pages.
+    const row = await findRowAcrossPages(page, disposableEmail, "/api/v1/users");
+    await row.getByRole("link", { name: "View" }).click();
     await expect(page.getByText(disposableEmail)).toBeVisible();
 
     await page.getByRole("button", { name: "Edit" }).click();
@@ -125,16 +182,17 @@ test.describe.serial("Administrator user management", () => {
   });
 
   test("disposable user is absent after deletion", async ({ page, loginAsRole }) => {
+    expect(disposableEmail).toBeTruthy();
     await loginAsRole(page, "admin");
     await navTo(page, "Users");
-    await expect(page.getByText(disposableEmail)).not.toBeVisible();
+    await expect(page.getByText(adminEmail)).toBeVisible();
+    await textAbsentAcrossPages(page, disposableEmail, "/api/v1/users");
   });
 });
 
 test.describe.serial("Administrator exam management", () => {
   let disposableExamId = "";
-  const disposableTitle = `E2E Disposable Exam ${Date.now()}`;
-  const updatedTitle = `${disposableTitle} Updated`;
+  let disposableTitle = "";
 
   test("shows seeded exams", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "admin");
@@ -143,7 +201,9 @@ test.describe.serial("Administrator exam management", () => {
     await expect(page.getByText(/E2E Exam B/)).toBeVisible();
   });
 
-  test("creates, edits, publishes, archives, and deletes a disposable exam", async ({ page, loginAsRole }) => {
+  test("creates, edits, publishes, archives, and deletes a disposable exam", async ({ page, loginAsRole, resources }) => {
+    disposableTitle = `E2E Disposable Exam ${uniqueTestId("exam")}`;
+    const updatedTitle = `${disposableTitle} Updated`;
     await loginAsRole(page, "admin");
     await navTo(page, "Exams");
     await page.getByRole("button", { name: "Create exam" }).click();
@@ -162,13 +222,14 @@ test.describe.serial("Administrator exam management", () => {
     expect(createResponse.ok()).toBeTruthy();
     const created = await createResponse.json();
     disposableExamId = created.id;
+    resources.track({
+      type: "exam",
+      id: disposableExamId,
+      created_by: manifest.adminUserId,
+    });
 
-    while ((await page.locator("tr", { hasText: disposableTitle }).count()) === 0) {
-      const next = page.getByRole("button", { name: "Next page" });
-      if (await next.isDisabled()) break;
-      await next.click();
-    }
-    await page.locator("tr", { hasText: disposableTitle }).getByRole("link", { name: "View" }).click();
+    const row = await findRowAcrossPages(page, disposableTitle, "/api/v1/exams");
+    await row.getByRole("link", { name: "View" }).click();
     await expect(page.getByRole("heading", { name: disposableTitle })).toBeVisible();
 
     await page.getByRole("button", { name: "Edit" }).click();
@@ -208,19 +269,17 @@ test.describe.serial("Administrator exam management", () => {
 });
 
 test.describe.serial("Administrator exam session management", () => {
-  let disposableSessionId = "";
-
   test("shows seeded sessions", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "admin");
     await navTo(page, "Exam sessions");
     await expect(page.getByRole("heading", { name: "Exam sessions" })).toBeVisible();
   });
 
-  test("creates a disposable exam, session, edits schedule, and lifecycle", async ({ page, loginAsRole }) => {
+  test("creates a disposable exam, session, edits schedule, and lifecycle", async ({ page, loginAsRole, resources }) => {
     await loginAsRole(page, "admin");
     await navTo(page, "Exams");
     await page.getByRole("button", { name: "Create exam" }).click();
-    const examTitle = `E2E Disposable Session Exam ${Date.now()}`;
+    const examTitle = `E2E Disposable Session Exam ${uniqueTestId("session")}`;
     await page.locator("#exam-title").fill(examTitle);
     await page.locator("#exam-start").fill(futureDateTime(24));
     await page.locator("#exam-end").fill(futureDateTime(48));
@@ -231,13 +290,20 @@ test.describe.serial("Administrator exam session management", () => {
     await page.getByRole("button", { name: "Create exam" }).last().click();
     const examResp = await examCreatePromise;
     expect(examResp.ok()).toBeTruthy();
-    await examResp.json();
+    const examBody = await examResp.json();
+    resources.track({
+      type: "exam",
+      id: examBody.id,
+      created_by: manifest.adminUserId,
+    });
 
     await navTo(page, "Exam sessions");
     await page.getByRole("button", { name: "Create session" }).click();
     await page.locator("#session-exam").click();
-    await page.keyboard.press("End");
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await page.keyboard.type(examTitle, { delay: 10 });
     await page.keyboard.press("Enter");
+    await expect(page.locator("#session-exam")).toContainText(examTitle);
     await page.locator("#session-start").fill(futureDateTime(25));
     await page.locator("#session-end").fill(futureDateTime(27));
     const sessionCreatePromise = page.waitForResponse(
@@ -246,16 +312,21 @@ test.describe.serial("Administrator exam session management", () => {
     await page.getByRole("button", { name: "Create session" }).last().click();
     const sessionResp = await sessionCreatePromise;
     expect(sessionResp.ok()).toBeTruthy();
-    disposableSessionId = (await sessionResp.json()).id;
+    const disposableSessionId = (await sessionResp.json()).id;
+    resources.track({
+      type: "exam_session",
+      id: disposableSessionId,
+      exam_id: examBody.id,
+    });
 
-    // Navigate to session detail via View link
+    // Navigate to session detail via View link.
     const sessionShortId = disposableSessionId.slice(0, 8);
-    while ((await page.locator("tr", { hasText: sessionShortId }).count()) === 0) {
-      const next = page.getByRole("button", { name: "Next page" });
-      if (await next.isDisabled()) break;
-      await next.click();
-    }
-    await page.locator("tr", { hasText: sessionShortId }).getByRole("link", { name: "View" }).click();
+    const row = await findRowAcrossPages(
+      page,
+      sessionShortId,
+      "/api/v1/exam-sessions"
+    );
+    await row.getByRole("link", { name: "View" }).click();
     await expect(page.getByRole("button", { name: "Edit schedule" })).toBeVisible();
 
     await page.getByRole("button", { name: "Edit schedule" }).click();
@@ -276,17 +347,35 @@ test.describe.serial("Administrator exam session management", () => {
     await page.getByRole("button", { name: "Finish session" }).last().click();
     await expect(page.getByText("Session finished.")).toBeVisible();
   });
-
 });
 
 test.describe.serial("Administrator participant management", () => {
-  let disposableSessionId = "";
+  test("adds a participant, rejects duplicate, and marks absent", async ({ page, loginAsRole, request, credentials, resources }) => {
+    const adminToken = await apiLogin(
+      request,
+      credentials.admin.email,
+      credentials.admin.password
+    );
+    const studentMarker = uniqueTestId("e2e-part");
+    const studentEmail = `${studentMarker}@example.test`;
+    const studentName = `E2E Participant Student ${studentMarker}`;
+    const createUserRes = await request.post("http://127.0.0.1:8000/api/v1/users", {
+      data: {
+        email: studentEmail,
+        full_name: studentName,
+        password: generateSecurePassword(),
+        role: "student",
+      },
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(createUserRes.ok()).toBeTruthy();
+    const student = await createUserRes.json();
+    resources.track({ type: "user", id: student.id, email: studentEmail });
 
-  test("adds a participant, rejects duplicate, and marks absent", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "admin");
     await navTo(page, "Exams");
     await page.getByRole("button", { name: "Create exam" }).click();
-    const examTitle = `E2E Participant Exam ${Date.now()}`;
+    const examTitle = `E2E Participant Exam ${uniqueTestId("part-exam")}`;
     await page.locator("#exam-title").fill(examTitle);
     await page.locator("#exam-start").fill(futureDateTime(1));
     await page.locator("#exam-end").fill(futureDateTime(3));
@@ -297,13 +386,20 @@ test.describe.serial("Administrator participant management", () => {
     await page.getByRole("button", { name: "Create exam" }).last().click();
     const examResp = await examPromise;
     expect(examResp.ok()).toBeTruthy();
-    await examResp.json();
+    const examBody = await examResp.json();
+    resources.track({
+      type: "exam",
+      id: examBody.id,
+      created_by: manifest.adminUserId,
+    });
 
     await navTo(page, "Exam sessions");
     await page.getByRole("button", { name: "Create session" }).click();
     await page.locator("#session-exam").click();
-    await page.keyboard.press("End");
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await page.keyboard.type(examTitle, { delay: 10 });
     await page.keyboard.press("Enter");
+    await expect(page.locator("#session-exam")).toContainText(examTitle);
     await page.locator("#session-start").fill(futureDateTime(2));
     await page.locator("#session-end").fill(futureDateTime(4));
     const sessPromise = page.waitForResponse(
@@ -312,29 +408,43 @@ test.describe.serial("Administrator participant management", () => {
     await page.getByRole("button", { name: "Create session" }).last().click();
     const sessResp = await sessPromise;
     expect(sessResp.ok()).toBeTruthy();
-    disposableSessionId = (await sessResp.json()).id;
+    const disposableSessionId = (await sessResp.json()).id;
+    resources.track({
+      type: "exam_session",
+      id: disposableSessionId,
+      exam_id: examBody.id,
+    });
 
     const participantSessionShortId = disposableSessionId.slice(0, 8);
-    while ((await page.locator("tr", { hasText: participantSessionShortId }).count()) === 0) {
-      const next = page.getByRole("button", { name: "Next page" });
-      if (await next.isDisabled()) break;
-      await next.click();
-    }
-    await page.locator("tr", { hasText: participantSessionShortId }).getByRole("link", { name: "View" }).click();
+    const sessionRow = await findRowAcrossPages(
+      page,
+      participantSessionShortId,
+      "/api/v1/exam-sessions"
+    );
+    await sessionRow.getByRole("link", { name: "View" }).click();
 
     await page.getByRole("button", { name: "Add participant" }).click();
+    await page.locator("#participant-student-search").fill(studentEmail);
     await page.locator("#participant-student").click();
-    const firstOption = page.getByRole("option").first();
-    await firstOption.click();
+    await page
+      .getByRole("option", { name: new RegExp(studentEmail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) })
+      .click();
     const addPromise = page.waitForResponse(
       (r) => r.request().method() === "POST" && r.url().includes(`/api/v1/exam-sessions/${disposableSessionId}/participants`)
     );
     await page.getByRole("button", { name: "Add participant" }).last().click();
     const addResp = await addPromise;
     expect(addResp.ok()).toBeTruthy();
+    const participant = await addResp.json();
+    resources.track({
+      type: "participant",
+      id: participant.id,
+      exam_session_id: disposableSessionId,
+      student_id: student.id,
+    });
     await expect(page.getByText("Participant added.")).toBeVisible();
 
-    // Duplicate attempt: reopen dialog; if no eligible students, message shows
+    // Duplicate attempt: reopen dialog; if no eligible students, message shows.
     await page.getByRole("button", { name: "Add participant" }).click();
     await expect(page.getByText(/No eligible students|already assigned/i).first()).toBeVisible().catch(() => {});
     await page.keyboard.press("Escape");

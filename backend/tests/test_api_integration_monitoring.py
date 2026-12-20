@@ -67,6 +67,10 @@ class MonitoringIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
 
     def test_monitoring_start_list_detail(self):
         self.login("student@example.com", "password123")
+        self.client.post(
+            f"/api/v1/exam-sessions/{self.exam_session_id}/monitoring-notice-acknowledgement",
+            json={"notice_version": "1"},
+        )
         response = self.client.post(
             f"/api/v1/exam-sessions/{self.exam_session_id}/monitoring-session"
         )
@@ -88,6 +92,10 @@ class MonitoringIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
 
     def test_monitoring_events_and_reviews(self):
         self.login("student@example.com", "password123")
+        self.client.post(
+            f"/api/v1/exam-sessions/{self.exam_session_id}/monitoring-notice-acknowledgement",
+            json={"notice_version": "1"},
+        )
         response = self.client.post(
             f"/api/v1/exam-sessions/{self.exam_session_id}/monitoring-session"
         )
@@ -114,6 +122,10 @@ class MonitoringIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
 
     def test_monitoring_stop(self):
         self.login("student@example.com", "password123")
+        self.client.post(
+            f"/api/v1/exam-sessions/{self.exam_session_id}/monitoring-notice-acknowledgement",
+            json={"notice_version": "1"},
+        )
         response = self.client.post(
             f"/api/v1/exam-sessions/{self.exam_session_id}/monitoring-session"
         )
@@ -130,6 +142,10 @@ class MonitoringIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
 
     def test_monitoring_student_cannot_access_others(self):
         self.login("student@example.com", "password123")
+        self.client.post(
+            f"/api/v1/exam-sessions/{self.exam_session_id}/monitoring-notice-acknowledgement",
+            json={"notice_version": "1"},
+        )
         response = self.client.post(
             f"/api/v1/exam-sessions/{self.exam_session_id}/monitoring-session"
         )
@@ -152,6 +168,10 @@ class MonitoringIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
             lambda monitoring_session_id, **kwargs: BrokenWorker()
         )
         self.login("student@example.com", "password123")
+        self.client.post(
+            f"/api/v1/exam-sessions/{self.exam_session_id}/monitoring-notice-acknowledgement",
+            json={"notice_version": "1"},
+        )
         response = self.client.post(
             f"/api/v1/exam-sessions/{self.exam_session_id}/monitoring-session"
         )

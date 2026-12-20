@@ -173,6 +173,13 @@ class LifecycleCleanupTests(unittest.TestCase):
         return {"Authorization": f"Bearer {token}"}
 
     def _start_monitoring(self, token):
+        asgi_request(
+            self.app,
+            "POST",
+            f"/api/v1/exam-sessions/{self.exam_session.id}/monitoring-notice-acknowledgement",
+            headers=self.auth(token),
+            json_body={"notice_version": "1"},
+        )
         response = asgi_request(
             self.app,
             "POST",
@@ -340,6 +347,13 @@ class LifecycleCleanupTests(unittest.TestCase):
         # start monitoring for both students
         ms1 = self._start_monitoring(self.student_token)
         # student2 start
+        asgi_request(
+            self.app,
+            "POST",
+            f"/api/v1/exam-sessions/{self.exam_session.id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student2_token),
+            json_body={"notice_version": "1"},
+        )
         response2 = asgi_request(
             self.app,
             "POST",

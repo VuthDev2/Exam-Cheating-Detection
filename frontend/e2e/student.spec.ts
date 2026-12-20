@@ -196,6 +196,9 @@ test.describe.serial("Student B monitoring workflow", () => {
     await loginAsRole(page, "studentB");
     await navTo(page, "My exams");
     await page.locator(`a[href="/student/exams/${disposableSessionId}"]`).first().click();
+    await expect(page.getByRole("checkbox", { name: /acknowledge/i })).toBeEnabled();
+    await page.getByRole("checkbox", { name: /acknowledge/i }).click();
+    await expect(page.getByRole("button", { name: /Start monitoring/i })).toBeEnabled();
     await page.getByRole("button", { name: /Start monitoring/i }).click();
     await expect(page.getByText("Monitoring session ready.").first()).toBeVisible();
     await expect(page.getByText("Persisted monitoring status")).toBeVisible();
@@ -224,6 +227,7 @@ test.describe.serial("Student B monitoring stop workflow", () => {
     await loginAsRole(page, "studentB");
     await navTo(page, "My exams");
     await page.locator(`a[href="/student/exams/${disposableSessionId}"]`).first().click();
+    await expect(page.getByRole("button", { name: /Start monitoring/i })).toBeEnabled();
     await page.getByRole("button", { name: /Start monitoring/i }).click();
     await expect(page.getByRole("button", { name: /Stop monitoring/i })).toBeVisible();
     await page.getByRole("button", { name: /Stop monitoring/i }).click();
@@ -235,6 +239,7 @@ test.describe.serial("Student B monitoring stop workflow", () => {
     await loginAsRole(page, "studentB");
     await navTo(page, "My exams");
     await page.locator(`a[href="/student/exams/${disposableSessionId}"]`).first().click();
+    await expect(page.getByRole("button", { name: /Start monitoring/i })).toBeEnabled();
     await page.getByRole("button", { name: /Start monitoring/i }).click();
     await expect(page.getByRole("button", { name: /Stop monitoring/i })).toBeVisible();
     await page.getByRole("button", { name: /Stop monitoring/i }).click();

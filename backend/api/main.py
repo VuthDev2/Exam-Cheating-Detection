@@ -10,6 +10,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from api.config import Settings, settings
 from api.database import DatabaseNotConfiguredError
@@ -23,7 +25,7 @@ from api.services.monitoring_session_status_service import (
 from api.worker_factory import create_monitoring_worker
 from api.worker_registry import WorkerRegistry
 from api.errors import register_error_handlers
-from api.routers import auth, exam_sessions, exams, health, monitoring_sessions, users
+from api.routers import auth, exam_sessions, exams, health, monitoring_sessions, retention_policies, users
 
 
 logger = logging.getLogger(__name__)
@@ -156,6 +158,7 @@ def create_app(app_settings=None):
         )
     )
     register_error_handlers(application)
+    application.add_middleware(FrameBodyGuardMiddleware)
     if current.cors_allowed_origins:
         application.add_middleware(
             CORSMiddleware,
@@ -174,7 +177,72 @@ def create_app(app_settings=None):
     application.include_router(
         monitoring_sessions.router, prefix=current.api_prefix
     )
+    application.include_router(
+        retention_policies.router, prefix=current.api_prefix
+    )
     return application
+
+
+class FrameBodyGuardMiddleware(BaseHTTPMiddleware):
+    """Narrow body-size guard for the monitoring frame endpoint."""
+
+    async def dispatch(self, request, call_next):
+        path = request.url.path
+        if (
+            request.method == "POST"
+            and "/monitoring-sessions/" in path
+            and path.endswith("/frame")
+        ):
+            settings_obj = getattr(
+                request.app.state, "settings", None
+            )
+            limit = 2 * 1024 * 1024
+            if settings_obj is not None:
+                limit = getattr(
+                    settings_obj,
+                    "monitoring_frame_max_bytes",
+                    limit,
+                )
+            max_body = int(limit) + 64 * 1024
+
+            content_length = request.headers.get("content-length")
+            if content_length is not None:
+                try:
+                    declared = int(content_length)
+                except (TypeError, ValueError):
+                    declared = None
+                if declared is not None and declared > max_body:
+                    return JSONResponse(
+                        status_code=413,
+                        content={
+                            "error": {
+                                "code": "payload_too_large",
+                                "message": (
+                                    "Request body exceeds the "
+                                    "allowed size."
+                                ),
+                                "details": None,
+                            }
+                        },
+                    )
+
+            body = await request.body()
+            if len(body) > max_body:
+                return JSONResponse(
+                    status_code=413,
+                    content={
+                        "error": {
+                            "code": "payload_too_large",
+                            "message": (
+                                "Request body exceeds the "
+                                "allowed size."
+                            ),
+                            "details": None,
+                        }
+                    },
+                )
+
+        return await call_next(request)
 
 
 app = create_app()

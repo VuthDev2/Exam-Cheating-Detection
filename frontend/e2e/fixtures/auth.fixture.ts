@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test as base, type Page } from "@playwright/test";
+import { ResourceTracker, uniqueTestId } from "./cleanup.fixture";
 
 type RoleKey =
   | "admin"
@@ -105,6 +106,7 @@ export async function loginAs(page: Page, role: RoleKey): Promise<void> {
 export const test = base.extend<{
   credentials: AccountMap;
   loginAsRole: (page: Page, role: RoleKey) => Promise<void>;
+  resources: ResourceTracker;
 }>({
   credentials: async ({}, use) => {
     await use(loadCredentials());
@@ -113,6 +115,11 @@ export const test = base.extend<{
     await use(async (page: Page, role: RoleKey) => {
       await loginAs(page, role);
     });
+  },
+  resources: async ({}, use, testInfo) => {
+    const tracker = new ResourceTracker(`test-${uniqueTestId(testInfo.testId)}`);
+    await use(tracker);
+    await tracker.cleanup();
   },
 });
 

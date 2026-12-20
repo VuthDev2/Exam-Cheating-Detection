@@ -24,6 +24,9 @@ EXPECTED_TABLES = {
     "monitoring_events",
     "supervisor_reviews",
     "login_attempts",
+    "monitoring_notice_acknowledgements",
+    "monitoring_data_access_audits",
+    "retention_policies",
 }
 
 INITIAL_TABLES = {

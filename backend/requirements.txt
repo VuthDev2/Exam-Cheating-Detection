@@ -15,3 +15,6 @@ psycopg[binary]==3.3.10
 # Authentication (Stage 8.4-D)
 argon2-cffi==25.1.0
 PyJWT==2.15.1
+
+# Image validation (C6-D frame upload security)
+Pillow==13.0.0

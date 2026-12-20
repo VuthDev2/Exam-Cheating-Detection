@@ -16,6 +16,8 @@ from typing import Literal
 
 from api.schemas.monitoring_session import (
     MonitoringEventRead,
+    MonitoringNoticeAcknowledgementCreate,
+    MonitoringNoticeAcknowledgementRead,
     MonitoringSessionRead,
     MonitoringSessionStartResponse,
     MonitoringSessionStopResponse,
@@ -31,6 +33,10 @@ from api.services.monitoring_session_service import (
     IneligibleParticipantError,
     MonitoringSessionService,
 )
+from api.services.monitoring_notice_acknowledgement_service import (
+    MonitoringNoticeAcknowledgementService,
+    CURRENT_MONITORING_NOTICE_VERSION,
+)
 from api.services.monitoring_session_status_service import (
     StatusUpdateResult,
     update_monitoring_session_status,
@@ -41,6 +47,9 @@ from api.services.supervisor_review_service import (
     InvalidReviewDecisionError,
 )
 from api.services.participant_service import ParticipantService
+from api.services.monitoring_audit_service import (
+    MonitoringAuditService,
+)
 from api.worker_registry import WorkerShutdownError
 
 router = APIRouter(tags=["monitoring-sessions"])
@@ -98,7 +107,42 @@ def start_monitoring_session(
             break
         time.sleep(0.01)
     if assignment is None:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_session.start",
+            target_resource_type="monitoring_session",
+            target_resource_id=session_id,
+            outcome="denied",
+            reason="forbidden",
+        )
+        db.commit()
         raise APIError(403, "forbidden", "Insufficient permissions.")
+
+    ack_service = MonitoringNoticeAcknowledgementService()
+    if not ack_service.has_acknowledged(
+        db,
+        student_id=current_user.id,
+        exam_session_id=session_id,
+        notice_version=CURRENT_MONITORING_NOTICE_VERSION,
+    ):
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_session.start",
+            target_resource_type="monitoring_session",
+            target_resource_id=session_id,
+            outcome="denied",
+            reason="monitoring_notice_not_acknowledged",
+        )
+        db.commit()
+        raise APIError(
+            409,
+            "monitoring_notice_not_acknowledged",
+            "Monitoring notice has not been acknowledged.",
+        )
 
     monitoring_service = MonitoringSessionService()
     try:
@@ -128,6 +172,16 @@ def start_monitoring_session(
 
     db.commit()
     db.refresh(monitoring_session)
+    MonitoringAuditService.record(
+        db,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        action="monitoring_session.start",
+        target_resource_type="monitoring_session",
+        target_resource_id=monitoring_session.id,
+        outcome="success",
+    )
+    db.commit()
     worker_generation = int(
         getattr(monitoring_session, "worker_generation", 0) or 0
     )
@@ -259,6 +313,96 @@ def start_monitoring_session(
 
 
 @router.get(
+    "/exam-sessions/{session_id}/monitoring-notice-acknowledgement",
+    response_model=MonitoringNoticeAcknowledgementRead,
+)
+def get_monitoring_notice_acknowledgement(
+    session_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("student")),
+):
+    exam_service = ExamService()
+    exam_session = exam_service.get_exam_session(db, session_id)
+    if exam_session is None:
+        raise APIError(404, "not_found", "Exam session not found.")
+
+    participant_service = ParticipantService()
+    assignment = participant_service.find_assignment(
+        db,
+        exam_session_id=session_id,
+        student_id=current_user.id,
+    )
+    if assignment is None:
+        raise APIError(403, "forbidden", "Insufficient permissions.")
+
+    service = MonitoringNoticeAcknowledgementService()
+    record = service.get_for_student_exam(
+        db,
+        student_id=current_user.id,
+        exam_session_id=session_id,
+        notice_version=CURRENT_MONITORING_NOTICE_VERSION,
+    )
+    return MonitoringNoticeAcknowledgementRead(
+        notice_version=CURRENT_MONITORING_NOTICE_VERSION,
+        acknowledged=record is not None,
+        acknowledged_at=record.acknowledged_at if record else None,
+    )
+
+
+@router.post(
+    "/exam-sessions/{session_id}/monitoring-notice-acknowledgement",
+    response_model=MonitoringNoticeAcknowledgementRead,
+)
+def acknowledge_monitoring_notice(
+    session_id: str,
+    payload: MonitoringNoticeAcknowledgementCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("student")),
+):
+    exam_service = ExamService()
+    exam_session = exam_service.get_exam_session(db, session_id)
+    if exam_session is None:
+        raise APIError(404, "not_found", "Exam session not found.")
+
+    participant_service = ParticipantService()
+    assignment = participant_service.find_assignment(
+        db,
+        exam_session_id=session_id,
+        student_id=current_user.id,
+    )
+    if assignment is None:
+        raise APIError(403, "forbidden", "Insufficient permissions.")
+
+    service = MonitoringNoticeAcknowledgementService()
+    try:
+        record = service.acknowledge(
+            db,
+            student_id=current_user.id,
+            exam_session_id=session_id,
+            notice_version=payload.notice_version,
+        )
+    except ValueError as exc:
+        message = str(exc)
+        if message == "Unsupported notice version.":
+            raise APIError(
+                422, "validation_error", message
+            )
+        if message in ("Student is not eligible.", "Insufficient permissions."):
+            raise APIError(403, "forbidden", message)
+        if message == "Exam session not found.":
+            raise APIError(404, "not_found", message)
+        raise APIError(422, "validation_error", message)
+
+    db.commit()
+    db.refresh(record)
+    return MonitoringNoticeAcknowledgementRead(
+        notice_version=record.notice_version,
+        acknowledged=True,
+        acknowledged_at=record.acknowledged_at,
+    )
+
+
+@router.get(
     "/exam-sessions/{session_id}/monitoring-sessions",
     response_model=PaginatedResponse[MonitoringSessionRead],
 )
@@ -275,9 +419,34 @@ def list_exam_session_monitoring_sessions(
     exam_service = ExamService()
     exam_session = exam_service.get_exam_session(db, session_id)
     if exam_session is None:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="exam_session.monitoring_sessions.list",
+            target_resource_type="exam_session",
+            target_resource_id=session_id,
+            outcome="denied",
+            reason="not_found",
+        )
+        db.commit()
         raise APIError(404, "not_found", "Exam session not found.")
 
-    get_managed_exam(db, exam_session.exam_id, current_user)
+    try:
+        get_managed_exam(db, exam_session.exam_id, current_user)
+    except APIError as exc:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="exam_session.monitoring_sessions.list",
+            target_resource_type="exam_session",
+            target_resource_id=session_id,
+            outcome="denied",
+            reason=exc.code,
+        )
+        db.commit()
+        raise
 
     monitoring_service = MonitoringSessionService()
     items = monitoring_service.list_for_exam_session(
@@ -302,6 +471,17 @@ def list_exam_session_monitoring_sessions(
                 }
             )
         )
+    MonitoringAuditService.record(
+        db,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        action="exam_session.monitoring_sessions.list",
+        target_resource_type="exam_session",
+        target_resource_id=session_id,
+        outcome="success",
+    )
+    db.commit()
+
     return PaginatedResponse[MonitoringSessionRead](
         items=response_items,
         total=total,
@@ -366,6 +546,17 @@ def get_monitoring_session(
         db, monitoring_session_id
     )
     if monitoring_session is None:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_session.read",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason="not_found",
+        )
+        db.commit()
         raise APIError(404, "not_found", "Monitoring session not found.")
 
     participant_service = ParticipantService()
@@ -373,26 +564,64 @@ def get_monitoring_session(
         db, monitoring_session.participant_id
     )
     if participant is None:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_session.read",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason="not_found",
+        )
+        db.commit()
         raise APIError(404, "not_found", "Monitoring session not found.")
 
-    if current_user.role == "student":
-        if participant.student_id != current_user.id:
+    try:
+        if current_user.role == "student":
+            if participant.student_id != current_user.id:
+                raise APIError(
+                    403, "forbidden", "Insufficient permissions."
+                )
+        elif current_user.role == "supervisor":
+            exam_session = participant_service.get_exam_session(
+                db, participant.exam_session_id
+            )
+            if exam_session is None:
+                raise APIError(
+                    404, "not_found", "Monitoring session not found."
+                )
+            get_managed_exam(db, exam_session.exam_id, current_user)
+        elif current_user.role == "administrator":
+            pass
+        else:
             raise APIError(
                 403, "forbidden", "Insufficient permissions."
             )
-    elif current_user.role == "supervisor":
-        exam_session = participant_service.get_exam_session(
-            db, participant.exam_session_id
+    except APIError as exc:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_session.read",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason=exc.code,
         )
-        if exam_session is None:
-            raise APIError(
-                404, "not_found", "Monitoring session not found."
-            )
-        get_managed_exam(db, exam_session.exam_id, current_user)
-    elif current_user.role == "administrator":
-        pass
-    else:
-        raise APIError(403, "forbidden", "Insufficient permissions.")
+        db.commit()
+        raise
+
+    MonitoringAuditService.record(
+        db,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        action="monitoring_session.read",
+        target_resource_type="monitoring_session",
+        target_resource_id=monitoring_session_id,
+        outcome="success",
+    )
+    db.commit()
 
     registry = request.app.state.worker_registry
     read = MonitoringSessionRead.model_validate(monitoring_session)
@@ -429,6 +658,17 @@ def submit_monitoring_frame(
         db, monitoring_session_id
     )
     if monitoring_session is None:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_session.stop",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason="not_found",
+        )
+        db.commit()
         raise APIError(404, "not_found", "Monitoring session not found.")
 
     participant_service = ParticipantService()
@@ -436,6 +676,17 @@ def submit_monitoring_frame(
         db, monitoring_session.participant_id
     )
     if participant is None:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_session.stop",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason="not_found",
+        )
+        db.commit()
         raise APIError(404, "not_found", "Monitoring session not found.")
 
     if current_user.role == "student":
@@ -465,9 +716,69 @@ def submit_monitoring_frame(
             "Monitoring worker is not running for this session.",
         )
 
-    contents = frame.file.read()
+    # Enforce declared MIME type (image/jpeg, case-insensitive,
+    # ignoring parameters).
+    declared_mime = (frame.content_type or "").split(";")[0].strip().lower()
+    if declared_mime != "image/jpeg":
+        raise APIError(
+            415, "unsupported_media_type",
+            "Unsupported media type. Only image/jpeg is accepted.",
+        )
+
+    settings_obj = getattr(
+        request.app.state, "settings", None
+    )
+    frame_limit = 2 * 1024 * 1024
+    if settings_obj is not None:
+        frame_limit = getattr(
+            settings_obj, "monitoring_frame_max_bytes", frame_limit
+        )
+    frame_limit = int(frame_limit)
+
+    # Read at most the configured limit plus one byte.
+    contents = frame.file.read(frame_limit + 1)
+    if len(contents) > frame_limit:
+        raise APIError(
+            413, "payload_too_large",
+            "Frame exceeds the maximum allowed size.",
+        )
     if not contents:
         raise APIError(400, "bad_request", "Empty frame.")
+
+    # Validate JPEG and dimensions before OpenCV decoding.
+    import io
+
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(contents)) as img:
+            if (img.format or "").upper() != "JPEG":
+                raise APIError(
+                    400, "bad_request", "Could not decode image."
+                )
+            width, height = img.size
+            if (
+                width < 1
+                or height < 1
+                or width > 4096
+                or height > 4096
+            ):
+                raise APIError(
+                    400, "bad_request",
+                    "Image dimensions exceed the allowed maximum.",
+                )
+            if width * height > 16777216:
+                raise APIError(
+                    400, "bad_request",
+                    "Image pixel count exceeds the allowed maximum.",
+                )
+            img.verify()
+    except APIError:
+        raise
+    except Exception:
+        raise APIError(
+            400, "bad_request", "Could not decode image."
+        )
 
     import cv2
     import numpy as np
@@ -483,9 +794,14 @@ def submit_monitoring_frame(
     try:
         observations = worker.submit_frame(image)
     except Exception as exc:
+        import logging
+
+        logging.getLogger(__name__).exception(
+            "Frame processing failed"
+        )
         raise APIError(
             503, "service_unavailable",
-            f"Frame processing failed: {type(exc).__name__}: {exc}",
+            "Frame processing failed.",
         )
 
     if not isinstance(observations, dict):
@@ -531,6 +847,17 @@ def list_monitoring_session_events(
         db, monitoring_session_id
     )
     if monitoring_session is None:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_events.list",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason="not_found",
+        )
+        db.commit()
         raise APIError(404, "not_found", "Monitoring session not found.")
 
     participant_service = ParticipantService()
@@ -538,15 +865,62 @@ def list_monitoring_session_events(
         db, monitoring_session.participant_id
     )
     if participant is None:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_events.list",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason="not_found",
+        )
+        db.commit()
         raise APIError(404, "not_found", "Monitoring session not found.")
 
     exam_session = participant_service.get_exam_session(
         db, participant.exam_session_id
     )
     if exam_session is None:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_events.list",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason="not_found",
+        )
+        db.commit()
         raise APIError(404, "not_found", "Monitoring session not found.")
 
-    get_managed_exam(db, exam_session.exam_id, current_user)
+    try:
+        get_managed_exam(db, exam_session.exam_id, current_user)
+    except APIError as exc:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_events.list",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason=exc.code,
+        )
+        db.commit()
+        raise
+
+    MonitoringAuditService.record(
+        db,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        action="monitoring_events.list",
+        target_resource_type="monitoring_session",
+        target_resource_id=monitoring_session_id,
+        outcome="success",
+    )
+    db.commit()
 
     event_service = MonitoringEventService()
     items, total = event_service.list_events(
@@ -585,6 +959,17 @@ def create_monitoring_session_review(
         db, monitoring_session_id
     )
     if monitoring_session is None:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_review.create",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason="not_found",
+        )
+        db.commit()
         raise APIError(404, "not_found", "Monitoring session not found.")
 
     participant_service = ParticipantService()
@@ -592,15 +977,51 @@ def create_monitoring_session_review(
         db, monitoring_session.participant_id
     )
     if participant is None:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_review.create",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason="not_found",
+        )
+        db.commit()
         raise APIError(404, "not_found", "Monitoring session not found.")
 
     exam_session = participant_service.get_exam_session(
         db, participant.exam_session_id
     )
     if exam_session is None:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_review.create",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason="not_found",
+        )
+        db.commit()
         raise APIError(404, "not_found", "Monitoring session not found.")
 
-    get_managed_exam(db, exam_session.exam_id, current_user)
+    try:
+        get_managed_exam(db, exam_session.exam_id, current_user)
+    except APIError as exc:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_review.create",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason=exc.code,
+        )
+        db.commit()
+        raise
 
     service = SupervisorReviewService()
     try:
@@ -613,7 +1034,28 @@ def create_monitoring_session_review(
             notes=payload.notes,
         )
     except (InvalidReviewDecisionError, ValueError) as exc:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_review.create",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason="validation_error",
+        )
+        db.commit()
         raise APIError(422, "validation_error", str(exc))
+
+    MonitoringAuditService.record(
+        db,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        action="monitoring_review.create",
+        target_resource_type="monitoring_session",
+        target_resource_id=monitoring_session_id,
+        outcome="success",
+    )
 
     db.commit()
     db.refresh(review)
@@ -638,6 +1080,17 @@ def list_monitoring_session_reviews(
         db, monitoring_session_id
     )
     if monitoring_session is None:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_reviews.list",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason="not_found",
+        )
+        db.commit()
         raise APIError(404, "not_found", "Monitoring session not found.")
 
     participant_service = ParticipantService()
@@ -645,15 +1098,62 @@ def list_monitoring_session_reviews(
         db, monitoring_session.participant_id
     )
     if participant is None:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_reviews.list",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason="not_found",
+        )
+        db.commit()
         raise APIError(404, "not_found", "Monitoring session not found.")
 
     exam_session = participant_service.get_exam_session(
         db, participant.exam_session_id
     )
     if exam_session is None:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_reviews.list",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason="not_found",
+        )
+        db.commit()
         raise APIError(404, "not_found", "Monitoring session not found.")
 
-    get_managed_exam(db, exam_session.exam_id, current_user)
+    try:
+        get_managed_exam(db, exam_session.exam_id, current_user)
+    except APIError as exc:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_reviews.list",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason=exc.code,
+        )
+        db.commit()
+        raise
+
+    MonitoringAuditService.record(
+        db,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        action="monitoring_reviews.list",
+        target_resource_type="monitoring_session",
+        target_resource_id=monitoring_session_id,
+        outcome="success",
+    )
+    db.commit()
 
     service = SupervisorReviewService()
     items, total = service.list_reviews(
@@ -738,17 +1238,42 @@ def stop_monitoring_session(
             if exam_session is not None:
                 break
     if exam_session is None:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_session.stop",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason="not_found",
+        )
+        db.commit()
         raise APIError(404, "not_found", "Monitoring session not found.")
 
-    if current_user.role == "student":
-        if participant.student_id != current_user.id:
+    try:
+        if current_user.role == "student":
+            if participant.student_id != current_user.id:
+                raise APIError(403, "forbidden", "Insufficient permissions.")
+        elif current_user.role == "supervisor":
+            get_managed_exam(db, exam_session.exam_id, current_user)
+        elif current_user.role == "administrator":
+            pass
+        else:
             raise APIError(403, "forbidden", "Insufficient permissions.")
-    elif current_user.role == "supervisor":
-        get_managed_exam(db, exam_session.exam_id, current_user)
-    elif current_user.role == "administrator":
-        pass
-    else:
-        raise APIError(403, "forbidden", "Insufficient permissions.")
+    except APIError as exc:
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_session.stop",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome="denied",
+            reason=exc.code,
+        )
+        db.commit()
+        raise
 
     registry = request.app.state.worker_registry
     ms_id = monitoring_session.id
@@ -787,6 +1312,22 @@ def stop_monitoring_session(
                     result_code = "failed"
             except Exception:
                 result_code = "failed"
+
+        outcome = "success" if result_code in (
+            "already_ended", "stopped", "already_stopped",
+            "worker_not_found",
+        ) else "failed"
+        MonitoringAuditService.record(
+            db,
+            actor_user_id=current_user.id,
+            actor_role=current_user.role,
+            action="monitoring_session.stop",
+            target_resource_type="monitoring_session",
+            target_resource_id=monitoring_session_id,
+            outcome=outcome,
+            reason=result_code,
+        )
+        db.commit()
 
         read = MonitoringSessionRead.model_validate(monitoring_session)
         available, state = _worker_availability(registry, ms_id)
@@ -909,6 +1450,22 @@ def stop_monitoring_session(
 
     if not db_ok:
         result_code = "failed"
+
+    outcome = "success" if result_code in (
+        "stopped", "already_stopped", "already_ended",
+        "worker_not_found",
+    ) else "failed"
+    MonitoringAuditService.record(
+        db,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        action="monitoring_session.stop",
+        target_resource_type="monitoring_session",
+        target_resource_id=monitoring_session_id,
+        outcome=outcome,
+        reason=result_code,
+    )
+    db.commit()
 
     read = MonitoringSessionRead.model_validate(monitoring_session)
     available, state = _worker_availability(registry, ms_id)

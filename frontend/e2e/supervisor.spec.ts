@@ -2,6 +2,12 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { expect, test } from "./fixtures/auth.fixture";
 import { loadManifest } from "./fixtures/data.fixture";
+import {
+  ResourceTracker,
+  readWorkflowState,
+  uniqueTestId,
+  writeWorkflowState,
+} from "./fixtures/cleanup.fixture";
 import type { APIRequestContext, Page } from "@playwright/test";
 
 test.use({ trace: "off", screenshot: "off" });
@@ -9,6 +15,11 @@ test.use({ trace: "off", screenshot: "off" });
 const manifest = loadManifest();
 const backendDir = path.resolve(process.cwd(), "..", "backend");
 const pythonBin = path.resolve(backendDir, ".venv", "bin", "python");
+const fileResources = new ResourceTracker(`supervisor-spec-${uniqueTestId("run")}`);
+
+test.afterAll(async () => {
+  await fileResources.cleanup();
+});
 
 async function apiLogin(
   request: APIRequestContext,
@@ -36,6 +47,38 @@ async function navTo(page: Page, label: string) {
 }
 
 let monitoringSessionId = "";
+let disposableExamSessionId = "";
+let disposableParticipantId = "";
+let disposableExamTitle = "";
+const savedWorkflow = readWorkflowState();
+monitoringSessionId = savedWorkflow.supervisorMonitoringSessionId || "";
+disposableExamSessionId = savedWorkflow.supervisorExamSessionId || "";
+disposableParticipantId = savedWorkflow.supervisorParticipantId || "";
+disposableExamTitle = savedWorkflow.supervisorExamTitle || "";
+
+function loadWorkflowIds(): void {
+  if (
+    monitoringSessionId &&
+    disposableExamSessionId &&
+    disposableParticipantId &&
+    disposableExamTitle
+  ) {
+    return;
+  }
+  const state = readWorkflowState();
+  monitoringSessionId = monitoringSessionId || state.supervisorMonitoringSessionId || "";
+  disposableExamSessionId =
+    disposableExamSessionId || state.supervisorExamSessionId || "";
+  disposableParticipantId =
+    disposableParticipantId || state.supervisorParticipantId || "";
+  disposableExamTitle =
+    disposableExamTitle || state.supervisorExamTitle || "";
+}
+
+test.beforeEach(() => {
+  loadWorkflowIds();
+});
+
 const eventDescriptions = [
   "E2E synthetic observation: no face detected",
   "E2E synthetic observation: multiple faces",
@@ -192,20 +235,104 @@ test.describe.serial("Supervisor session management", () => {
 });
 
 test.describe.serial("Monitoring review scenario setup", () => {
-  test("student A joins session A and starts monitoring", async ({ request, credentials }) => {
+  test("student A joins a disposable session and starts monitoring", async ({ request, credentials }) => {
+    const supervisorToken = await apiLogin(
+      request,
+      credentials.supervisorA.email,
+      credentials.supervisorA.password
+    );
     const studentToken = await apiLogin(
       request,
       credentials.studentA.email,
       credentials.studentA.password
     );
+    const now = Date.now();
+    const start = new Date(now - 30 * 60 * 1000).toISOString();
+    const end = new Date(now + 2 * 60 * 60 * 1000).toISOString();
+    const marker = uniqueTestId("review");
+    disposableExamTitle = `E2E Review Exam ${marker}`;
+    const examRes = await request.post("http://127.0.0.1:8000/api/v1/exams", {
+      data: {
+        title: disposableExamTitle,
+        description: "Disposable review workflow exam",
+        scheduled_start: start,
+        scheduled_end: end,
+        duration_minutes: 30,
+        status: "published",
+      },
+      headers: authHeaders(supervisorToken),
+    });
+    if (!examRes.ok()) {
+      throw new Error(`exam create failed: ${examRes.status()} ${await examRes.text()}`);
+    }
+    const exam = await examRes.json();
+    fileResources.track({
+      type: "exam",
+      id: exam.id,
+      created_by: manifest.supervisorAUserId,
+    });
+    writeWorkflowState({
+      supervisorExamId: exam.id,
+      supervisorExamTitle: disposableExamTitle,
+    });
+
+    const sessionRes = await request.post(
+      "http://127.0.0.1:8000/api/v1/exam-sessions",
+      {
+        data: {
+          exam_id: exam.id,
+          scheduled_start: start,
+          scheduled_end: end,
+          status: "scheduled",
+        },
+        headers: authHeaders(supervisorToken),
+      }
+    );
+    if (!sessionRes.ok()) {
+      throw new Error(`session create failed: ${sessionRes.status()} ${await sessionRes.text()}`);
+    }
+    const examSession = await sessionRes.json();
+    disposableExamSessionId = examSession.id;
+    fileResources.track({
+      type: "exam_session",
+      id: disposableExamSessionId,
+      exam_id: exam.id,
+    });
+    writeWorkflowState({
+      supervisorExamSessionId: disposableExamSessionId,
+    });
+
+    const assignRes = await request.post(
+      `http://127.0.0.1:8000/api/v1/exam-sessions/${disposableExamSessionId}/participants`,
+      {
+        data: { student_id: manifest.studentAUserId },
+        headers: authHeaders(supervisorToken),
+      }
+    );
+    if (!assignRes.ok()) {
+      throw new Error(`assign failed: ${assignRes.status()} ${await assignRes.text()}`);
+    }
+    const participant = await assignRes.json();
+    disposableParticipantId = participant.id;
+    fileResources.track({
+      type: "participant",
+      id: disposableParticipantId,
+      exam_session_id: disposableExamSessionId,
+      student_id: manifest.studentAUserId,
+    });
+    writeWorkflowState({
+      supervisorParticipantId: disposableParticipantId,
+    });
+
     // join
-    await request.post(
-      `http://127.0.0.1:8000/api/v1/exam-sessions/${manifest.sessionAId}/join`,
+    const joinRes = await request.post(
+      `http://127.0.0.1:8000/api/v1/exam-sessions/${disposableExamSessionId}/join`,
       { headers: authHeaders(studentToken) }
     );
+    expect(joinRes.ok()).toBeTruthy();
     // start monitoring
     const res = await request.post(
-      `http://127.0.0.1:8000/api/v1/exam-sessions/${manifest.sessionAId}/monitoring-session`,
+      `http://127.0.0.1:8000/api/v1/exam-sessions/${disposableExamSessionId}/monitoring-session`,
       { headers: authHeaders(studentToken) }
     );
     if (!res.ok()) {
@@ -215,6 +342,19 @@ test.describe.serial("Monitoring review scenario setup", () => {
     monitoringSessionId =
       json.monitoring_session?.id ?? json.id ?? json.monitoring_session_id;
     expect(monitoringSessionId).toBeTruthy();
+    fileResources.track({
+      type: "monitoring_session_artifacts",
+      monitoring_session_id: monitoringSessionId,
+      participant_id: disposableParticipantId,
+    });
+    fileResources.track({
+      type: "monitoring_session",
+      id: monitoringSessionId,
+      participant_id: disposableParticipantId,
+    });
+    writeWorkflowState({
+      supervisorMonitoringSessionId: monitoringSessionId,
+    });
 
     // create synthetic events
     const output = execFileSync(
@@ -239,17 +379,25 @@ test.describe.serial("Supervisor event review workflow", () => {
     await loginAsRole(page, "supervisorA");
     await navTo(page, "Reviews");
 
-    // select exam session A
+    // Select the disposable exam session by typing its unique exam title.
     await page.locator("#events-exam-session").click();
-    await page
-      .getByRole("option", { name: new RegExp(manifest.sessionAId.slice(0, 8)) })
-      .click();
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await page.keyboard.type(disposableExamTitle, { delay: 10 });
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#events-exam-session")).toContainText(
+      disposableExamSessionId.slice(0, 8)
+    );
 
-    // select monitoring session
+    // select monitoring session (only one for the disposable exam session)
     await page.locator("#events-monitoring-session").click();
-    await page
-      .getByRole("option", { name: new RegExp(monitoringSessionId.slice(0, 8)) })
-      .click();
+    const sessionOption = page.getByRole("option", {
+      name: new RegExp(monitoringSessionId.slice(0, 8)),
+    });
+    await expect(sessionOption).toBeVisible();
+    await sessionOption.click();
+    await expect(page.locator("#events-monitoring-session")).toContainText(
+      monitoringSessionId.slice(0, 8)
+    );
 
     await expect(page.getByText(eventDescriptions[0]).first()).toBeVisible();
 
@@ -315,13 +463,21 @@ test.describe.serial("Supervisor event review workflow", () => {
     await loginAsRole(page, "supervisorA");
     await navTo(page, "Reviews");
     await page.locator("#events-exam-session").click();
-    await page
-      .getByRole("option", { name: new RegExp(manifest.sessionAId.slice(0, 8)) })
-      .click();
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await page.keyboard.type(disposableExamTitle, { delay: 10 });
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#events-exam-session")).toContainText(
+      disposableExamSessionId.slice(0, 8)
+    );
     await page.locator("#events-monitoring-session").click();
-    await page
-      .getByRole("option", { name: new RegExp(monitoringSessionId.slice(0, 8)) })
-      .click();
+    const sessionOption = page.getByRole("option", {
+      name: new RegExp(monitoringSessionId.slice(0, 8)),
+    });
+    await expect(sessionOption).toBeVisible();
+    await sessionOption.click();
+    await expect(page.locator("#events-monitoring-session")).toContainText(
+      monitoringSessionId.slice(0, 8)
+    );
     await expect(page.getByText(/No issue|Needs attention|Inconclusive/i).first()).toBeVisible();
   });
 });

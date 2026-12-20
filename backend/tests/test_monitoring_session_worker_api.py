@@ -174,6 +174,12 @@ class MonitoringSessionWorkerApiTests(unittest.TestCase):
     def test_non_student_rejected(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
         response = asgi_request(
             self.app, "POST",
             f"/api/v1/exam-sessions/{self.session_id}/monitoring-session",
@@ -210,6 +216,12 @@ class MonitoringSessionWorkerApiTests(unittest.TestCase):
         self.assign()
         self.join()
         asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
+        asgi_request(
             self.app, "PATCH",
             f"/api/v1/exam-sessions/{self.session_id}",
             headers=self.auth(self.supervisor_token),
@@ -225,6 +237,12 @@ class MonitoringSessionWorkerApiTests(unittest.TestCase):
     def test_successful_startup(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
         response = asgi_request(
             self.app, "POST",
             f"/api/v1/exam-sessions/{self.session_id}/monitoring-session",
@@ -251,6 +269,12 @@ class MonitoringSessionWorkerApiTests(unittest.TestCase):
     def test_existing_session_reused(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
         first = asgi_request(
             self.app, "POST",
             f"/api/v1/exam-sessions/{self.session_id}/monitoring-session",
@@ -272,6 +296,12 @@ class MonitoringSessionWorkerApiTests(unittest.TestCase):
     def test_duplicate_requests_no_duplicate_worker(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
 
         # Create the monitoring-session record and one worker first.
         self.app.state.worker_factory = lambda mid: self.worker
@@ -328,6 +358,12 @@ class MonitoringSessionWorkerApiTests(unittest.TestCase):
     def test_factory_failure_returns_503(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
 
         def failing_factory(monitoring_session_id):
             raise RuntimeError("factory boom")
@@ -358,6 +394,12 @@ class MonitoringSessionWorkerApiTests(unittest.TestCase):
     def test_worker_startup_failure_returns_503(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
 
         class BadWorker:
             def start(self):
@@ -388,6 +430,12 @@ class MonitoringSessionWorkerApiTests(unittest.TestCase):
     def test_shutdown_rejects_startup(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
         self.app.state.worker_registry.begin_shutdown()
 
         response = asgi_request(
@@ -400,6 +448,12 @@ class MonitoringSessionWorkerApiTests(unittest.TestCase):
     def test_commit_failure_prevents_worker(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
 
         calls = []
 
@@ -432,6 +486,12 @@ class MonitoringSessionWorkerApiTests(unittest.TestCase):
     def test_no_worker_internals_in_response(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
         response = asgi_request(
             self.app, "POST",
             f"/api/v1/exam-sessions/{self.session_id}/monitoring-session",
@@ -448,6 +508,12 @@ class MonitoringSessionWorkerApiTests(unittest.TestCase):
     def test_worker_startup_failure_retry(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
 
         class BadWorker:
             def start(self):
@@ -485,6 +551,12 @@ class MonitoringSessionWorkerApiTests(unittest.TestCase):
     def test_failed_stop_worker_not_reported_available(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
 
         # First successful startup.
         self.app.state.worker_factory = lambda mid: self.worker
@@ -540,6 +612,12 @@ class MonitoringSessionWorkerApiTests(unittest.TestCase):
     def test_concurrent_startup_status_codes(self):
         self.assign()
         self.join()
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/monitoring-notice-acknowledgement",
+            headers=self.auth(self.student_token),
+            json_body={"notice_version": "1"},
+        )
 
         self.app.state.worker_factory = lambda mid: self.worker
         first = asgi_request(

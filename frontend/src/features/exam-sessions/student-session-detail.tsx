@@ -73,6 +73,9 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
     string,
     unknown
   > | null>(null);
+  const [noticeAcknowledged, setNoticeAcknowledged] = useState(false);
+  const [noticeLoading, setNoticeLoading] = useState(false);
+  const [noticeError, setNoticeError] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -213,6 +216,29 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monitoring?.worker_available, monitoring?.worker_state]);
+
+  useEffect(() => {
+    let active = true;
+    setNoticeLoading(true);
+    setNoticeError(null);
+    monitoringApi
+      .getNoticeAcknowledgement(sessionId)
+      .then((data) => {
+        if (!active) return;
+        setNoticeAcknowledged(data.acknowledged);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setNoticeError(getApiErrorMessage(error));
+        setNoticeAcknowledged(false);
+      })
+      .finally(() => {
+        if (active) setNoticeLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [sessionId]);
 
   useEffect(() => {
     return () => {
@@ -440,6 +466,54 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
           <CardHeader className="flex items-center gap-2.5">
             <Camera className="h-4 w-4 text-primary" aria-hidden="true" />
             <div>
+              <CardTitle>Monitoring notice (version 1)</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm text-secondary">
+            <p>
+              Monitoring is used to support exam integrity. Your browser camera
+              is accessed only after you start monitoring. Frames are processed
+              in memory and are not stored as raw images by the current
+              implementation. Observations such as face count, head position,
+              gaze, and mouth movement may be recorded. Authorized supervisors
+              and administrators can access monitoring records. Automated
+              observations are not proof of misconduct; supervisor review is a
+              separate human process. Retention policy and support/dispute
+              procedures are not yet provided by the institution.
+            </p>
+            <label className="flex items-start gap-2 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={noticeAcknowledged}
+                disabled={noticeLoading || noticeAcknowledged}
+                onChange={async (event) => {
+                  if (!event.target.checked) return;
+                  setNoticeError(null);
+                  try {
+                    await monitoringApi.acknowledgeNotice(
+                      sessionId,
+                      "1"
+                    );
+                    setNoticeAcknowledged(true);
+                  } catch (error) {
+                    setNoticeError(getApiErrorMessage(error));
+                    setNoticeAcknowledged(false);
+                  }
+                }}
+                className="mt-1"
+              />
+              <span>
+                I acknowledge this monitoring notice. This is not browser camera
+                permission and is not legal consent.
+              </span>
+            </label>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex items-center gap-2.5">
+            <Camera className="h-4 w-4 text-primary" aria-hidden="true" />
+            <div>
               <CardTitle>Camera &amp; monitoring</CardTitle>
               <CardDescription>
                 Start monitoring to turn on your camera and send frames to the
@@ -582,7 +656,7 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
             <div className="flex flex-wrap gap-2">
               <Button
                 onClick={() => startMonitoringMutation.mutate()}
-                disabled={busy}
+                disabled={busy || !noticeAcknowledged}
               >
                 <Play className="mr-2 h-4 w-4" aria-hidden="true" />
                 {startMonitoringMutation.isPending
