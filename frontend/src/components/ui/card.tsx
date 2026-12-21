@@ -8,7 +8,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "w-full min-w-0 overflow-hidden rounded-lg border border-border bg-surface shadow-card",
+        "w-full min-w-0 overflow-hidden rounded-xl border border-border/90 bg-surface shadow-card",
         className
       )}
       {...props}
@@ -22,7 +22,7 @@ export function CardHeader({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("border-b border-border px-5 py-4", className)}
+      className={cn("border-b border-border/80 px-6 py-4", className)}
       {...props}
     />
   );
@@ -35,7 +35,7 @@ export function CardTitle({
   return (
     <h2
       className={cn(
-        "text-[15px] font-semibold tracking-tight text-foreground",
+        "text-section-title text-foreground",
         className
       )}
       {...props}
@@ -49,7 +49,7 @@ export function CardDescription({
 }: React.HTMLAttributes<HTMLParagraphElement>) {
   return (
     <p
-      className={cn("mt-1 text-sm leading-6 text-secondary", className)}
+      className={cn("mt-1 text-description text-secondary", className)}
       {...props}
     />
   );
@@ -59,7 +59,7 @@ export function CardContent({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("px-5 py-5", className)} {...props} />;
+  return <div className={cn("px-6 py-5", className)} {...props} />;
 }
 
 export function CardFooter({
@@ -68,7 +68,7 @@ export function CardFooter({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("border-t border-border px-5 py-3", className)}
+      className={cn("border-t border-border/80 px-6 py-3", className)}
       {...props}
     />
   );

@@ -257,7 +257,7 @@ test.describe.serial("Student monitoring authorization", () => {
 test.describe.serial("Event type filter", () => {
   test("supervisor can filter and reset events by type", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "supervisorA");
-    await navTo(page, "Reviews");
+    await navTo(page, "Event review");
 
     await page.locator("#events-exam-session").click();
     await page

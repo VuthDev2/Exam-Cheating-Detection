@@ -41,4 +41,38 @@ describe("Student navigation", () => {
     expect(hrefs).toContain("/student/profile");
     expect(screen.getByText("Content")).toBeInTheDocument();
   });
+
+  it("keeps navigation simple and free of internal monitoring terms", () => {
+    render(
+      <StudentLayout>
+        <div>Content</div>
+      </StudentLayout>
+    );
+
+    expect(screen.getByText("Overview")).toBeInTheDocument();
+    expect(screen.getByText("Exams")).toBeInTheDocument();
+    expect(screen.getByText("Account")).toBeInTheDocument();
+
+    const linkText = screen
+      .getAllByRole("link")
+      .map((link) => link.textContent ?? "")
+      .join(" ");
+
+    expect(linkText).not.toMatch(/monitor|worker|admin/i);
+  });
+
+  it("does not expose administrator or supervisor destinations", () => {
+    render(
+      <StudentLayout>
+        <div>Content</div>
+      </StudentLayout>
+    );
+
+    const hrefs = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+
+    expect(hrefs.every((href) => !href?.startsWith("/admin"))).toBe(true);
+    expect(hrefs.every((href) => !href?.startsWith("/supervisor"))).toBe(true);
+  });
 });

@@ -3,21 +3,17 @@
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/data-table/data-table";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDashboardErrorMessage } from "@/features/dashboard/errors";
 import { formatDateTime, shortId } from "@/features/dashboard/format";
 import { useExamSessionsOverview } from "@/features/dashboard/queries";
-import { examSessionStatusLabel } from "@/features/exam-sessions/constants";
-import type { ExamSession, ExamSessionStatus } from "@/types";
-
-const statusVariants: Record<ExamSessionStatus, BadgeProps["variant"]> = {
-  scheduled: "primary",
-  running: "warning",
-  finished: "success",
-  cancelled: "danger",
-};
+import {
+  examSessionStatusLabel,
+  examSessionStatusTone,
+} from "@/features/exam-sessions/constants";
+import type { ExamSession } from "@/types";
 
 const columns: ColumnDef<ExamSession>[] = [
   {
@@ -45,9 +41,9 @@ const columns: ColumnDef<ExamSession>[] = [
     accessorKey: "status",
     header: "Status",
     cell: ({ row }) => (
-      <Badge variant={statusVariants[row.original.status] ?? "default"}>
+      <StatusBadge tone={examSessionStatusTone(row.original.status)}>
         {examSessionStatusLabel(row.original.status)}
-      </Badge>
+      </StatusBadge>
     ),
   },
   {
@@ -71,7 +67,7 @@ export function RecentSessions() {
         <div>
           <CardTitle>Exam sessions</CardTitle>
           <CardDescription>
-            Scheduled exam sessions, ordered by scheduled start time.
+            Scheduled exam sessions, ordered by start time.
           </CardDescription>
         </div>
         <Button asChild variant="secondary" size="sm">

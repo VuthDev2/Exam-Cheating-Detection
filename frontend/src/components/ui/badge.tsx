@@ -3,18 +3,20 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium leading-5",
+  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium leading-5",
   {
     variants: {
       variant: {
-        default: "border-slate-200 bg-slate-50 text-slate-600",
+        neutral: "border-border bg-accent text-secondary",
+        default: "border-border bg-accent text-secondary",
         success: "border-success/20 bg-success/10 text-success",
         warning: "border-warning/20 bg-warning/10 text-warning",
         danger: "border-danger/20 bg-danger/10 text-danger",
+        informational: "border-primary/20 bg-primary/10 text-primary",
         primary: "border-primary/20 bg-primary/10 text-primary",
       },
     },
-    defaultVariants: { variant: "default" },
+    defaultVariants: { variant: "neutral" },
   }
 );
 

@@ -10,10 +10,10 @@ import { cn } from "@/lib/utils";
 type AlertTone = "info" | "warning" | "danger" | "success";
 
 const TONE_STYLES: Record<AlertTone, string> = {
-  info: "border-blue-200 bg-blue-50/70 text-slate-700",
-  warning: "border-amber-200 bg-amber-50/80 text-amber-900",
-  danger: "border-red-200 bg-red-50/80 text-red-800",
-  success: "border-green-200 bg-green-50/80 text-green-800",
+  info: "border-primary/20 bg-primary-soft/70 text-foreground",
+  warning: "border-warning/25 bg-warning/10 text-foreground",
+  danger: "border-danger/20 bg-danger/5 text-foreground",
+  success: "border-success/20 bg-success/5 text-foreground",
 };
 
 const TONE_ICONS: Record<AlertTone, LucideIcon> = {

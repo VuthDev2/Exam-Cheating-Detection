@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -9,6 +10,7 @@ interface MetricCardProps {
   error?: boolean;
   hint?: string;
   icon?: LucideIcon;
+  href?: string;
   className?: string;
 }
 
@@ -19,14 +21,21 @@ export function MetricCard({
   error = false,
   hint,
   icon: Icon,
+  href,
   className,
 }: MetricCardProps) {
-  return (
-    <Card className={cn("relative p-5", className)}>
+  const card = (
+    <Card
+      className={cn(
+        "relative h-full p-5",
+        href && "transition-colors duration-fast hover:border-primary/40",
+        className
+      )}
+    >
       {Icon && (
         <span
           aria-hidden="true"
-          className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-md bg-slate-50 text-slate-400"
+          className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-md bg-accent text-secondary"
         >
           <Icon className="h-4 w-4" />
         </span>
@@ -37,7 +46,7 @@ export function MetricCard({
           <div
             role="status"
             aria-label={`Loading ${label}`}
-            className="h-8 w-20 animate-pulse rounded-md bg-slate-100"
+            className="h-8 w-20 animate-pulse rounded-md bg-accent"
           >
             <span className="sr-only">Loading {label}</span>
           </div>
@@ -49,7 +58,21 @@ export function MetricCard({
           </p>
         )}
       </div>
-      {hint && <p className="mt-1.5 text-xs leading-5 text-secondary">{hint}</p>}
+      {hint && (
+        <p className="mt-1.5 text-xs leading-5 text-secondary">{hint}</p>
+      )}
     </Card>
   );
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
+      >
+        {card}
+      </Link>
+    );
+  }
+  return card;
 }

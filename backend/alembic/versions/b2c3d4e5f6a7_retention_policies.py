@@ -69,4 +69,3 @@ def downgrade() -> None:
         table_name="retention_policies",
     )
     op.drop_table("retention_policies")
-"""

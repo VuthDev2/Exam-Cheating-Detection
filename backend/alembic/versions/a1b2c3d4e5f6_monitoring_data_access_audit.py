@@ -56,4 +56,3 @@ def downgrade() -> None:
         table_name="monitoring_data_access_audits",
     )
     op.drop_table("monitoring_data_access_audits")
-"""

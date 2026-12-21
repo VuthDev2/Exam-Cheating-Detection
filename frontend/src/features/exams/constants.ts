@@ -1,4 +1,8 @@
-import type { BadgeProps } from "@/components/ui/badge";
+import {
+  EXAM_STATUS_PRESENTATION,
+  getStatusPresentation,
+  type StatusTone,
+} from "@/lib/status";
 import type { ExamStatus } from "@/types";
 
 export const EXAM_STATUSES: readonly ExamStatus[] = [
@@ -8,18 +12,16 @@ export const EXAM_STATUSES: readonly ExamStatus[] = [
 ];
 
 export const EXAM_STATUS_LABELS: Record<ExamStatus, string> = {
-  draft: "Draft",
-  published: "Published",
-  archived: "Archived",
+  draft: EXAM_STATUS_PRESENTATION.draft.label,
+  published: EXAM_STATUS_PRESENTATION.published.label,
+  archived: EXAM_STATUS_PRESENTATION.archived.label,
 };
 
-export const EXAM_STATUS_BADGE_VARIANT: Record<
-  ExamStatus,
-  BadgeProps["variant"]
-> = {
-  draft: "warning",
-  published: "success",
-  archived: "default",
+/** Derived from the shared status map. Use `statusTone("exam", status)`. */
+export const EXAM_STATUS_BADGE_VARIANT: Record<ExamStatus, StatusTone> = {
+  draft: EXAM_STATUS_PRESENTATION.draft.tone,
+  published: EXAM_STATUS_PRESENTATION.published.tone,
+  archived: EXAM_STATUS_PRESENTATION.archived.tone,
 };
 
 // Matches backend EXAM_STATUS_TRANSITIONS.
@@ -32,8 +34,8 @@ export const EXAM_STATUS_TRANSITIONS: Record<
   archived: ["archived"],
 };
 
-export function examStatusLabel(status: ExamStatus) {
-  return EXAM_STATUS_LABELS[status] ?? status;
+export function examStatusLabel(status: ExamStatus | string) {
+  return getStatusPresentation("exam", status).label;
 }
 
 export function allowedExamStatuses(status: ExamStatus) {

@@ -43,4 +43,42 @@ describe("Administrator navigation", () => {
     expect(hrefs).toContain("/admin/events");
     expect(screen.getByText("Content")).toBeInTheDocument();
   });
+
+  it("shows grouped destinations with labels that match the page titles", () => {
+    render(
+      <AdminLayout>
+        <div>Content</div>
+      </AdminLayout>
+    );
+
+    expect(screen.getByText("Overview")).toBeInTheDocument();
+    expect(screen.getByText("Management")).toBeInTheDocument();
+    expect(screen.getByText("Monitoring and review")).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("link", { name: "Event review" })
+    ).toHaveAttribute("href", "/admin/events");
+    expect(
+      screen.getByRole("link", { name: "Exam sessions" })
+    ).toHaveAttribute("href", "/admin/exam-sessions");
+    expect(
+      screen.getByRole("link", { name: "Users" })
+    ).toHaveAttribute("href", "/admin/users");
+    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+  });
+
+  it("does not show a Retention policies link because no such route exists", () => {
+    render(
+      <AdminLayout>
+        <div>Content</div>
+      </AdminLayout>
+    );
+
+    expect(
+      screen.queryByRole("link", { name: /retention/i })
+    ).not.toBeInTheDocument();
+  });
 });

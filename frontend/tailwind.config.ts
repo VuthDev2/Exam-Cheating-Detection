@@ -19,7 +19,14 @@ const config: Config = {
           soft: "#EFF6FF",
           foreground: "#FFFFFF",
         },
-        sidebar: "#101828",
+        sidebar: {
+          DEFAULT: "#101828",
+          muted: "#98A2B3",
+          hover: "rgba(255, 255, 255, 0.06)",
+          active: "rgba(255, 255, 255, 0.10)",
+          border: "rgba(255, 255, 255, 0.08)",
+          accent: "#93C5FD",
+        },
         foreground: "#101828",
         secondary: "#667085",
         muted: "#667085",
@@ -35,6 +42,47 @@ const config: Config = {
       fontFamily: {
         sans: ["var(--font-inter)", "Inter", "system-ui", "sans-serif"],
       },
+      // Typography scale. Feature code should use these tokens instead of
+      // one-off text-[..] sizes.
+      fontSize: {
+        "page-title": [
+          "1.5rem",
+          { lineHeight: "2rem", letterSpacing: "-0.015em", fontWeight: "600" },
+        ],
+        "section-title": [
+          "0.9375rem",
+          { lineHeight: "1.25rem", letterSpacing: "-0.01em", fontWeight: "600" },
+        ],
+        subtitle: ["0.875rem", { lineHeight: "1.25rem", fontWeight: "500" }],
+        body: ["0.875rem", { lineHeight: "1.5rem", fontWeight: "400" }],
+        description: ["0.875rem", { lineHeight: "1.5rem", fontWeight: "400" }],
+        meta: ["0.75rem", { lineHeight: "1.25rem", fontWeight: "400" }],
+        // Pair with the `uppercase` utility when needed.
+        overline: [
+          "0.6875rem",
+          { lineHeight: "1rem", letterSpacing: "0.06em", fontWeight: "600" },
+        ],
+      },
+      fontWeight: {
+        heading: "600",
+        label: "500",
+      },
+      // Layout spacing and control sizing tokens.
+      spacing: {
+        card: "1.25rem",
+        page: "1.5rem",
+      },
+      height: {
+        "control-sm": "2.25rem",
+        control: "2.5rem",
+        "control-lg": "2.75rem",
+        input: "42px",
+      },
+      width: {
+        "control-sm": "2.25rem",
+        control: "2.5rem",
+        "control-lg": "2.75rem",
+      },
       borderRadius: {
         sm: "6px",
         md: "8px",
@@ -44,9 +92,16 @@ const config: Config = {
       },
       boxShadow: {
         subtle: "0 1px 2px rgba(16, 24, 40, 0.05)",
-        card: "0 1px 2px rgba(16, 24, 40, 0.04)",
+        card: "0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.04)",
         pop: "0 8px 24px rgba(16, 24, 40, 0.12), 0 20px 40px -24px rgba(16, 24, 40, 0.22)",
         focus: "0 0 0 3px rgba(37, 99, 235, 0.18)",
+      },
+      transitionDuration: {
+        fast: "150ms",
+        base: "200ms",
+      },
+      transitionTimingFunction: {
+        standard: "cubic-bezier(0.4, 0, 0.2, 1)",
       },
       keyframes: {
         "fade-in": {

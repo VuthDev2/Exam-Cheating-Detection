@@ -67,9 +67,9 @@ export function EventDetailDialog({
 
             <DetailList>
               <DetailItem label="Event type">
-                <StatusBadge tone="neutral" dot={false}>
+                <span className="inline-flex rounded-md border border-border bg-background px-2 py-0.5 text-xs font-medium text-secondary">
                   {eventTypeLabel(event.event_type)}
-                </StatusBadge>
+                </span>
               </DetailItem>
               <DetailItem label="Occurred at">
                 {formatDateTime(event.occurred_at)}
@@ -123,7 +123,7 @@ export function EventDetailDialog({
                   {eventReviews.map((review) => (
                     <div
                       key={review.id}
-                      className="rounded-lg border border-border bg-slate-50/60 px-3.5 py-3"
+                      className="rounded-lg border border-border bg-background px-3.5 py-3"
                     >
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusBadge

@@ -7,7 +7,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import { FilterGroup } from "@/components/data-table/table-toolbar";
-import { AlertMessage } from "@/components/feedback/alert-message";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
@@ -114,11 +113,11 @@ export function MonitoringOverview({
             participant.student_id
           );
           return (
-            <div>
+            <div className="min-w-0">
               <p className="text-foreground">
                 {name ?? shortId(participant.student_id)}
               </p>
-              <p className="font-mono text-xs text-secondary">
+              <p className="mt-0.5 font-mono text-xs text-secondary">
                 {shortId(participant.student_id)}
               </p>
             </div>
@@ -126,52 +125,34 @@ export function MonitoringOverview({
         },
       },
       {
-        id: "exam_session",
-        header: "Exam session",
-        cell: () =>
-          selectedExamSession ? (
-            <div>
-              <p className="text-foreground">
-                {examTitles.get(selectedExamSession.exam_id) ??
-                  shortId(selectedExamSession.exam_id)}
-              </p>
-              <p className="font-mono text-xs text-secondary">
-                {shortId(selectedExamSession.id)}
-              </p>
-            </div>
-          ) : (
-            <span className="font-mono text-xs text-secondary">
-              {shortId(examSessionId ?? "")}
-            </span>
-          ),
-      },
-      {
         accessorKey: "status",
-        header: "Lifecycle",
+        header: "Status",
         cell: ({ row }) => (
-          <StatusBadge
-            tone={monitoringStatusBadgeVariant(row.original.status)}
-          >
-            {monitoringStatusLabel(row.original.status)}
-          </StatusBadge>
-        ),
-      },
-      {
-        accessorKey: "calibration_status",
-        header: "Calibration",
-        cell: ({ row }) => (
-          <StatusBadge
-            tone={calibrationStatusBadgeVariant(
-              row.original.calibration_status
-            )}
-          >
-            {calibrationStatusLabel(row.original.calibration_status)}
-          </StatusBadge>
+          <div className="flex flex-col items-start gap-1.5">
+            <div>
+              <span className="sr-only">Lifecycle: </span>
+              <StatusBadge
+                tone={monitoringStatusBadgeVariant(row.original.status)}
+              >
+                {monitoringStatusLabel(row.original.status)}
+              </StatusBadge>
+            </div>
+            <div>
+              <span className="sr-only">Calibration: </span>
+              <StatusBadge
+                tone={calibrationStatusBadgeVariant(
+                  row.original.calibration_status
+                )}
+              >
+                {calibrationStatusLabel(row.original.calibration_status)}
+              </StatusBadge>
+            </div>
+          </div>
         ),
       },
       {
         accessorKey: "worker_state",
-        header: "Worker",
+        header: "Worker state",
         cell: ({ row }) => {
           const running =
             row.original.worker_available &&
@@ -181,7 +162,7 @@ export function MonitoringOverview({
               <StatusBadge tone={running ? "success" : "neutral"}>
                 {running ? "Running" : "Unavailable"}
               </StatusBadge>
-              <p className="text-[11px] text-secondary">
+              <p className="text-xs text-secondary">
                 State:{" "}
                 <span className="font-mono">
                   {row.original.worker_state || "unknown"}
@@ -194,6 +175,7 @@ export function MonitoringOverview({
       {
         accessorKey: "started_at",
         header: "Started",
+        meta: { className: "hidden xl:table-cell whitespace-nowrap" },
         cell: ({ row }) =>
           row.original.started_at
             ? formatDateTime(row.original.started_at)
@@ -202,6 +184,7 @@ export function MonitoringOverview({
       {
         id: "actions",
         header: "",
+        meta: { className: "whitespace-nowrap text-right" },
         cell: ({ row }) => (
           <Button asChild variant="secondary" size="sm">
             <Link
@@ -216,10 +199,8 @@ export function MonitoringOverview({
     [
       basePath,
       examSessionId,
-      examTitles,
       participantMap.participantsById,
       participantMap.studentNames,
-      selectedExamSession,
     ]
   );
 
@@ -238,31 +219,24 @@ export function MonitoringOverview({
     <div className="space-y-6">
       <PageHeader
         title="Monitoring"
-        description="Inspect monitoring sessions, lifecycle state, and worker availability."
+        description="Saved monitoring sessions, lifecycle state, and worker availability."
         actions={
-          <Button variant="secondary" size="sm" onClick={refresh}>
-            <RefreshCw className="mr-2 h-3.5 w-3.5" />
+          <Button variant="secondary" onClick={refresh}>
+            <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
             Refresh
           </Button>
         }
       />
 
-      <AlertMessage title="Live video and real-time updates are not connected.">
-        The backend provides no video stream and no WebSocket. This page shows
-        persisted monitoring state and in-memory worker registry state. Use
-        Refresh to reload the data.
-      </AlertMessage>
-
       <Card>
         <CardHeader>
           <CardTitle>Monitoring sessions</CardTitle>
           <CardDescription>
-            The backend lists monitoring sessions for one exam session at a
-            time.
+            Select an exam session to view its monitoring sessions.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <FilterGroup label="Exam session" className="max-w-xl">
+        <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-end sm:justify-between">
+          <FilterGroup label="Exam session" className="w-full max-w-xl">
             <Select
               value={examSessionId || undefined}
               onValueChange={(value) => {
@@ -271,7 +245,10 @@ export function MonitoringOverview({
               }}
               disabled={examSessionOptions.isLoading}
             >
-              <SelectTrigger id="monitoring-exam-session" aria-label="Exam session">
+              <SelectTrigger
+                id="monitoring-exam-session"
+                aria-label="Exam session"
+              >
                 <SelectValue placeholder="Select exam session" />
               </SelectTrigger>
               <SelectContent>
@@ -286,7 +263,7 @@ export function MonitoringOverview({
               </SelectContent>
             </Select>
             {examSessionOptions.isError && (
-              <p role="alert" className="text-sm text-danger">
+              <p role="alert" className="mt-1.5 text-sm text-danger">
                 {getApiErrorMessage(examSessionOptions.error)}
               </p>
             )}
@@ -297,26 +274,23 @@ export function MonitoringOverview({
               </p>
             )}
           </FilterGroup>
+          {examSessionId && selectedExamSessionLabel && (
+            <p className="text-xs text-secondary">
+              Selected:{" "}
+              <span className="font-medium text-foreground">
+                {selectedExamSessionLabel}
+              </span>
+            </p>
+          )}
+        </div>
 
+        <CardContent className="px-0 pb-0 pt-0">
           {!examSessionId ? (
             <EmptyState
               title="Select an exam session"
-              description="Choose an exam session to view its monitoring sessions. The backend does not provide a global monitoring-session list."
+              description="Choose an exam session to view its monitoring sessions."
             />
-          ) : query.isError ? null : (
-            <div className="space-y-1">
-              {selectedExamSessionLabel && (
-                <p className="text-sm text-secondary">
-                  Selected:{" "}
-                  <span className="font-medium text-foreground">
-                    {selectedExamSessionLabel}
-                  </span>
-                </p>
-              )}
-            </div>
-          )}
-
-          {examSessionId && (
+          ) : (
             <DataTable
               columns={columns}
               data={query.data?.items ?? []}
@@ -327,6 +301,8 @@ export function MonitoringOverview({
               emptyDescription="No monitoring session has been created for this exam session."
               page={page}
               pageCount={pageCount}
+              total={query.data ? total : undefined}
+              itemLabel="monitoring sessions"
               onPageChange={setPage}
             />
           )}

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import {
   FilterGroup,
@@ -38,7 +38,7 @@ const columns: ColumnDef<Exam>[] = [
     cell: ({ row }) => (
       <Link
         href={`/admin/exams/${row.original.id}`}
-        className="block max-w-[130px] break-words font-medium text-foreground underline-offset-4 hover:text-primary hover:underline sm:max-w-[180px] lg:max-w-[260px] xl:max-w-[340px]"
+        className="block min-w-[180px] max-w-[340px] break-words font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
       >
         {row.original.title}
       </Link>
@@ -58,7 +58,7 @@ const columns: ColumnDef<Exam>[] = [
   {
     accessorKey: "duration_minutes",
     header: "Duration",
-    meta: { className: "hidden lg:table-cell" },
+    meta: { className: "hidden lg:table-cell whitespace-nowrap" },
     cell: ({ row }) => `${row.original.duration_minutes} min`,
   },
   {
@@ -84,12 +84,11 @@ const columns: ColumnDef<Exam>[] = [
   {
     id: "actions",
     header: "",
+    meta: { className: "whitespace-nowrap text-right" },
     cell: ({ row }) => (
-      <div className="text-right">
-        <Button asChild variant="secondary" size="sm">
-          <Link href={`/admin/exams/${row.original.id}`}>View</Link>
-        </Button>
-      </div>
+      <Button asChild variant="secondary" size="sm">
+        <Link href={`/admin/exams/${row.original.id}`}>View</Link>
+      </Button>
     ),
   },
 ];
@@ -118,7 +117,24 @@ export function ExamsManagement() {
 
       <Card>
         <div className="px-5 pt-5">
-          <TableToolbar>
+          <TableToolbar
+            actions={
+              statusFilter ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setStatusFilter(undefined);
+                    setPage(1);
+                  }}
+                  className="text-secondary"
+                >
+                  <X className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          >
             <FilterGroup label="Exam status">
               <Select
                 value={statusFilter ?? "all"}
@@ -159,6 +175,8 @@ export function ExamsManagement() {
           }
           page={page}
           pageCount={pageCount}
+          total={query.data ? total : undefined}
+          itemLabel="exams"
           onPageChange={setPage}
         />
       </Card>

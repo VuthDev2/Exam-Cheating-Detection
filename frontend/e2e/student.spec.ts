@@ -201,10 +201,10 @@ test.describe.serial("Student B monitoring workflow", () => {
     await expect(page.getByRole("button", { name: /Start monitoring/i })).toBeEnabled();
     await page.getByRole("button", { name: /Start monitoring/i }).click();
     await expect(page.getByText("Monitoring session ready.").first()).toBeVisible();
-    await expect(page.getByText("Persisted monitoring status")).toBeVisible();
-    await expect(page.getByText("Calibration status")).toBeVisible();
-    await expect(page.getByText("Worker availability")).toBeVisible();
-    await expect(page.getByText("Worker state")).toBeVisible();
+    await expect(page.getByText("Monitoring status")).toBeVisible();
+    await expect(page.getByText("Camera check")).toBeVisible();
+    await expect(page.getByText("Monitoring service")).toBeVisible();
+    await expect(page.getByText("Monitoring state")).toBeVisible();
   });
 
   test("captures monitoring session id", async ({ request, credentials }) => {

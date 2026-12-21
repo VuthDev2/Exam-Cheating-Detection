@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import {
   FilterGroup,
@@ -64,23 +64,21 @@ export function SessionsManagement() {
         accessorKey: "id",
         header: "Session",
         cell: ({ row }) => (
-          <Link
-            href={`/admin/exam-sessions/${row.original.id}`}
-            className="font-mono text-xs font-medium text-primary underline-offset-4 hover:underline"
-          >
-            {shortId(row.original.id)}
-          </Link>
-        ),
-      },
-      {
-        accessorKey: "exam_id",
-        header: "Exam",
-        meta: { className: "hidden lg:table-cell" },
-        cell: ({ row }) => (
-          <span className="block max-w-[160px] break-words text-foreground lg:max-w-[240px]">
-            {examTitles.get(row.original.exam_id) ??
-              shortId(row.original.exam_id)}
-          </span>
+          <div className="min-w-0">
+            <Link
+              href={`/admin/exam-sessions/${row.original.id}`}
+              className="font-mono text-xs font-medium text-primary underline-offset-4 hover:underline"
+            >
+              {shortId(row.original.id)}
+            </Link>
+            <p className="mt-1 break-words text-sm text-foreground">
+              {examTitles.get(row.original.exam_id) ??
+                shortId(row.original.exam_id)}
+            </p>
+            <p className="mt-0.5 font-mono text-xs text-secondary">
+              Exam {shortId(row.original.exam_id)}
+            </p>
+          </div>
         ),
       },
       {
@@ -100,7 +98,7 @@ export function SessionsManagement() {
       {
         accessorKey: "scheduled_start",
         header: "Scheduled start",
-        meta: { className: "hidden xl:table-cell" },
+        meta: { className: "hidden lg:table-cell" },
         cell: ({ row }) => (
           <span className="whitespace-nowrap text-secondary">
             {formatDateTime(row.original.scheduled_start)}
@@ -110,7 +108,7 @@ export function SessionsManagement() {
       {
         accessorKey: "scheduled_end",
         header: "Scheduled end",
-        meta: { className: "hidden min-[1440px]:table-cell" },
+        meta: { className: "hidden xl:table-cell" },
         cell: ({ row }) => (
           <span className="whitespace-nowrap text-secondary">
             {formatDateTime(row.original.scheduled_end)}
@@ -120,12 +118,11 @@ export function SessionsManagement() {
       {
         id: "actions",
         header: "",
+        meta: { className: "whitespace-nowrap text-right" },
         cell: ({ row }) => (
-          <div className="text-right">
-            <Button asChild variant="secondary" size="sm">
-              <Link href={`/admin/exam-sessions/${row.original.id}`}>View</Link>
-            </Button>
-          </div>
+          <Button asChild variant="secondary" size="sm">
+            <Link href={`/admin/exam-sessions/${row.original.id}`}>View</Link>
+          </Button>
         ),
       },
     ],
@@ -151,7 +148,25 @@ export function SessionsManagement() {
 
       <Card>
         <div className="px-5 pt-5">
-          <TableToolbar>
+          <TableToolbar
+            actions={
+              filtered ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setExamFilter(undefined);
+                    setStatusFilter(undefined);
+                    setPage(1);
+                  }}
+                  className="text-secondary"
+                >
+                  <X className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          >
             <FilterGroup label="Exam" className="sm:min-w-60">
               <Select
                 value={examFilter ?? "all"}
@@ -214,6 +229,8 @@ export function SessionsManagement() {
           }
           page={page}
           pageCount={pageCount}
+          total={query.data ? total : undefined}
+          itemLabel="sessions"
           onPageChange={setPage}
         />
       </Card>

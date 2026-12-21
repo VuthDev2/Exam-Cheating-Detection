@@ -1,4 +1,8 @@
-import type { BadgeProps } from "@/components/ui/badge";
+import {
+  EXAM_SESSION_STATUS_PRESENTATION,
+  getStatusPresentation,
+  type StatusTone,
+} from "@/lib/status";
 import type { ExamSessionStatus } from "@/types";
 
 export const EXAM_SESSION_STATUSES: readonly ExamSessionStatus[] = [
@@ -12,20 +16,21 @@ export const EXAM_SESSION_STATUS_LABELS: Record<
   ExamSessionStatus,
   string
 > = {
-  scheduled: "Scheduled",
-  running: "Running",
-  finished: "Finished",
-  cancelled: "Cancelled",
+  scheduled: EXAM_SESSION_STATUS_PRESENTATION.scheduled.label,
+  running: EXAM_SESSION_STATUS_PRESENTATION.running.label,
+  finished: EXAM_SESSION_STATUS_PRESENTATION.finished.label,
+  cancelled: EXAM_SESSION_STATUS_PRESENTATION.cancelled.label,
 };
 
+/** Derived from the shared status map. Use `statusTone("examSession", status)`. */
 export const EXAM_SESSION_STATUS_BADGE_VARIANT: Record<
   ExamSessionStatus,
-  BadgeProps["variant"]
+  StatusTone
 > = {
-  scheduled: "primary",
-  running: "warning",
-  finished: "success",
-  cancelled: "danger",
+  scheduled: EXAM_SESSION_STATUS_PRESENTATION.scheduled.tone,
+  running: EXAM_SESSION_STATUS_PRESENTATION.running.tone,
+  finished: EXAM_SESSION_STATUS_PRESENTATION.finished.tone,
+  cancelled: EXAM_SESSION_STATUS_PRESENTATION.cancelled.tone,
 };
 
 // Matches backend EXAM_SESSION_STATUS_TRANSITIONS.
@@ -39,8 +44,12 @@ export const EXAM_SESSION_STATUS_TRANSITIONS: Record<
   cancelled: ["cancelled"],
 };
 
-export function examSessionStatusLabel(status: ExamSessionStatus) {
-  return EXAM_SESSION_STATUS_LABELS[status] ?? status;
+export function examSessionStatusLabel(status: ExamSessionStatus | string) {
+  return getStatusPresentation("examSession", status).label;
+}
+
+export function examSessionStatusTone(status: ExamSessionStatus | string) {
+  return getStatusPresentation("examSession", status).tone;
 }
 
 export function canStartSession(status: ExamSessionStatus) {

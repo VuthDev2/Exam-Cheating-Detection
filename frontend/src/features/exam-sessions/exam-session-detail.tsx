@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { AlertMessage } from "@/components/feedback/alert-message";
+import { DangerZone } from "@/components/feedback/danger-zone";
 import { LoadingState } from "@/components/feedback/loading-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -39,7 +40,18 @@ import { SessionParticipants } from "@/features/participants/session-participant
 
 type ConfirmAction = "start" | "finish" | "cancel" | "delete" | null;
 
-export function ExamSessionDetail({ sessionId }: { sessionId: string }) {
+export function ExamSessionDetail({
+  sessionId,
+  context = "admin",
+}: {
+  sessionId: string;
+  context?: "admin" | "supervisor";
+}) {
+  const isSupervisor = context === "supervisor";
+  const listHref = isSupervisor ? "/supervisor/exams" : "/admin/exam-sessions";
+  const backLabel = isSupervisor
+    ? "Back to assigned exams"
+    : "Back to exam sessions";
   const router = useRouter();
   const queryClient = useQueryClient();
   const query = useExamSession(sessionId);
@@ -72,7 +84,7 @@ export function ExamSessionDetail({ sessionId }: { sessionId: string }) {
         toast.success("Exam session deleted.");
         invalidate();
         setConfirmAction(null);
-        router.push("/admin/exam-sessions");
+        router.push(listHref);
         return;
       }
       const nextStatus =
@@ -103,10 +115,10 @@ export function ExamSessionDetail({ sessionId }: { sessionId: string }) {
   };
 
   const backButton = (
-    <Button asChild variant="secondary" size="sm">
-      <Link href="/admin/exam-sessions">
-        <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
-        Back to exam sessions
+    <Button asChild variant="ghost" size="sm" className="-ml-2">
+      <Link href={listHref}>
+        <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden="true" />
+        {backLabel}
       </Link>
     </Button>
   );
@@ -169,25 +181,18 @@ export function ExamSessionDetail({ sessionId }: { sessionId: string }) {
 
   return (
     <div className="space-y-6">
-      <div>{backButton}</div>
-
       <PageHeader
+        back={backButton}
         title={examTitle}
         description="Session overview, schedule, participants, and monitoring records."
         actions={
           <>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setEditOpen(true)}
-            >
+            <Button variant="secondary" onClick={() => setEditOpen(true)}>
               <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
               Edit schedule
             </Button>
             {canStartSession(session.status) && (
               <Button
-                variant="secondary"
-                size="sm"
                 onClick={() => setConfirmAction("start")}
                 disabled={pending}
               >
@@ -198,7 +203,6 @@ export function ExamSessionDetail({ sessionId }: { sessionId: string }) {
             {canFinishSession(session.status) && (
               <Button
                 variant="secondary"
-                size="sm"
                 onClick={() => setConfirmAction("finish")}
                 disabled={pending}
               >
@@ -209,23 +213,14 @@ export function ExamSessionDetail({ sessionId }: { sessionId: string }) {
             {canCancelSession(session.status) && (
               <Button
                 variant="secondary"
-                size="sm"
                 onClick={() => setConfirmAction("cancel")}
                 disabled={pending}
+                className="text-danger hover:text-danger"
               >
                 <Ban className="mr-2 h-4 w-4" aria-hidden="true" />
                 Cancel
               </Button>
             )}
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => setConfirmAction("delete")}
-              disabled={pending}
-            >
-              <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
-              Delete
-            </Button>
           </>
         }
       />
@@ -239,14 +234,31 @@ export function ExamSessionDetail({ sessionId }: { sessionId: string }) {
       <SessionOverview
         session={session}
         examTitle={examTitle}
-        examHref={`/admin/exams/${session.exam_id}`}
+        examHref={isSupervisor ? undefined : `/admin/exams/${session.exam_id}`}
       />
 
-      <SessionParticipants sessionId={sessionId} />
+      <SessionParticipants sessionId={sessionId} context={context} />
 
       <SessionMonitoringRecords
         examSessionId={sessionId}
-        basePath="/admin"
+        basePath={isSupervisor ? "/supervisor" : "/admin"}
+        reviewBasePath={
+          isSupervisor ? "/supervisor/reviews" : "/admin/events"
+        }
+      />
+
+      <DangerZone
+        description="Delete this exam session. Deletion is not allowed when participants are assigned."
+        action={
+          <Button
+            variant="destructive"
+            onClick={() => setConfirmAction("delete")}
+            disabled={pending}
+          >
+            <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
+            Delete
+          </Button>
+        }
       />
 
       <ExamSessionFormDialog

@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,7 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label, RequiredMark } from "@/components/ui/label";
+import { FormField } from "@/components/ui/form-field";
 import {
   Select,
   SelectContent,
@@ -26,7 +26,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AlertMessage } from "@/components/feedback/alert-message";
-import { FormError } from "@/components/feedback/error-state";
 import { participantsApi } from "@/lib/api";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import {
@@ -151,12 +150,19 @@ function AddParticipantForm({
       </DialogHeader>
 
       <form className="space-y-4" onSubmit={onSubmit} noValidate>
-        <div className="space-y-1.5">
-          <Label htmlFor="participant-student-search">Find student</Label>
+        <FormField
+          id="participant-student-search"
+          label="Find student"
+          helper={`Search filters the active student records already loaded from the API.${
+            options.length >= 200
+              ? " The API caps this list at 200 active students."
+              : ""
+          }`}
+        >
           <div className="relative">
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary"
             />
             <Input
               id="participant-student-search"
@@ -164,23 +170,31 @@ function AddParticipantForm({
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search loaded students by name, email, or ID"
               className="pl-9"
+              aria-describedby="participant-student-search-helper"
               disabled={students.isLoading || noEligibleStudents}
             />
           </div>
-          <p className="text-xs leading-5 text-secondary">
-            Search filters the active student records already loaded from the
-            API.
-            {options.length >= 200
-              ? " The API caps this list at 200 active students."
-              : ""}
-          </p>
-        </div>
+        </FormField>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="participant-student">
-            Student
-            <RequiredMark />
-          </Label>
+        <FormField
+          id="participant-student"
+          label="Student"
+          required
+          error={form.formState.errors.student_id?.message}
+          helper={
+            students.isLoading
+              ? "Loading active student accounts…"
+              : noEligibleStudents
+                ? "All active student accounts returned by the API are already assigned to this session."
+                : noSearchMatches
+                  ? "No eligible students match your search."
+                  : !students.isError && eligible.length > 0
+                    ? `${eligible.length} eligible student${
+                        eligible.length === 1 ? "" : "s"
+                      } available.`
+                    : undefined
+          }
+        >
           <Controller
             control={form.control}
             name="student_id"
@@ -220,47 +234,20 @@ function AddParticipantForm({
               </Select>
             )}
           />
-          {form.formState.errors.student_id && (
-            <FormError id="participant-student-error">
-              {form.formState.errors.student_id.message}
-            </FormError>
-          )}
+        </FormField>
 
-          {students.isLoading && (
-            <p className="text-xs text-secondary">
-              Loading active student accounts…
-            </p>
-          )}
-          {students.isError && (
-            <AlertMessage tone="danger" role="alert">
-              {getApiErrorMessage(students.error)}{" "}
-              <button
-                type="button"
-                className="font-medium underline underline-offset-2"
-                onClick={() => void students.refetch()}
-              >
-                Try again
-              </button>
-            </AlertMessage>
-          )}
-          {noEligibleStudents && (
-            <p className="text-xs text-secondary">
-              All active student accounts returned by the API are already
-              assigned to this session.
-            </p>
-          )}
-          {noSearchMatches && (
-            <p className="text-xs text-secondary">
-              No eligible students match your search.
-            </p>
-          )}
-          {!students.isLoading && !students.isError && eligible.length > 0 && (
-            <p className="text-xs text-secondary">
-              {eligible.length} eligible student
-              {eligible.length === 1 ? "" : "s"} available.
-            </p>
-          )}
-        </div>
+        {students.isError && (
+          <AlertMessage tone="danger" role="alert">
+            {getApiErrorMessage(students.error)}{" "}
+            <button
+              type="button"
+              className="font-medium underline underline-offset-2"
+              onClick={() => void students.refetch()}
+            >
+              Try again
+            </button>
+          </AlertMessage>
+        )}
 
         {formError && (
           <AlertMessage tone="danger" role="alert">
@@ -277,10 +264,7 @@ function AddParticipantForm({
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={pending}>
-            {pending && (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-            )}
+          <Button type="submit" loading={pending}>
             Add participant
           </Button>
         </DialogFooter>

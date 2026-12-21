@@ -5,7 +5,6 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,7 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label, RequiredMark } from "@/components/ui/label";
+import { FormField } from "@/components/ui/form-field";
 import {
   Select,
   SelectContent,
@@ -24,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FormError } from "@/components/feedback/error-state";
+import { FormErrorBox } from "@/components/feedback/error-state";
 import {
   examSessionsApi,
   type ExamSessionCreateInput,
@@ -168,11 +167,17 @@ function CreateSessionForm({
       </DialogHeader>
 
       <form className="space-y-4" onSubmit={onSubmit} noValidate>
-        <div className="space-y-1.5">
-          <Label htmlFor="session-exam">
-            Exam
-            <RequiredMark />
-          </Label>
+        <FormField
+          id="session-exam"
+          label="Exam"
+          required
+          error={form.formState.errors.exam_id?.message}
+          helper={
+            !examsLoading && exams.length === 0
+              ? "No exams available. Create an exam first."
+              : undefined
+          }
+        >
           <Controller
             control={form.control}
             name="exam_id"
@@ -189,7 +194,9 @@ function CreateSessionForm({
                   aria-describedby={
                     form.formState.errors.exam_id
                       ? "session-exam-error"
-                      : undefined
+                      : !examsLoading && exams.length === 0
+                        ? "session-exam-helper"
+                        : undefined
                   }
                 >
                   <SelectValue placeholder="Select exam" />
@@ -204,24 +211,15 @@ function CreateSessionForm({
               </Select>
             )}
           />
-          {form.formState.errors.exam_id && (
-            <FormError id="session-exam-error">
-              {form.formState.errors.exam_id.message}
-            </FormError>
-          )}
-          {!examsLoading && exams.length === 0 && (
-            <p className="text-xs text-secondary">
-              No exams available. Create an exam first.
-            </p>
-          )}
-        </div>
+        </FormField>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="session-start">
-              Scheduled start
-              <RequiredMark />
-            </Label>
+          <FormField
+            id="session-start"
+            label="Scheduled start"
+            required
+            error={form.formState.errors.scheduled_start?.message}
+          >
             <Input
               id="session-start"
               type="datetime-local"
@@ -234,17 +232,13 @@ function CreateSessionForm({
               }
               {...form.register("scheduled_start")}
             />
-            {form.formState.errors.scheduled_start && (
-              <FormError id="session-start-error">
-                {form.formState.errors.scheduled_start.message}
-              </FormError>
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="session-end">
-              Scheduled end
-              <RequiredMark />
-            </Label>
+          </FormField>
+          <FormField
+            id="session-end"
+            label="Scheduled end"
+            required
+            error={form.formState.errors.scheduled_end?.message}
+          >
             <Input
               id="session-end"
               type="datetime-local"
@@ -257,22 +251,10 @@ function CreateSessionForm({
               }
               {...form.register("scheduled_end")}
             />
-            {form.formState.errors.scheduled_end && (
-              <FormError id="session-end-error">
-                {form.formState.errors.scheduled_end.message}
-              </FormError>
-            )}
-          </div>
+          </FormField>
         </div>
 
-        {formError && (
-          <div
-            role="alert"
-            className="rounded-md border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger"
-          >
-            {formError}
-          </div>
-        )}
+        {formError && <FormErrorBox>{formError}</FormErrorBox>}
 
         <DialogFooter>
           <Button
@@ -283,8 +265,7 @@ function CreateSessionForm({
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={pending}>
-            {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          <Button type="submit" loading={pending}>
             Create session
           </Button>
         </DialogFooter>
@@ -354,11 +335,12 @@ function EditSessionForm({
 
       <form className="space-y-4" onSubmit={onSubmit} noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-session-start">
-              Scheduled start
-              <RequiredMark />
-            </Label>
+          <FormField
+            id="edit-session-start"
+            label="Scheduled start"
+            required
+            error={form.formState.errors.scheduled_start?.message}
+          >
             <Input
               id="edit-session-start"
               type="datetime-local"
@@ -371,17 +353,13 @@ function EditSessionForm({
               }
               {...form.register("scheduled_start")}
             />
-            {form.formState.errors.scheduled_start && (
-              <FormError id="edit-session-start-error">
-                {form.formState.errors.scheduled_start.message}
-              </FormError>
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-session-end">
-              Scheduled end
-              <RequiredMark />
-            </Label>
+          </FormField>
+          <FormField
+            id="edit-session-end"
+            label="Scheduled end"
+            required
+            error={form.formState.errors.scheduled_end?.message}
+          >
             <Input
               id="edit-session-end"
               type="datetime-local"
@@ -394,22 +372,10 @@ function EditSessionForm({
               }
               {...form.register("scheduled_end")}
             />
-            {form.formState.errors.scheduled_end && (
-              <FormError id="edit-session-end-error">
-                {form.formState.errors.scheduled_end.message}
-              </FormError>
-            )}
-          </div>
+          </FormField>
         </div>
 
-        {formError && (
-          <div
-            role="alert"
-            className="rounded-md border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger"
-          >
-            {formError}
-          </div>
-        )}
+        {formError && <FormErrorBox>{formError}</FormErrorBox>}
 
         <DialogFooter>
           <Button
@@ -420,8 +386,7 @@ function EditSessionForm({
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={pending}>
-            {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          <Button type="submit" loading={pending}>
             Save changes
           </Button>
         </DialogFooter>

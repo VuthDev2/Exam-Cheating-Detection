@@ -580,6 +580,9 @@ class MonitoringEngine:
                 "mouth": None,
                 "calibration": self.calibration_progress,
                 "recorded_events": recorded_events,
+                "active_states": [
+                    k for k, v in self.previous_states.items() if v
+                ],
             }
 
         face_count = len(faces)
@@ -653,6 +656,9 @@ class MonitoringEngine:
         # Progress only, never the internal sample list.
         observations["calibration"] = self.calibration_progress
         observations["recorded_events"] = recorded_events
+        observations["active_states"] = [
+            k for k, v in self.previous_states.items() if v
+        ]
 
         return observations
 

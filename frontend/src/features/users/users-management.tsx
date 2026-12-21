@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import {
   FilterGroup,
@@ -37,30 +37,25 @@ import type { Role, User, UserStatus } from "@/types";
 const columns: ColumnDef<User>[] = [
   {
     accessorKey: "full_name",
-    header: "Name",
+    header: "User",
     cell: ({ row }) => (
-      <Link
-        href={`/admin/users/${row.original.id}`}
-        className="block max-w-[120px] break-words font-medium text-foreground underline-offset-4 hover:text-primary hover:underline sm:max-w-[220px] lg:max-w-[260px]"
-      >
-        {row.original.full_name}
-      </Link>
-    ),
-  },
-  {
-    accessorKey: "email",
-    header: "Email",
-    meta: { className: "hidden xl:table-cell" },
-    cell: ({ row }) => (
-      <span className="block max-w-[200px] break-all text-secondary">
-        {row.original.email}
-      </span>
+      <div className="min-w-0">
+        <Link
+          href={`/admin/users/${row.original.id}`}
+          className="block break-words font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+        >
+          {row.original.full_name}
+        </Link>
+        <span className="mt-0.5 block break-all text-xs text-secondary">
+          {row.original.email}
+        </span>
+      </div>
     ),
   },
   {
     accessorKey: "role",
     header: "Role",
-    meta: { className: "hidden sm:table-cell md:hidden lg:table-cell" },
+    meta: { className: "hidden lg:table-cell" },
     cell: ({ row }) => (
       <StatusBadge
         tone={ROLE_BADGE_VARIANT[row.original.role] ?? "neutral"}
@@ -84,20 +79,21 @@ const columns: ColumnDef<User>[] = [
   {
     accessorKey: "created_at",
     header: "Created",
-    meta: { className: "hidden 2xl:table-cell" },
+    meta: { className: "hidden xl:table-cell" },
     cell: ({ row }) => (
-      <span className="whitespace-nowrap text-secondary">{formatDate(row.original.created_at)}</span>
+      <span className="whitespace-nowrap text-secondary">
+        {formatDate(row.original.created_at)}
+      </span>
     ),
   },
   {
     id: "actions",
     header: "",
+    meta: { className: "whitespace-nowrap text-right" },
     cell: ({ row }) => (
-      <div className="text-right">
-        <Button asChild variant="secondary" size="sm">
-          <Link href={`/admin/users/${row.original.id}`}>View</Link>
-        </Button>
-      </div>
+      <Button asChild variant="secondary" size="sm">
+        <Link href={`/admin/users/${row.original.id}`}>View</Link>
+      </Button>
     ),
   },
 ];
@@ -118,6 +114,12 @@ export function UsersManagement() {
   const pageCount = hasNext ? page + 1 : page;
   const filtered = Boolean(roleFilter || statusFilter);
 
+  const clearFilters = () => {
+    setRoleFilter(undefined);
+    setStatusFilter(undefined);
+    setPage(1);
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -133,7 +135,21 @@ export function UsersManagement() {
 
       <Card>
         <div className="px-5 pt-5">
-          <TableToolbar>
+          <TableToolbar
+            actions={
+              filtered ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearFilters}
+                  className="text-secondary"
+                >
+                  <X className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          >
             <FilterGroup label="Role">
               <Select
                 value={roleFilter ?? "all"}

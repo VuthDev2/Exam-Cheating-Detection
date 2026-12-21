@@ -48,7 +48,7 @@ const DialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn("fixed inset-0 z-50 bg-slate-950/45 data-[state=open]:animate-fade-in", className)}
+    className={cn("fixed inset-0 z-50 bg-foreground/45 data-[state=open]:animate-fade-in", className)}
     {...props}
   />
 ));
@@ -78,7 +78,7 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30">
+      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-md p-1 text-secondary transition-colors duration-fast hover:bg-accent hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>

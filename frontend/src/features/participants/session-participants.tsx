@@ -74,12 +74,12 @@ export function SessionParticipants({
         accessorKey: "student_id",
         header: "Student",
         cell: ({ row }) => (
-          <div>
-            <p className="max-w-[120px] break-words font-medium text-foreground sm:max-w-[180px] lg:max-w-[240px]">
+          <div className="min-w-0">
+            <p className="max-w-[180px] break-words font-medium text-foreground lg:max-w-[240px]">
               {studentNames.get(row.original.student_id) ??
                 shortId(row.original.student_id)}
             </p>
-            <p className="hidden font-mono text-xs text-secondary sm:block">
+            <p className="mt-0.5 font-mono text-xs text-secondary">
               {shortId(row.original.student_id)}
             </p>
           </div>
@@ -102,7 +102,7 @@ export function SessionParticipants({
       {
         accessorKey: "joined_at",
         header: "Joined",
-        meta: { className: "hidden min-[1440px]:table-cell" },
+        meta: { className: "hidden lg:table-cell" },
         cell: ({ row }) => (
           <span className="whitespace-nowrap text-secondary">
             {formatDateTime(row.original.joined_at)}
@@ -112,7 +112,7 @@ export function SessionParticipants({
       {
         accessorKey: "submitted_at",
         header: "Submitted",
-        meta: { className: "hidden min-[1440px]:table-cell" },
+        meta: { className: "hidden xl:table-cell" },
         cell: ({ row }) => (
           <span className="whitespace-nowrap text-secondary">
             {formatDateTime(row.original.submitted_at)}
@@ -124,11 +124,11 @@ export function SessionParticipants({
         header: "",
         meta: { className: "whitespace-nowrap" },
         cell: ({ row }) => (
-          <div className="flex flex-col items-stretch gap-1.5 lg:flex-row lg:items-center lg:justify-end lg:gap-2">
+          <div className="flex flex-col items-stretch gap-1.5 sm:flex-row sm:items-center sm:justify-end sm:gap-2">
             <Button
               variant="secondary"
               size="sm"
-              className="w-full lg:w-auto"
+              className="w-full sm:w-auto"
               onClick={() => setDetailParticipant(row.original)}
             >
               View
@@ -137,12 +137,12 @@ export function SessionParticipants({
               <Button
                 variant="secondary"
                 size="sm"
-                className="w-full lg:w-auto"
+                className="w-full sm:w-auto"
                 aria-label="Mark absent"
                 onClick={() => setAbsentTarget(row.original)}
               >
-                <UserX className="h-3.5 w-3.5 lg:mr-1.5" aria-hidden="true" />
-                <span className="hidden lg:inline">Mark absent</span>
+                <UserX className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                <span>Mark absent</span>
               </Button>
             )}
           </div>
@@ -189,7 +189,7 @@ export function SessionParticipants({
           Add participant
         </Button>
       </CardHeader>
-      <CardContent className="space-y-4 px-0 pb-0">
+      <CardContent className="space-y-4 px-0 pb-0 pt-0">
         {actionError && (
           <AlertMessage
             tone="danger"

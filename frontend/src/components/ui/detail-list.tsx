@@ -31,7 +31,7 @@ export function DetailItem({
 }: DetailItemProps) {
   return (
     <div className={cn(wide && "sm:col-span-2", className)}>
-      <dt className="text-xs font-medium text-secondary">{label}</dt>
+      <dt className="text-meta font-medium text-secondary">{label}</dt>
       <dd
         className={cn(
           "mt-1 text-sm text-foreground",

@@ -9,9 +9,9 @@ export const metadata: Metadata = {
 export default function ForgotPasswordPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10 sm:px-6">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 text-center shadow-card sm:p-8">
-        <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-500">
-          <KeyRound className="h-5 w-5" />
+      <div className="w-full max-w-md rounded-xl border border-border bg-surface p-6 text-center shadow-card sm:p-8">
+        <span className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-accent text-secondary">
+          <KeyRound className="h-5 w-5" aria-hidden="true" />
         </span>
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
           Password reset is not available

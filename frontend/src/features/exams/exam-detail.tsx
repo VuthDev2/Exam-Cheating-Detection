@@ -25,6 +25,7 @@ import { DetailItem, DetailList } from "@/components/ui/detail-list";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { AlertMessage } from "@/components/feedback/alert-message";
+import { DangerZone } from "@/components/feedback/danger-zone";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { LoadingState } from "@/components/feedback/loading-state";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -42,20 +43,16 @@ import {
   examSessionsQueryKeys,
   useExamSessionsForExam,
 } from "@/features/exam-sessions/queries";
-import { examSessionStatusLabel } from "@/features/exam-sessions/constants";
+import {
+  examSessionStatusLabel,
+  examSessionStatusTone,
+} from "@/features/exam-sessions/constants";
 
 interface ExamDetailProps {
   examId: string;
 }
 
 type ConfirmAction = "publish" | "archive" | "delete" | null;
-
-const SESSION_TONE = {
-  scheduled: "info",
-  running: "warning",
-  finished: "success",
-  cancelled: "danger",
-} as const;
 
 export function ExamDetail({ examId }: ExamDetailProps) {
   const router = useRouter();
@@ -111,9 +108,9 @@ export function ExamDetail({ examId }: ExamDetailProps) {
   };
 
   const backButton = (
-    <Button asChild variant="secondary" size="sm">
+    <Button asChild variant="ghost" size="sm" className="-ml-2">
       <Link href="/admin/exams">
-        <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
+        <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden="true" />
         Back to exams
       </Link>
     </Button>
@@ -170,27 +167,27 @@ export function ExamDetail({ examId }: ExamDetailProps) {
     },
   }[confirmAction ?? "publish"];
 
+  const lifecycleNote =
+    exam.status === "draft"
+      ? "This exam is a draft. Publish it when it is ready for scheduling, or archive it to retire it."
+      : exam.status === "published"
+        ? "This exam is published. It can be archived, but it cannot return to draft."
+        : "This exam is archived. No further status changes are available.";
+
   return (
     <div className="space-y-6">
-      <div>{backButton}</div>
-
       <PageHeader
+        back={backButton}
         title={exam.title}
         description="Examination record, schedule, lifecycle state, and related sessions."
         actions={
           <>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setEditOpen(true)}
-            >
+            <Button variant="secondary" onClick={() => setEditOpen(true)}>
               <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
               Edit
             </Button>
             {canPublish && (
               <Button
-                variant="secondary"
-                size="sm"
                 onClick={() => setConfirmAction("publish")}
                 disabled={pending}
               >
@@ -201,7 +198,6 @@ export function ExamDetail({ examId }: ExamDetailProps) {
             {canArchive && (
               <Button
                 variant="secondary"
-                size="sm"
                 onClick={() => setConfirmAction("archive")}
                 disabled={pending}
               >
@@ -209,15 +205,6 @@ export function ExamDetail({ examId }: ExamDetailProps) {
                 Archive
               </Button>
             )}
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => setConfirmAction("delete")}
-              disabled={pending}
-            >
-              <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
-              Delete
-            </Button>
           </>
         }
       />
@@ -225,13 +212,6 @@ export function ExamDetail({ examId }: ExamDetailProps) {
       {actionError && (
         <AlertMessage tone="danger" role="alert">
           {actionError}
-        </AlertMessage>
-      )}
-
-      {exam.status === "archived" && (
-        <AlertMessage title="This exam is archived.">
-          Archived exams cannot move to another lifecycle status. Existing
-          records remain available to view.
         </AlertMessage>
       )}
 
@@ -288,19 +268,14 @@ export function ExamDetail({ examId }: ExamDetailProps) {
 
         <Card className="h-fit">
           <CardHeader>
-            <CardTitle>Lifecycle guidance</CardTitle>
+            <CardTitle>Lifecycle</CardTitle>
             <CardDescription>
-              Allowed status changes follow backend transition rules.
+              Status changes follow backend transition rules.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <AlertMessage tone={exam.status === "draft" ? "warning" : "info"}>
-              {exam.status === "draft" &&
-                "This exam is a draft. Publish it when it is ready for scheduling, or archive it to retire it."}
-              {exam.status === "published" &&
-                "This exam is published. It can be archived, but it cannot return to draft."}
-              {exam.status === "archived" &&
-                "This exam is archived. No further status changes are available."}
+              {lifecycleNote}
             </AlertMessage>
             <p className="text-xs leading-5 text-secondary">
               Deleting is only allowed when no exam sessions reference this
@@ -342,7 +317,7 @@ export function ExamDetail({ examId }: ExamDetailProps) {
                 {relatedSessions.map((session) => (
                   <li
                     key={session.id}
-                    className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-3 px-5 py-4 transition-colors duration-fast hover:bg-accent/50 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0 space-y-1">
                       <Link
@@ -358,7 +333,7 @@ export function ExamDetail({ examId }: ExamDetailProps) {
                     </div>
                     <div className="flex flex-wrap items-center gap-2.5">
                       <StatusBadge
-                        tone={SESSION_TONE[session.status] ?? "neutral"}
+                        tone={examSessionStatusTone(session.status)}
                       >
                         {examSessionStatusLabel(session.status)}
                       </StatusBadge>
@@ -381,6 +356,20 @@ export function ExamDetail({ examId }: ExamDetailProps) {
           )}
         </CardContent>
       </Card>
+
+      <DangerZone
+        description="Delete this exam. Deletion is only allowed when no exam sessions reference the exam."
+        action={
+          <Button
+            variant="destructive"
+            onClick={() => setConfirmAction("delete")}
+            disabled={pending}
+          >
+            <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
+            Delete
+          </Button>
+        }
+      />
 
       <ExamFormDialog
         open={editOpen}

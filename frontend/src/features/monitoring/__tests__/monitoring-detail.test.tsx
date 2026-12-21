@@ -101,7 +101,7 @@ describe("MonitoringDetail", () => {
     );
 
     expect(
-      await screen.findByText("Live video is not connected.")
+      await screen.findByRole("heading", { name: "Monitoring session" })
     ).toBeInTheDocument();
     expect(screen.getByText("Monitoring")).toBeInTheDocument();
     expect(screen.getByText("Calibrated")).toBeInTheDocument();
@@ -157,7 +157,7 @@ describe("MonitoringDetail", () => {
         examSessionId={EXAM_SESSION_ID}
       />
     );
-    await screen.findByText("Live video is not connected.");
+    await screen.findByRole("heading", { name: "Monitoring session" });
 
     await user.click(screen.getByRole("button", { name: "Stop session" }));
     const dialog = await screen.findByRole("dialog");

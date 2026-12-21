@@ -94,14 +94,14 @@ test.describe.serial("Supervisor A ownership workflow", () => {
 
   test("shows only Supervisor A assigned exams and sessions", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "supervisorA");
-    await navTo(page, "Assigned exams");
+    await navTo(page, "Assigned exam sessions");
     await expect(page.getByText(/E2E Exam A/).first()).toBeVisible();
     await expect(page.getByText(/E2E Exam B/).first()).not.toBeVisible();
   });
 
   test("opens Supervisor A session detail", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "supervisorA");
-    await navTo(page, "Assigned exams");
+    await navTo(page, "Assigned exam sessions");
     const sessionLink = page.locator(
       `a[href="/supervisor/exams/${manifest.sessionAId}"]`
     ).first();
@@ -120,14 +120,14 @@ test.describe.serial("Supervisor B ownership workflow", () => {
   test("logs in as Supervisor B and sees only own records", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "supervisorB");
     await expect(page).toHaveURL(/\/supervisor\/dashboard$/);
-    await navTo(page, "Assigned exams");
+    await navTo(page, "Assigned exam sessions");
     await expect(page.getByText(/E2E Exam B/).first()).toBeVisible();
     await expect(page.getByText(/E2E Exam A/).first()).not.toBeVisible();
   });
 
   test("opens Supervisor B session detail", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "supervisorB");
-    await navTo(page, "Assigned exams");
+    await navTo(page, "Assigned exam sessions");
     const sessionLink = page.locator(
       `a[href="/supervisor/exams/${manifest.sessionBId}"]`
     ).first();
@@ -225,7 +225,7 @@ test.describe.serial("Direct backend ownership verification", () => {
 test.describe.serial("Supervisor session management", () => {
   test("shows session details, participants, and monitoring records", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "supervisorA");
-    await navTo(page, "Assigned exams");
+    await navTo(page, "Assigned exam sessions");
     const sessionLink = page.locator(
       `a[href="/supervisor/exams/${manifest.sessionAId}"]`
     ).first();
@@ -377,7 +377,7 @@ test.describe.serial("Monitoring review scenario setup", () => {
 test.describe.serial("Supervisor event review workflow", () => {
   test("reviews three observations with all decisions", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "supervisorA");
-    await navTo(page, "Reviews");
+    await navTo(page, "Event review");
 
     // Select the disposable exam session by typing its unique exam title.
     await page.locator("#events-exam-session").click();
@@ -461,7 +461,7 @@ test.describe.serial("Supervisor event review workflow", () => {
 
   test("reloads and shows saved reviews", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "supervisorA");
-    await navTo(page, "Reviews");
+    await navTo(page, "Event review");
     await page.locator("#events-exam-session").click();
     await expect(page.getByRole("listbox")).toBeVisible();
     await page.keyboard.type(disposableExamTitle, { delay: 10 });
@@ -485,7 +485,7 @@ test.describe.serial("Supervisor event review workflow", () => {
 test.describe.serial("Supervisor review history", () => {
   test("displays saved decisions and scope notice", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "supervisorA");
-    await navTo(page, "History");
+    await navTo(page, "Review history");
     await expect(page.getByText(/No issue|Needs attention|Inconclusive/i).first()).toBeVisible();
   });
 });

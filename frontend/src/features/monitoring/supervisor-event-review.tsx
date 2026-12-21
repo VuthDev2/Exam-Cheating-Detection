@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Download, Loader2, RefreshCw } from "lucide-react";
+import { downloadEventsCsv } from "@/lib/csv";
 import { toast } from "sonner";
 import { DataTable } from "@/components/data-table/data-table";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -351,10 +352,28 @@ export function SupervisorEventReview({
         title="Event review"
         description="Review persisted automated monitoring observations and separate supervisor review records."
         actions={
-          <Button variant="secondary" size="sm" onClick={refresh}>
-            <RefreshCw className="mr-2 h-3.5 w-3.5" />
-            Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            {monitoringSessionId && (eventsQuery.data?.items?.length ?? 0) > 0 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  downloadEventsCsv(
+                    eventsQuery.data?.items ?? [],
+                    reviewsByEvent,
+                    monitoringSessionId
+                  )
+                }
+              >
+                <Download className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+                Export CSV
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" onClick={refresh}>
+              <RefreshCw className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+              Refresh
+            </Button>
+          </div>
         }
       />
 
@@ -707,7 +726,7 @@ export function SupervisorEventReview({
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="space-y-3 rounded-lg border border-border bg-slate-50/70 p-4">
+              <div className="space-y-3 rounded-lg border border-border bg-accent/50 p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge tone="neutral" dot={false}>
                     {eventTypeLabel(reviewEvent.event_type)}
@@ -758,7 +777,7 @@ export function SupervisorEventReview({
                             "flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/30",
                             selected
                               ? "border-primary bg-primary-soft/60"
-                              : "border-border bg-surface hover:border-slate-300"
+                              : "border-border bg-surface hover:border-border-strong"
                           )}
                         >
                           <input

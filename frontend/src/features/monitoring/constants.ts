@@ -1,4 +1,10 @@
-import type { BadgeProps } from "@/components/ui/badge";
+import {
+  CALIBRATION_STATUS_PRESENTATION,
+  MONITORING_STATUS_PRESENTATION,
+  REVIEW_STATUS_PRESENTATION,
+  getStatusPresentation,
+  type StatusTone,
+} from "@/lib/status";
 import type {
   MonitoringCalibrationStatus,
   MonitoringEventType,
@@ -20,74 +26,66 @@ export const MONITORING_STATUS_LABELS: Record<
   MonitoringSessionStatus,
   string
 > = {
-  pending: "Pending",
-  connecting: "Connecting",
-  calibrating: "Calibrating",
-  monitoring: "Monitoring",
-  disconnected: "Disconnected",
-  failed: "Failed",
-  ended: "Ended",
+  pending: MONITORING_STATUS_PRESENTATION.pending.label,
+  connecting: MONITORING_STATUS_PRESENTATION.connecting.label,
+  calibrating: MONITORING_STATUS_PRESENTATION.calibrating.label,
+  monitoring: MONITORING_STATUS_PRESENTATION.monitoring.label,
+  disconnected: MONITORING_STATUS_PRESENTATION.disconnected.label,
+  failed: MONITORING_STATUS_PRESENTATION.failed.label,
+  ended: MONITORING_STATUS_PRESENTATION.ended.label,
 };
 
+/** Derived from the shared status map. Use `statusTone("monitoring", status)`. */
 export const MONITORING_STATUS_BADGE_VARIANT: Record<
   MonitoringSessionStatus,
-  BadgeProps["variant"]
+  StatusTone
 > = {
-  pending: "default",
-  connecting: "primary",
-  calibrating: "warning",
-  monitoring: "success",
-  disconnected: "warning",
-  failed: "danger",
-  ended: "default",
+  pending: MONITORING_STATUS_PRESENTATION.pending.tone,
+  connecting: MONITORING_STATUS_PRESENTATION.connecting.tone,
+  calibrating: MONITORING_STATUS_PRESENTATION.calibrating.tone,
+  monitoring: MONITORING_STATUS_PRESENTATION.monitoring.tone,
+  disconnected: MONITORING_STATUS_PRESENTATION.disconnected.tone,
+  failed: MONITORING_STATUS_PRESENTATION.failed.tone,
+  ended: MONITORING_STATUS_PRESENTATION.ended.tone,
 };
 
 export function monitoringStatusLabel(status: string) {
-  return (
-    MONITORING_STATUS_LABELS[status as MonitoringSessionStatus] ?? status
-  );
+  return getStatusPresentation("monitoring", status).label;
 }
 
+/** Returns the semantic tone for the monitoring status. */
 export function monitoringStatusBadgeVariant(status: string) {
-  return (
-    MONITORING_STATUS_BADGE_VARIANT[status as MonitoringSessionStatus] ??
-    "default"
-  );
+  return getStatusPresentation("monitoring", status).tone;
+}
+
+export function calibrationStatusLabel(status: string) {
+  return getStatusPresentation("calibration", status).label;
+}
+
+/** Returns the semantic tone for the calibration status. */
+export function calibrationStatusBadgeVariant(status: string) {
+  return getStatusPresentation("calibration", status).tone;
 }
 
 export const CALIBRATION_STATUS_LABELS: Record<
   MonitoringCalibrationStatus,
   string
 > = {
-  not_started: "Not started",
-  collecting: "Collecting",
-  calibrated: "Calibrated",
-  failed: "Failed",
+  not_started: CALIBRATION_STATUS_PRESENTATION.not_started.label,
+  collecting: CALIBRATION_STATUS_PRESENTATION.collecting.label,
+  calibrated: CALIBRATION_STATUS_PRESENTATION.calibrated.label,
+  failed: CALIBRATION_STATUS_PRESENTATION.failed.label,
 };
 
 export const CALIBRATION_STATUS_BADGE_VARIANT: Record<
   MonitoringCalibrationStatus,
-  BadgeProps["variant"]
+  StatusTone
 > = {
-  not_started: "default",
-  collecting: "warning",
-  calibrated: "success",
-  failed: "danger",
+  not_started: CALIBRATION_STATUS_PRESENTATION.not_started.tone,
+  collecting: CALIBRATION_STATUS_PRESENTATION.collecting.tone,
+  calibrated: CALIBRATION_STATUS_PRESENTATION.calibrated.tone,
+  failed: CALIBRATION_STATUS_PRESENTATION.failed.tone,
 };
-
-export function calibrationStatusLabel(status: string) {
-  return (
-    CALIBRATION_STATUS_LABELS[status as MonitoringCalibrationStatus] ?? status
-  );
-}
-
-export function calibrationStatusBadgeVariant(status: string) {
-  return (
-    CALIBRATION_STATUS_BADGE_VARIANT[
-      status as MonitoringCalibrationStatus
-    ] ?? "default"
-  );
-}
 
 export const EVENT_TYPES: readonly MonitoringEventType[] = [
   "NO_FACE_DETECTED",
@@ -105,7 +103,6 @@ export const EVENT_TYPE_LABELS: Record<MonitoringEventType, string> = {
   MOUTH_MOVEMENT: "Mouth movement",
 };
 
-
 export function eventTypeLabel(eventType: string) {
   return EVENT_TYPE_LABELS[eventType as MonitoringEventType] ?? eventType;
 }
@@ -117,28 +114,27 @@ export const REVIEW_DECISIONS: readonly ReviewDecision[] = [
 ];
 
 export const REVIEW_DECISION_LABELS: Record<ReviewDecision, string> = {
-  no_issue: "No issue",
-  needs_attention: "Needs attention",
-  inconclusive: "Inconclusive",
+  no_issue: REVIEW_STATUS_PRESENTATION.no_issue.label,
+  needs_attention: REVIEW_STATUS_PRESENTATION.needs_attention.label,
+  inconclusive: REVIEW_STATUS_PRESENTATION.inconclusive.label,
 };
 
 export const REVIEW_DECISION_BADGE_VARIANT: Record<
   ReviewDecision,
-  BadgeProps["variant"]
+  StatusTone
 > = {
-  no_issue: "success",
-  needs_attention: "warning",
-  inconclusive: "default",
+  no_issue: REVIEW_STATUS_PRESENTATION.no_issue.tone,
+  needs_attention: REVIEW_STATUS_PRESENTATION.needs_attention.tone,
+  inconclusive: REVIEW_STATUS_PRESENTATION.inconclusive.tone,
 };
 
 export function reviewDecisionLabel(decision: string) {
-  return REVIEW_DECISION_LABELS[decision as ReviewDecision] ?? decision;
+  return getStatusPresentation("review", decision).label;
 }
 
+/** Returns the semantic tone for the review decision. */
 export function reviewDecisionBadgeVariant(decision: string) {
-  return (
-    REVIEW_DECISION_BADGE_VARIANT[decision as ReviewDecision] ?? "default"
-  );
+  return getStatusPresentation("review", decision).tone;
 }
 
 export const STOP_RESULT_LABELS: Record<string, string> = {

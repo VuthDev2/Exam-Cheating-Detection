@@ -22,6 +22,7 @@ import { formatDateTime, shortId } from "@/lib/format";
 import { useExamSession } from "@/features/exam-sessions/queries";
 import {
   examSessionStatusLabel,
+  examSessionStatusTone,
 } from "@/features/exam-sessions/constants";
 import { useExam } from "@/features/exams/queries";
 import { useParticipants } from "@/features/participants/queries";
@@ -36,13 +37,6 @@ import {
   monitoringStatusLabel,
 } from "@/features/monitoring/constants";
 import { useMonitoringSessionOptions } from "@/features/monitoring/queries";
-
-const SESSION_TONE = {
-  scheduled: "info",
-  running: "warning",
-  finished: "success",
-  cancelled: "danger",
-} as const;
 
 export function SupervisorStudentDetail({
   studentId,
@@ -231,9 +225,7 @@ export function SupervisorStudentDetail({
                   </DetailItem>
                   <DetailItem label="Session status">
                     <StatusBadge
-                      tone={
-                        SESSION_TONE[examSessionQuery.data.status] ?? "neutral"
-                      }
+                      tone={examSessionStatusTone(examSessionQuery.data.status)}
                     >
                       {examSessionStatusLabel(examSessionQuery.data.status)}
                     </StatusBadge>
@@ -296,7 +288,7 @@ export function SupervisorStudentDetail({
               {studentMonitoring.map((item) => (
                 <li
                   key={item.id}
-                  className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-slate-50/70 lg:flex-row lg:items-center lg:justify-between"
+                  className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-accent/60 lg:flex-row lg:items-center lg:justify-between"
                 >
                   <div className="min-w-0 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">

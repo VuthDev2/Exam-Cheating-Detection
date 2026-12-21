@@ -29,6 +29,8 @@ interface DataTableProps<TData, TValue> {
   emptyDescription?: string;
   page?: number;
   pageCount?: number;
+  total?: number;
+  itemLabel?: string;
   onPageChange?: (page: number) => void;
 }
 
@@ -42,6 +44,8 @@ export function DataTable<TData, TValue>({
   emptyDescription,
   page = 1,
   pageCount = 1,
+  total,
+  itemLabel,
   onPageChange,
 }: DataTableProps<TData, TValue>) {
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -59,7 +63,7 @@ export function DataTable<TData, TValue>({
       <Table>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id}>
+            <TableRow key={headerGroup.id} className="hover:bg-transparent">
               {headerGroup.headers.map((header) => (
                 <TableHead
                   key={header.id}
@@ -84,8 +88,8 @@ export function DataTable<TData, TValue>({
         </TableHeader>
         <TableBody>
           {table.getRowModel().rows.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={columns.length}>
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={columns.length} className="p-0">
                 <EmptyState
                   title={emptyTitle}
                   description={emptyDescription}
@@ -118,6 +122,8 @@ export function DataTable<TData, TValue>({
         <Pagination
           page={page}
           pageCount={pageCount}
+          total={total}
+          itemLabel={itemLabel}
           onPageChange={onPageChange}
         />
       )}

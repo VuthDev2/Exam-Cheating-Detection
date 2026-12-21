@@ -11,7 +11,7 @@ export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
   return (
     <nav
       aria-label="Breadcrumb"
-      className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted"
+      className="flex min-w-0 items-center gap-1.5 text-meta text-muted"
     >
       {items.map((item, index) => {
         const isLast = index === items.length - 1;
@@ -22,7 +22,7 @@ export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
             key={`${item.label}-${index}`}
             className={cn(
               "items-center gap-1.5",
-              isLast ? "flex shrink-0" : "flex min-w-0",
+              isLast ? "flex min-w-0" : "flex min-w-0",
               hideOnMobile && "hidden lg:flex"
             )}
           >
@@ -35,11 +35,11 @@ export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
               </Link>
             ) : (
               <span
-                className={
-                  isLast
-                    ? "truncate font-medium text-foreground"
-                    : "truncate"
-                }
+                aria-current={isLast ? "page" : undefined}
+                className={cn(
+                  "truncate",
+                  isLast && "font-medium text-foreground"
+                )}
               >
                 {item.label}
               </span>

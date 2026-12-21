@@ -70,7 +70,9 @@ describe("MonitoringOverview", () => {
     renderWithQuery(<MonitoringOverview />);
 
     expect(
-      screen.getByText("Live video and real-time updates are not connected.")
+      screen.getByText(
+        "Saved monitoring sessions, lifecycle state, and worker availability."
+      )
     ).toBeInTheDocument();
     expect(screen.getByText("Select an exam session")).toBeInTheDocument();
 

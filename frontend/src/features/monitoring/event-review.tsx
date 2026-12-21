@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
+import { downloadEventsCsv } from "@/lib/csv";
 import { DataTable } from "@/components/data-table/data-table";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { AlertMessage } from "@/components/feedback/alert-message";
@@ -145,9 +146,9 @@ export function EventReview({
         header: "Event type",
         meta: { className: "hidden sm:table-cell" },
         cell: ({ row }) => (
-          <StatusBadge tone="neutral" dot={false}>
+          <span className="inline-flex rounded-md border border-border bg-background px-2 py-0.5 text-xs font-medium text-secondary">
             {eventTypeLabel(row.original.event_type)}
-          </StatusBadge>
+          </span>
         ),
       },
       {
@@ -210,11 +211,7 @@ export function EventReview({
         cell: ({ row }) => {
           const eventReviews = reviewsByEvent.get(row.original.id) ?? [];
           if (eventReviews.length === 0) {
-            return (
-              <StatusBadge tone="neutral" dot={false}>
-                Not reviewed
-              </StatusBadge>
-            );
+            return <span className="text-sm text-secondary">Not reviewed</span>;
           }
           const latest = eventReviews[eventReviews.length - 1];
           return (
@@ -283,18 +280,35 @@ export function EventReview({
         title="Event review"
         description="Review persisted automated monitoring observations and separate supervisor review records."
         actions={
-          <Button variant="secondary" size="sm" onClick={refresh}>
-            <RefreshCw className="mr-2 h-3.5 w-3.5" />
-            Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            {monitoringSessionId && (eventsQuery.data?.items?.length ?? 0) > 0 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  downloadEventsCsv(
+                    eventsQuery.data?.items ?? [],
+                    reviewsByEvent,
+                    monitoringSessionId
+                  )
+                }
+              >
+                <Download className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+                Export CSV
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" onClick={refresh}>
+              <RefreshCw className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+              Refresh
+            </Button>
+          </div>
         }
       />
 
       <AlertMessage title="Read-only review. Events are automated observations, not proof of misconduct.">
-        The backend does not allow administrators to create review decisions;
-        that action is restricted to supervisors. Human decisions appear
-        separately as supervisor review records. Real-time updates are not
-        available, so use Refresh to reload the data.
+        Administrators have read-only access. Supervisors record decisions
+        separately. Real-time updates are not available, so use Refresh to
+        reload the data.
       </AlertMessage>
 
       <Card>
@@ -542,6 +556,8 @@ export function EventReview({
                 emptyDescription={eventEmptyDescription}
                 page={page}
                 pageCount={pageCount}
+                total={eventsQuery.data ? total : undefined}
+                itemLabel="events"
                 onPageChange={setPage}
               />
             </CardContent>

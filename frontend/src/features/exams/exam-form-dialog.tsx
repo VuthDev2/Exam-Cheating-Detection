@@ -5,7 +5,6 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,8 +15,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label, RequiredMark } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { FormField } from "@/components/ui/form-field";
 import {
   Select,
   SelectContent,
@@ -25,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FormError } from "@/components/feedback/error-state";
+import { FormErrorBox } from "@/components/feedback/error-state";
 import {
   examsApi,
   type ExamCreateInput,
@@ -149,11 +148,12 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
       </DialogHeader>
 
       <form className="space-y-4" onSubmit={onSubmit} noValidate>
-        <div className="space-y-1.5">
-          <Label htmlFor="exam-title">
-            Title
-            <RequiredMark />
-          </Label>
+        <FormField
+          id="exam-title"
+          label="Title"
+          required
+          error={form.formState.errors.title?.message}
+        >
           <Input
             id="exam-title"
             aria-invalid={Boolean(form.formState.errors.title)}
@@ -163,24 +163,21 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
             }
             {...form.register("title")}
           />
-          {form.formState.errors.title && (
-            <FormError id="exam-title-error">
-              {form.formState.errors.title.message}
-            </FormError>
-          )}
-        </div>
+        </FormField>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="exam-description">Description</Label>
+        <FormField id="exam-description" label="Description">
           <Textarea
             id="exam-description"
             {...form.register("description")}
           />
-        </div>
+        </FormField>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="exam-start">Scheduled start</Label>
+          <FormField
+            id="exam-start"
+            label="Scheduled start"
+            error={form.formState.errors.scheduled_start?.message}
+          >
             <Input
               id="exam-start"
               type="datetime-local"
@@ -192,15 +189,13 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
               }
               {...form.register("scheduled_start")}
             />
-            {form.formState.errors.scheduled_start && (
-              <FormError id="exam-start-error">
-                {form.formState.errors.scheduled_start.message}
-              </FormError>
-            )}
-          </div>
+          </FormField>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="exam-end">Scheduled end</Label>
+          <FormField
+            id="exam-end"
+            label="Scheduled end"
+            error={form.formState.errors.scheduled_end?.message}
+          >
             <Input
               id="exam-end"
               type="datetime-local"
@@ -212,20 +207,16 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
               }
               {...form.register("scheduled_end")}
             />
-            {form.formState.errors.scheduled_end && (
-              <FormError id="exam-end-error">
-                {form.formState.errors.scheduled_end.message}
-              </FormError>
-            )}
-          </div>
+          </FormField>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="exam-duration">
-              Duration (minutes)
-              <RequiredMark />
-            </Label>
+          <FormField
+            id="exam-duration"
+            label="Duration (minutes)"
+            required
+            error={form.formState.errors.duration_minutes?.message}
+          >
             <Input
               id="exam-duration"
               type="number"
@@ -239,15 +230,17 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
               }
               {...form.register("duration_minutes", { valueAsNumber: true })}
             />
-            {form.formState.errors.duration_minutes && (
-              <FormError id="exam-duration-error">
-                {form.formState.errors.duration_minutes.message}
-              </FormError>
-            )}
-          </div>
+          </FormField>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="exam-status">Status</Label>
+          <FormField
+            id="exam-status"
+            label="Status"
+            helper={
+              isEdit
+                ? "Status changes follow backend transition rules. Archived exams cannot be moved to another status."
+                : undefined
+            }
+          >
             <Controller
               control={form.control}
               name="status"
@@ -266,23 +259,10 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
                 </Select>
               )}
             />
-            {isEdit && (
-              <p className="text-xs text-secondary">
-                Status changes follow backend transition rules. Archived exams
-                cannot be moved to another status.
-              </p>
-            )}
-          </div>
+          </FormField>
         </div>
 
-        {formError && (
-          <div
-            role="alert"
-            className="rounded-md border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger"
-          >
-            {formError}
-          </div>
-        )}
+        {formError && <FormErrorBox>{formError}</FormErrorBox>}
 
         <DialogFooter>
           <Button
@@ -293,8 +273,7 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={pending}>
-            {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          <Button type="submit" loading={pending}>
             {isEdit ? "Save changes" : "Create exam"}
           </Button>
         </DialogFooter>

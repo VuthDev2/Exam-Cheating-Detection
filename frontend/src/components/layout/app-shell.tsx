@@ -1,15 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import type { LucideIcon } from "lucide-react";
 import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ClipboardCheck,
-  GraduationCap,
   LogOut,
   Menu,
   ShieldCheck,
@@ -20,7 +17,7 @@ import { ROLE_HOME, ROLE_LABELS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Breadcrumbs, type BreadcrumbItem } from "@/components/ui/breadcrumbs";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,129 +32,30 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  getBreadcrumbs,
+  type NavGroup,
+  type NavItem,
+} from "@/components/layout/navigation";
 import type { Role } from "@/types";
 
-export interface NavItem {
-  label: string;
-  href: string;
-  icon: LucideIcon;
-}
+export type { NavGroup, NavItem };
 
 interface AppShellProps {
-  navItems: NavItem[];
+  navGroups: NavGroup[];
   workspaceLabel: string;
   role: Role;
   children: React.ReactNode;
 }
 
-const ROLE_IDENTITY: Record<
-  Role,
-  { icon: LucideIcon; context: string }
-> = {
-  administrator: {
-    icon: ShieldCheck,
-    context: "Platform administration",
-  },
-  supervisor: {
-    icon: ClipboardCheck,
-    context: "Oversight and review",
-  },
-  student: {
-    icon: GraduationCap,
-    context: "Your exam workspace",
-  },
-};
-
-const SEGMENT_LABELS: Record<string, string> = {
-  dashboard: "Dashboard",
-  users: "Users",
-  exams: "Exams",
-  "exam-sessions": "Exam sessions",
-  monitoring: "Monitoring",
-  events: "Event review",
-  sessions: "Exam sessions",
-  reviews: "Event review",
-  history: "History",
-  profile: "Profile",
-};
-
-const ROLE_SEGMENT_LABELS: Record<Role, Record<string, string>> = {
-  administrator: {},
-  supervisor: {
-    exams: "Assigned exams",
-    sessions: "Exam sessions",
-    users: "Students",
-    monitoring: "Monitoring",
-    events: "Event review",
-    reviews: "Event review",
-  },
-  student: {
-    exams: "My exams",
-    "exam-sessions": "My exams",
-    sessions: "My exams",
-    history: "History",
-    profile: "Profile",
-  },
-};
-
-const DETAIL_LABELS: Record<string, string> = {
-  users: "User details",
-  students: "Student details",
-  exams: "Exam details",
-  sessions: "Session details",
-  monitoring: "Monitoring details",
-  "exam-sessions": "Session details",
-};
-
-// Intermediate breadcrumb paths without an index page must not be links.
-const NON_LINK_PATHS = new Set(["/supervisor/users"]);
-
-function isRecordId(_segment: string, index: number) {
-  // Every role route uses /<role>/<resource>/<id>; short IDs like "user-1"
-  // and "exam-1" still belong to details, not separate pages.
-  return index >= 2;
-}
-
-function getBreadcrumbs(
-  pathname: string,
-  workspaceLabel: string,
-  role: Role
-): BreadcrumbItem[] {
-  const segments = pathname.split("/").filter(Boolean);
-  if (segments.length === 0) return [{ label: workspaceLabel }];
-
-  const items: BreadcrumbItem[] = [{ label: workspaceLabel }];
-  let path = "";
-  for (let index = 0; index < segments.length; index += 1) {
-    const segment = segments[index];
-    path += `/${segment}`;
-    if (index === 0) continue;
-
-    const isLast = index === segments.length - 1;
-    const isId = isRecordId(segment, index);
-    const previousSegment = segments[index - 1];
-    const label = isId
-      ? role === "supervisor" && previousSegment === "users"
-        ? "Student details"
-        : DETAIL_LABELS[previousSegment] ?? "Details"
-      : ROLE_SEGMENT_LABELS[role][segment] ??
-        SEGMENT_LABELS[segment] ??
-        segment
-          .split("-")
-          .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-          .join(" ");
-
-    items.push({
-      label,
-      href:
-        !isLast && !isId && !NON_LINK_PATHS.has(path) ? path : undefined,
-    });
-  }
-  return items;
-}
+const MOBILE_NAV_ID = "app-mobile-navigation";
+const SIDEBAR_FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar";
+const SIDEBAR_FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function AppShell({
-  navItems,
+  navGroups,
   workspaceLabel,
   role,
   children,
@@ -167,10 +65,11 @@ export function AppShell({
   const { user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+  const wasMobileOpen = useRef(false);
 
   const homeHref = ROLE_HOME[role];
-  const identity = ROLE_IDENTITY[role];
-  const RoleIcon = identity.icon;
 
   const initials = user?.full_name
     ?.split(" ")
@@ -181,16 +80,59 @@ export function AppShell({
     .toUpperCase();
 
   useEffect(() => {
-    if (!mobileOpen) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileOpen(false);
-    };
+    if (!mobileOpen) {
+      if (wasMobileOpen.current) {
+        wasMobileOpen.current = false;
+        menuButtonRef.current?.focus();
+      }
+      return;
+    }
+
+    wasMobileOpen.current = true;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", handleKeyDown);
+    const drawer = drawerRef.current;
+
+    drawer
+      ?.querySelector<HTMLElement>("[data-autofocus]")
+      ?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMobileOpen(false);
+        return;
+      }
+      if (event.key !== "Tab" || !drawer) return;
+
+      const focusable = Array.from(
+        drawer.querySelectorAll<HTMLElement>(SIDEBAR_FOCUSABLE_SELECTOR)
+      );
+      if (focusable.length === 0) {
+        event.preventDefault();
+        drawer.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+
+      if (event.shiftKey) {
+        if (active === first || !drawer.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !drawer.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, [mobileOpen]);
 
@@ -199,213 +141,189 @@ export function AppShell({
     router.replace("/login");
   };
 
-  const sidebarContent = (onNavigate?: () => void) => (
-    <div className="flex h-full flex-col">
-      <div className="flex h-16 shrink-0 items-center justify-between px-4">
-        <Link
-          href={homeHref}
-          onClick={onNavigate}
-          className={cn(
-            "flex min-w-0 items-center gap-2.5 overflow-hidden",
-            collapsed && "mx-auto"
-          )}
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-white">
-            <ShieldCheck className="h-[18px] w-[18px]" aria-hidden="true" />
-          </span>
-          {!collapsed && (
-            <span className="min-w-0">
-              <span className="block truncate text-[15px] font-semibold leading-5 tracking-tight text-white">
-                KIT Exam
-              </span>
-              <span className="block truncate text-[11px] font-medium text-slate-400">
-                {workspaceLabel}
-              </span>
-            </span>
-          )}
-        </Link>
-        {onNavigate && (
-          <button
-            type="button"
-            className="rounded-md p-2 text-slate-400 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-offset-sidebar"
+  const isActive = (href: string) =>
+    pathname === href || pathname.startsWith(`${href}/`);
+
+  const sidebarContent = (onNavigate?: () => void) => {
+    const compact = collapsed && !onNavigate;
+    return (
+      <div className="flex h-full flex-col">
+        <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-4">
+          <Link
+            href={homeHref}
             onClick={onNavigate}
-            aria-label="Close navigation"
-            autoFocus
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
-      </div>
-
-      {!collapsed && (
-        <div className="px-3 pb-2 pt-2">
-          <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-white/10 text-blue-200">
-              <RoleIcon className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-xs font-semibold text-white">
-                {ROLE_LABELS[role]}
-              </span>
-              <span className="block truncate text-[11px] text-slate-400">
-                {identity.context}
-              </span>
-            </span>
-          </div>
-        </div>
-      )}
-
-      <nav
-        className="flex-1 space-y-1 overflow-y-auto px-3 py-3"
-        aria-label="Primary navigation"
-      >
-        {!collapsed && (
-          <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-            Workspace
-          </p>
-        )}
-        {navItems.map((item) => {
-          const active =
-            pathname === item.href || pathname.startsWith(`${item.href}/`);
-          const Icon = item.icon;
-          const link = (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onNavigate}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:ring-offset-sidebar",
-                active
-                  ? "bg-white/10 text-white"
-                  : "text-slate-400 hover:bg-white/[0.06] hover:text-white",
-                collapsed && "justify-center px-2"
-              )}
-            >
-              {active && (
-                <span
-                  className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-blue-400"
-                  aria-hidden="true"
-                />
-              )}
-              <Icon
-                aria-hidden="true"
-                className={cn(
-                  "h-4 w-4 shrink-0",
-                  active ? "text-blue-300" : "text-slate-500"
-                )}
-              />
-              {!collapsed && <span className="truncate">{item.label}</span>}
-              {collapsed && <span className="sr-only">{item.label}</span>}
-            </Link>
-          );
-
-          if (collapsed) {
-            return (
-              <Tooltip key={item.href}>
-                <TooltipTrigger asChild>{link}</TooltipTrigger>
-                <TooltipContent side="right">{item.label}</TooltipContent>
-              </Tooltip>
-            );
-          }
-          return link;
-        })}
-      </nav>
-
-      {user && (
-        <div className="shrink-0 border-t border-white/10 p-3">
-          <div
             className={cn(
-              "flex items-center gap-2.5 rounded-lg px-2 py-2",
-              collapsed && "flex-col px-0"
+              "flex min-w-0 items-center gap-2.5 rounded-lg overflow-hidden",
+              compact && "mx-auto",
+              SIDEBAR_FOCUS
             )}
           >
-            <Avatar className="h-8 w-8 shrink-0 ring-0">
-              <AvatarFallback className="bg-white/10 text-[11px] text-white">
-                {initials || "U"}
-              </AvatarFallback>
-            </Avatar>
-            {!collapsed && (
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-medium leading-5 text-white">
-                  {user.full_name}
-                </p>
-                <p className="truncate text-[11px] leading-4 text-slate-400">
-                  {user.email}
-                </p>
-              </div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <ShieldCheck className="h-[18px] w-[18px]" aria-hidden="true" />
+            </span>
+            {compact ? (
+              <span className="sr-only">KIT Exam home</span>
+            ) : (
+              <span className="min-w-0">
+                <span className="block truncate text-[15px] font-semibold leading-5 tracking-tight text-white">
+                  KIT Exam
+                </span>
+                <span className="block truncate text-meta text-sidebar-muted">
+                  {workspaceLabel}
+                </span>
+              </span>
             )}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="rounded-md p-2 text-slate-400 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-offset-sidebar"
-                  aria-label="Sign out"
-                >
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="right">Sign out</TooltipContent>
-            </Tooltip>
-          </div>
-
-          <div className="mt-1 hidden border-t border-white/10 pt-2 lg:block">
+          </Link>
+          {!onNavigate && (
             <button
               type="button"
               onClick={() => setCollapsed((value) => !value)}
               className={cn(
-                "flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs font-medium text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:ring-offset-sidebar",
-                collapsed ? "justify-center" : "justify-start"
+                "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sidebar-muted transition-colors duration-fast hover:bg-sidebar-hover hover:text-white",
+                SIDEBAR_FOCUS
               )}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!collapsed}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             >
               {collapsed ? (
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               ) : (
-                <>
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                  <span>Collapse sidebar</span>
-                </>
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               )}
             </button>
-          </div>
+          )}
+          {onNavigate && (
+            <button
+              type="button"
+              data-autofocus
+              className={cn(
+                "flex h-control w-control shrink-0 items-center justify-center rounded-lg text-sidebar-muted transition-colors duration-fast hover:bg-sidebar-hover hover:text-white",
+                SIDEBAR_FOCUS
+              )}
+              onClick={onNavigate}
+              aria-label="Close navigation"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          )}
         </div>
-      )}
-    </div>
-  );
+
+        <nav
+          className="flex-1 overflow-y-auto px-3 py-4"
+          aria-label="Primary navigation"
+        >
+          {navGroups.map((group, groupIndex) => (
+            <div
+              key={group.label}
+              className={cn(
+                groupIndex > 0 &&
+                  "mt-4 border-t border-sidebar-border pt-4"
+              )}
+            >
+              {!compact && (
+                <p className="px-3 pb-1.5 text-overline uppercase text-sidebar-muted">
+                  {group.label}
+                </p>
+              )}
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const active = isActive(item.href);
+                  const Icon = item.icon;
+                  const link = (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={onNavigate}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "group relative flex h-control items-center gap-3 rounded-lg px-3 text-subtitle transition-colors duration-fast",
+                        active
+                          ? "bg-sidebar-active text-white"
+                          : "text-white hover:bg-sidebar-hover",
+                        compact && "justify-center px-0",
+                        SIDEBAR_FOCUS
+                      )}
+                    >
+                      {active && (
+                        <span
+                          className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-r-full bg-sidebar-accent"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <Icon
+                        aria-hidden="true"
+                        className={cn(
+                          "h-4 w-4 shrink-0",
+                          active
+                            ? "text-sidebar-accent"
+                            : "text-sidebar-muted group-hover:text-white"
+                        )}
+                      />
+                      {compact ? (
+                        <span className="sr-only">{item.label}</span>
+                      ) : (
+                        <span className="truncate">{item.label}</span>
+                      )}
+                    </Link>
+                  );
+
+                  if (compact) {
+                    return (
+                      <Tooltip key={item.href}>
+                        <TooltipTrigger asChild>{link}</TooltipTrigger>
+                        <TooltipContent side="right">
+                          {item.label}
+                        </TooltipContent>
+                      </Tooltip>
+                    );
+                  }
+                  return link;
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+      </div>
+    );
+  };
 
   return (
     <TooltipProvider delayDuration={200}>
       <a
         href="#main-content"
-        className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+        className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
       >
         Skip to main content
       </a>
       <div className="min-h-screen bg-background">
         <aside
-          id="app-navigation"
+          id="app-desktop-navigation"
           className={cn(
-            "fixed inset-y-0 left-0 z-30 hidden border-r border-white/[0.06] bg-sidebar transition-[width] duration-200 md:block",
-            collapsed ? "w-[72px]" : "w-[248px]"
+            "fixed inset-y-0 left-0 z-30 hidden border-r border-sidebar-border bg-sidebar transition-[width] duration-base lg:block",
+            collapsed ? "w-[72px]" : "w-[264px]"
           )}
+          inert={mobileOpen || undefined}
         >
           {sidebarContent()}
         </aside>
 
         {mobileOpen && (
-          <div className="fixed inset-0 z-40 md:hidden">
+          <div className="fixed inset-0 z-40 lg:hidden">
             <div
-              className="absolute inset-0 bg-slate-950/60"
+              data-testid="navigation-backdrop"
+              className="absolute inset-0 bg-foreground/50"
               onClick={() => setMobileOpen(false)}
               aria-hidden="true"
             />
             <aside
+              id={MOBILE_NAV_ID}
+              ref={drawerRef}
               role="dialog"
               aria-modal="true"
               aria-label="Navigation menu"
-              className="absolute inset-y-0 left-0 w-[280px] max-w-[85vw] animate-fade-in bg-sidebar shadow-pop"
+              tabIndex={-1}
+              className="absolute inset-y-0 left-0 w-[280px] max-w-[85vw] bg-sidebar shadow-pop outline-none"
             >
               {sidebarContent(() => setMobileOpen(false))}
             </aside>
@@ -414,42 +332,39 @@ export function AppShell({
 
         <div
           className={cn(
-            "flex min-h-screen flex-col transition-[padding] duration-200",
-            collapsed ? "md:pl-[72px]" : "md:pl-[248px]"
+            "flex min-h-screen min-w-0 flex-col transition-[padding] duration-base",
+            collapsed ? "lg:pl-[72px]" : "lg:pl-[264px]"
           )}
+          inert={mobileOpen || undefined}
         >
-          <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border bg-surface px-4 sm:px-6 lg:px-8">
+          <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border bg-surface px-4 sm:px-6 lg:px-page">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <Button
+                ref={menuButtonRef}
                 variant="ghost"
                 size="icon"
-                className="-ml-2 md:hidden"
+                className="-ml-2 lg:hidden"
                 onClick={() => setMobileOpen(true)}
                 aria-label="Open navigation"
                 aria-expanded={mobileOpen}
-                aria-controls="app-navigation"
+                aria-controls={MOBILE_NAV_ID}
               >
-                <Menu className="h-5 w-5" />
+                <Menu className="h-5 w-5" aria-hidden="true" />
               </Button>
               <div className="min-w-0">
                 <Breadcrumbs
-                  items={getBreadcrumbs(pathname, workspaceLabel, role)}
+                  items={getBreadcrumbs(pathname, role, workspaceLabel)}
                 />
               </div>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3">
-              <span className="hidden items-center gap-2 rounded-md border border-border bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-secondary lg:inline-flex">
-                <RoleIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                {ROLE_LABELS[role]}
-              </span>
-
+            <div className="flex shrink-0 items-center gap-2">
               {user && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      className="flex items-center gap-2.5 rounded-lg border border-transparent py-1 pl-1 pr-1.5 transition-colors hover:border-border hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary/30 sm:pr-2"
+                      className="flex h-control items-center gap-2.5 rounded-lg border border-transparent pl-1 pr-1 transition-colors duration-fast hover:border-border hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 sm:pr-2"
                       aria-label="Open profile menu"
                     >
                       <Avatar className="h-8 w-8 ring-0">
@@ -458,15 +373,15 @@ export function AppShell({
                         </AvatarFallback>
                       </Avatar>
                       <span className="hidden text-left sm:block">
-                        <span className="block max-w-36 truncate text-[13px] font-semibold leading-5 text-foreground">
+                        <span className="block max-w-36 truncate text-[13px] font-semibold capitalize leading-5 text-foreground">
                           {user.full_name}
                         </span>
-                        <span className="block text-[11px] leading-4 text-secondary">
+                        <span className="block text-meta text-secondary">
                           {ROLE_LABELS[user.role]}
                         </span>
                       </span>
                       <ChevronDown
-                        className="hidden h-3.5 w-3.5 text-slate-400 sm:block"
+                        className="hidden h-3.5 w-3.5 text-secondary sm:block"
                         aria-hidden="true"
                       />
                     </button>
@@ -478,6 +393,9 @@ export function AppShell({
                       </span>
                       <span className="mt-0.5 block truncate font-normal text-secondary">
                         {user.email}
+                      </span>
+                      <span className="mt-1 block font-normal text-secondary">
+                        {ROLE_LABELS[user.role]}
                       </span>
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
@@ -496,10 +414,12 @@ export function AppShell({
 
           <main
             id="main-content"
-            className="min-w-0 flex-1 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8 lg:py-7"
+            className="min-w-0 flex-1 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-page lg:py-page"
             tabIndex={-1}
           >
-            <div className="mx-auto w-full max-w-[1360px]">{children}</div>
+            <div className="mx-auto min-w-0 w-full max-w-[1360px]">
+              {children}
+            </div>
           </main>
         </div>
       </div>

@@ -1,27 +1,16 @@
 "use client";
 
+import { AppShell } from "@/components/layout/app-shell";
 import {
-  Activity,
-  ClipboardList,
-  History,
-  LayoutDashboard,
-  MessageSquareCheck,
-} from "lucide-react";
-import { AppShell, type NavItem } from "@/components/layout/app-shell";
-
-const navItems: NavItem[] = [
-  { label: "Dashboard", href: "/supervisor/dashboard", icon: LayoutDashboard },
-  { label: "Assigned exams", href: "/supervisor/exams", icon: ClipboardList },
-  { label: "Monitoring", href: "/supervisor/monitoring", icon: Activity },
-  { label: "Reviews", href: "/supervisor/reviews", icon: MessageSquareCheck },
-  { label: "History", href: "/supervisor/history", icon: History },
-];
+  NAV_GROUPS,
+  WORKSPACE_LABELS,
+} from "@/components/layout/navigation";
 
 export function SupervisorLayout({ children }: { children: React.ReactNode }) {
   return (
     <AppShell
-      navItems={navItems}
-      workspaceLabel="Examination oversight"
+      navGroups={NAV_GROUPS.supervisor}
+      workspaceLabel={WORKSPACE_LABELS.supervisor}
       role="supervisor"
     >
       {children}

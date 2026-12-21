@@ -3,20 +3,15 @@
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/data-table/data-table";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDashboardErrorMessage } from "@/features/dashboard/errors";
 import { formatDate, formatDateTime } from "@/features/dashboard/format";
 import { useRecentExams } from "@/features/dashboard/queries";
 import { examStatusLabel } from "@/features/exams/constants";
-import type { Exam, ExamStatus } from "@/types";
-
-const statusVariants: Record<ExamStatus, BadgeProps["variant"]> = {
-  published: "success",
-  draft: "warning",
-  archived: "default",
-};
+import { statusTone } from "@/lib/status";
+import type { Exam } from "@/types";
 
 const columns: ColumnDef<Exam>[] = [
   {
@@ -35,9 +30,9 @@ const columns: ColumnDef<Exam>[] = [
     accessorKey: "status",
     header: "Status",
     cell: ({ row }) => (
-      <Badge variant={statusVariants[row.original.status] ?? "default"}>
+      <StatusBadge tone={statusTone("exam", row.original.status)}>
         {examStatusLabel(row.original.status)}
-      </Badge>
+      </StatusBadge>
     ),
   },
   {
@@ -65,9 +60,7 @@ export function RecentExams() {
       <CardHeader className="flex items-center justify-between gap-3">
         <div>
           <CardTitle>Recently created exams</CardTitle>
-          <CardDescription>
-            The newest exams, ordered by creation record.
-          </CardDescription>
+          <CardDescription>The newest exams by creation date.</CardDescription>
         </div>
         <Button asChild variant="secondary" size="sm">
           <Link href="/admin/exams">View all</Link>

@@ -18,6 +18,7 @@ import { DetailItem, DetailList } from "@/components/ui/detail-list";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { AlertMessage } from "@/components/feedback/alert-message";
+import { DangerZone } from "@/components/feedback/danger-zone";
 import { LoadingState } from "@/components/feedback/loading-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -97,9 +98,9 @@ export function UserDetail({ userId }: UserDetailProps) {
   };
 
   const backButton = (
-    <Button asChild variant="secondary" size="sm">
+    <Button asChild variant="ghost" size="sm" className="-ml-2">
       <Link href="/admin/users">
-        <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
+        <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden="true" />
         Back to users
       </Link>
     </Button>
@@ -136,24 +137,18 @@ export function UserDetail({ userId }: UserDetailProps) {
 
   return (
     <div className="space-y-6">
-      <div>{backButton}</div>
-
       <PageHeader
+        back={backButton}
         title={user.full_name}
         description={user.email}
         actions={
           <>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setEditOpen(true)}
-            >
+            <Button variant="secondary" onClick={() => setEditOpen(true)}>
               <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
               Edit
             </Button>
             <Button
               variant="secondary"
-              size="sm"
               onClick={() => setStatusConfirmOpen(true)}
               disabled={pending}
             >
@@ -163,15 +158,6 @@ export function UserDetail({ userId }: UserDetailProps) {
                 <UserCheck className="mr-2 h-4 w-4" aria-hidden="true" />
               )}
               {isActive ? "Deactivate" : "Activate"}
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => setDeleteConfirmOpen(true)}
-              disabled={pending}
-            >
-              <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
-              Delete
             </Button>
           </>
         }
@@ -188,7 +174,7 @@ export function UserDetail({ userId }: UserDetailProps) {
           <CardHeader>
             <CardTitle>Account details</CardTitle>
             <CardDescription>
-              Identity, access role, and saved account metadata.
+              Identity, access role, and account metadata.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -224,10 +210,8 @@ export function UserDetail({ userId }: UserDetailProps) {
 
         <Card className="h-fit">
           <CardHeader>
-            <CardTitle>Access and status</CardTitle>
-            <CardDescription>
-              What the current account state means.
-            </CardDescription>
+            <CardTitle>Account access</CardTitle>
+            <CardDescription>Current sign-in state.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <AlertMessage tone={isActive ? "success" : "warning"}>
@@ -236,13 +220,26 @@ export function UserDetail({ userId }: UserDetailProps) {
                 : "This account is disabled. The user cannot sign in until an administrator activates it."}
             </AlertMessage>
             <p className="text-xs leading-5 text-secondary">
-              Email changes, password resets, and other account settings are not
-              available from this screen. Only the supported name, role, and
-              status fields can be changed.
+              Name, role, and status are the supported fields on this screen.
+              Email changes and password resets are not available.
             </p>
           </CardContent>
         </Card>
       </div>
+
+      <DangerZone
+        description="Delete this account. If existing records reference the account, the backend disables it instead of deleting it."
+        action={
+          <Button
+            variant="destructive"
+            onClick={() => setDeleteConfirmOpen(true)}
+            disabled={pending}
+          >
+            <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
+            Delete
+          </Button>
+        }
+      />
 
       <UserFormDialog
         open={editOpen}

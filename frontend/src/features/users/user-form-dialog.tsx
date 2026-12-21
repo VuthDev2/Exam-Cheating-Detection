@@ -5,7 +5,6 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,7 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label, RequiredMark } from "@/components/ui/label";
+import { FormField } from "@/components/ui/form-field";
 import {
   Select,
   SelectContent,
@@ -24,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FormError } from "@/components/feedback/error-state";
+import { FormErrorBox } from "@/components/feedback/error-state";
 import { usersApi } from "@/lib/api";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import {
@@ -150,11 +149,12 @@ function UserForm({ user, onDone }: { user?: User; onDone: () => void }) {
             <span className="text-foreground">{user?.email}</span>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-full-name">
-              Full name
-              <RequiredMark />
-            </Label>
+          <FormField
+            id="edit-full-name"
+            label="Full name"
+            required
+            error={updateForm.formState.errors.full_name?.message}
+          >
             <Input
               id="edit-full-name"
               aria-invalid={Boolean(updateForm.formState.errors.full_name)}
@@ -166,16 +166,10 @@ function UserForm({ user, onDone }: { user?: User; onDone: () => void }) {
               }
               {...updateForm.register("full_name")}
             />
-            {updateForm.formState.errors.full_name && (
-              <FormError id="edit-full-name-error">
-                {updateForm.formState.errors.full_name.message}
-              </FormError>
-            )}
-          </div>
+          </FormField>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-role">Role</Label>
+            <FormField id="edit-role" label="Role">
               <Controller
                 control={updateForm.control}
                 name="role"
@@ -194,10 +188,9 @@ function UserForm({ user, onDone }: { user?: User; onDone: () => void }) {
                   </Select>
                 )}
               />
-            </div>
+            </FormField>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-status">Status</Label>
+            <FormField id="edit-status" label="Status">
               <Controller
                 control={updateForm.control}
                 name="status"
@@ -216,17 +209,10 @@ function UserForm({ user, onDone }: { user?: User; onDone: () => void }) {
                   </Select>
                 )}
               />
-            </div>
+            </FormField>
           </div>
 
-          {formError && (
-            <div
-              role="alert"
-              className="rounded-md border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger"
-            >
-              {formError}
-            </div>
-          )}
+          {formError && <FormErrorBox>{formError}</FormErrorBox>}
 
           <DialogFooter>
             <Button
@@ -237,19 +223,19 @@ function UserForm({ user, onDone }: { user?: User; onDone: () => void }) {
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={pending}>
-              {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            <Button type="submit" loading={pending}>
               Save changes
             </Button>
           </DialogFooter>
         </form>
       ) : (
         <form className="space-y-4" onSubmit={submitCreate} noValidate>
-          <div className="space-y-1.5">
-            <Label htmlFor="create-email">
-              Email
-              <RequiredMark />
-            </Label>
+          <FormField
+            id="create-email"
+            label="Email"
+            required
+            error={createForm.formState.errors.email?.message}
+          >
             <Input
               id="create-email"
               type="email"
@@ -262,18 +248,14 @@ function UserForm({ user, onDone }: { user?: User; onDone: () => void }) {
               }
               {...createForm.register("email")}
             />
-            {createForm.formState.errors.email && (
-              <FormError id="create-email-error">
-                {createForm.formState.errors.email.message}
-              </FormError>
-            )}
-          </div>
+          </FormField>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="create-full-name">
-              Full name
-              <RequiredMark />
-            </Label>
+          <FormField
+            id="create-full-name"
+            label="Full name"
+            required
+            error={createForm.formState.errors.full_name?.message}
+          >
             <Input
               id="create-full-name"
               aria-invalid={Boolean(createForm.formState.errors.full_name)}
@@ -285,18 +267,14 @@ function UserForm({ user, onDone }: { user?: User; onDone: () => void }) {
               }
               {...createForm.register("full_name")}
             />
-            {createForm.formState.errors.full_name && (
-              <FormError id="create-full-name-error">
-                {createForm.formState.errors.full_name.message}
-              </FormError>
-            )}
-          </div>
+          </FormField>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="create-password">
-              Password
-              <RequiredMark />
-            </Label>
+          <FormField
+            id="create-password"
+            label="Password"
+            required
+            error={createForm.formState.errors.password?.message}
+          >
             <Input
               id="create-password"
               type="password"
@@ -310,18 +288,9 @@ function UserForm({ user, onDone }: { user?: User; onDone: () => void }) {
               }
               {...createForm.register("password")}
             />
-            {createForm.formState.errors.password && (
-              <FormError id="create-password-error">
-                {createForm.formState.errors.password.message}
-              </FormError>
-            )}
-          </div>
+          </FormField>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="create-role">
-              Role
-              <RequiredMark />
-            </Label>
+          <FormField id="create-role" label="Role" required>
             <Controller
               control={createForm.control}
               name="role"
@@ -340,16 +309,9 @@ function UserForm({ user, onDone }: { user?: User; onDone: () => void }) {
                 </Select>
               )}
             />
-          </div>
+          </FormField>
 
-          {formError && (
-            <div
-              role="alert"
-              className="rounded-md border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger"
-            >
-              {formError}
-            </div>
-          )}
+          {formError && <FormErrorBox>{formError}</FormErrorBox>}
 
           <DialogFooter>
             <Button
@@ -360,8 +322,7 @@ function UserForm({ user, onDone }: { user?: User; onDone: () => void }) {
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={pending}>
-              {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            <Button type="submit" loading={pending}>
               Create user
             </Button>
           </DialogFooter>

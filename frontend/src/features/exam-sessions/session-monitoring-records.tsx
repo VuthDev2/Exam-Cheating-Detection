@@ -46,8 +46,7 @@ export function SessionMonitoringRecords({
         <div>
           <CardTitle>Monitoring records</CardTitle>
           <CardDescription>
-            Persisted monitoring sessions for this exam session. Lifecycle,
-            calibration, and worker state are different signals.
+            Monitoring sessions recorded for this exam session.
           </CardDescription>
         </div>
         <Button asChild variant="secondary" size="sm">
@@ -73,7 +72,7 @@ export function SessionMonitoringRecords({
               {items.map((item) => (
                 <li
                   key={item.id}
-                  className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-slate-50/70 lg:flex-row lg:items-center lg:justify-between"
+                  className="flex flex-col gap-3 px-5 py-4 transition-colors duration-fast hover:bg-accent/50 lg:flex-row lg:items-center lg:justify-between"
                 >
                   <div className="min-w-0 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -99,17 +98,19 @@ export function SessionMonitoringRecords({
                     </div>
                     <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs">
                       <div>
-                        <dt className="inline text-secondary">
-                          Worker availability:{" "}
-                        </dt>
+                        <dt className="inline text-secondary">Lifecycle: </dt>
                         <dd className="inline font-medium text-foreground">
-                          {item.worker_available ? "Available" : "Unavailable"}
+                          {monitoringStatusLabel(item.status)}
                         </dd>
                       </div>
                       <div>
-                        <dt className="inline text-secondary">Worker state: </dt>
-                        <dd className="inline font-mono text-[11px] text-foreground">
-                          {item.worker_state || "unknown"}
+                        <dt className="inline text-secondary">Worker: </dt>
+                        <dd className="inline font-medium text-foreground">
+                          {item.worker_available ? "Available" : "Unavailable"}
+                          {" · "}
+                          <span className="font-mono text-[11px]">
+                            {item.worker_state || "unknown"}
+                          </span>
                         </dd>
                       </div>
                       <div>

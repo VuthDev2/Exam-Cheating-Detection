@@ -11,9 +11,9 @@ import { ErrorState } from "@/components/feedback/error-state";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { formatDateTime, shortId } from "@/lib/format";
-import type { ExamSessionStatus } from "@/types";
 import {
   examSessionStatusLabel,
+  examSessionStatusTone,
 } from "@/features/exam-sessions/constants";
 import {
   calibrationStatusBadgeVariant,
@@ -23,16 +23,6 @@ import {
 } from "@/features/monitoring/constants";
 import { useStudentExamSessions } from "@/features/exam-sessions/queries";
 import { useStudentMonitoringSessions } from "@/features/monitoring/queries";
-
-const SESSION_TONE: Record<
-  ExamSessionStatus,
-  "info" | "warning" | "success" | "danger"
-> = {
-  scheduled: "info",
-  running: "warning",
-  finished: "success",
-  cancelled: "danger",
-};
 
 export function StudentHistory() {
   const sessionsQuery = useStudentExamSessions();
@@ -75,7 +65,7 @@ export function StudentHistory() {
               {sessions.map((session) => (
                 <li
                   key={session.id}
-                  className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-accent/60 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -83,7 +73,7 @@ export function StudentHistory() {
                         Exam session {shortId(session.id)}
                       </p>
                       <StatusBadge
-                        tone={SESSION_TONE[session.status] ?? "neutral"}
+                        tone={examSessionStatusTone(session.status)}
                       >
                         {examSessionStatusLabel(session.status)}
                       </StatusBadge>
@@ -109,8 +99,7 @@ export function StudentHistory() {
         <CardHeader>
           <CardTitle>Monitoring records</CardTitle>
           <p className="mt-1 text-sm text-secondary">
-            Saved detection sessions. Lifecycle status, calibration, and worker
-            state are shown separately.
+            Your saved monitoring and camera check records.
           </p>
         </CardHeader>
         <CardContent className="px-0 pb-0 pt-0">
@@ -151,7 +140,7 @@ export function StudentHistory() {
                           )}
                           dot={false}
                         >
-                          Calibration:{" "}
+                          Camera check:{" "}
                           {calibrationStatusLabel(item.calibration_status)}
                         </StatusBadge>
                       </div>
@@ -160,20 +149,9 @@ export function StudentHistory() {
                         {formatDateTime(item.ended_at)}
                       </p>
                     </div>
-                    <dl className="flex shrink-0 gap-5 text-xs">
-                      <div>
-                        <dt className="text-secondary">Worker availability</dt>
-                        <dd className="mt-0.5 font-medium text-foreground">
-                          {item.worker_available ? "Available" : "Unavailable"}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-secondary">Worker state</dt>
-                        <dd className="mt-0.5 font-mono text-[11px] text-foreground">
-                          {item.worker_state || "unknown"}
-                        </dd>
-                      </div>
-                    </dl>
+                    <div className="shrink-0 text-xs text-secondary">
+                      {item.worker_available ? "Service available" : "Session ended"}
+                    </div>
                   </li>
                 ))}
               </ul>
