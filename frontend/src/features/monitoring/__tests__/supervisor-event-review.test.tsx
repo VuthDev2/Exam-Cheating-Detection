@@ -125,4 +125,42 @@ describe("SupervisorEventReview", () => {
       ).toBe(true);
     });
   });
+
+  it("asks the backend to prioritize unreviewed events and filters by review status", async () => {
+    vi.stubGlobal("fetch", setupFetch());
+    const user = userEvent.setup();
+
+    renderWithQuery(
+      <SupervisorEventReview
+        initialExamSessionId={EXAM_SESSION_ID}
+        initialMonitoringSessionId={MONITORING_SESSION_ID}
+      />
+    );
+
+    expect(await screen.findByText("Observation 1")).toBeInTheDocument();
+    const eventRequests = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([input]) => String(input))
+        .filter((url) => url.includes("/events?"));
+    expect(eventRequests().some((url) => url.includes("prioritize_unreviewed=true"))).toBe(
+      true
+    );
+    expect(
+      await screen.findByText(/Unreviewed events are listed first/i)
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("combobox", { name: "Review status" })
+    );
+    await user.click(
+      await screen.findByRole("option", { name: "Unreviewed only" })
+    );
+
+    await waitFor(() => {
+      expect(
+        eventRequests().some((url) => url.includes("review_status=unreviewed"))
+      ).toBe(true);
+    });
+  });
 });

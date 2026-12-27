@@ -1,110 +1,202 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
-import { CalendarClock, MonitorCheck } from "lucide-react";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { useQueryClient } from "@tanstack/react-query";
+import { Clock3, History, MonitorCheck, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { LoadingState } from "@/components/feedback/loading-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { getApiErrorMessage } from "@/lib/api/errors";
-import { formatDateTime, shortId } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
+import type { ExamSession } from "@/types";
 import {
-  examSessionStatusLabel,
-  examSessionStatusTone,
-} from "@/features/exam-sessions/constants";
-import {
-  calibrationStatusBadgeVariant,
-  calibrationStatusLabel,
-  monitoringStatusBadgeVariant,
-  monitoringStatusLabel,
-} from "@/features/monitoring/constants";
-import { useStudentExamSessions } from "@/features/exam-sessions/queries";
+  studentExamSessionsQueryKeys,
+  useStudentExamContexts,
+  useStudentExamSessions,
+  useStudentParticipations,
+} from "@/features/exam-sessions/queries";
 import { useStudentMonitoringSessions } from "@/features/monitoring/queries";
+import {
+  SessionDateTile,
+  studentCameraCheckLabel,
+  studentCameraCheckTone,
+  studentMonitoringLabel,
+  studentMonitoringTone,
+  studentSurfaceClass,
+  StudentSessionRow,
+} from "@/features/student/student-ui";
+
+function historyDate(
+  session: ExamSession,
+  submittedAt?: string | null
+): number {
+  const value =
+    submittedAt ?? session.ended_at ?? session.started_at ?? session.scheduled_start;
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? 0 : time;
+}
 
 export function StudentHistory() {
+  const queryClient = useQueryClient();
   const sessionsQuery = useStudentExamSessions();
   const monitoringQuery = useStudentMonitoringSessions({ page: 1 });
 
-  const sessions = sessionsQuery.data ?? [];
+  const sessions = useMemo(
+    () => sessionsQuery.data ?? [],
+    [sessionsQuery.data]
+  );
+  const sessionIds = useMemo(
+    () => sessions.map((session) => session.id),
+    [sessions]
+  );
+  const { contexts } = useStudentExamContexts(sessionIds);
+  const { participations, isLoading: participationsLoading } =
+    useStudentParticipations(sessionIds);
+
+  const joinStatusFor = (sessionId: string) =>
+    contexts.get(sessionId)?.participation.join_status ??
+    participations.get(sessionId)?.join_status;
+  const submittedAtFor = (sessionId: string) =>
+    contexts.get(sessionId)?.participation.submitted_at ??
+    participations.get(sessionId)?.submitted_at ??
+    null;
+
+  const historySessions = useMemo(() => {
+    return sessions
+      .filter((session) => {
+        if (
+          session.status === "finished" ||
+          session.status === "cancelled"
+        ) {
+          return true;
+        }
+        const joinStatus = joinStatusFor(session.id);
+        return joinStatus === "joined" || joinStatus === "submitted";
+      })
+      .sort(
+        (a, b) =>
+          historyDate(b, submittedAtFor(b.id)) -
+          historyDate(a, submittedAtFor(a.id))
+      );
+    // joinStatusFor and submittedAtFor only read contexts and participations.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessions, contexts, participations]);
+
   const monitoringItems = monitoringQuery.data?.items ?? [];
-  const monitoringTotal = monitoringQuery.data?.total ?? monitoringItems.length;
+  const monitoringTotal =
+    monitoringQuery.data?.total ?? monitoringItems.length;
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({
+      queryKey: studentExamSessionsQueryKeys.all,
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["student", "monitoring"],
+    });
+  };
+
+  const isRefreshing =
+    (sessionsQuery.isFetching && !sessionsQuery.isLoading) ||
+    (monitoringQuery.isFetching && !monitoringQuery.isLoading);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="History"
-        description="Your assigned exam sessions and saved monitoring records."
+        description="Past exam sessions and your saved monitoring records."
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={refresh}
+            disabled={isRefreshing}
+            aria-label="Refresh history"
+          >
+            <RefreshCw
+              className={`mr-2 h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            {isRefreshing ? "Refreshing…" : "Refresh"}
+          </Button>
+        }
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Exam sessions</CardTitle>
-          <p className="mt-1 text-sm text-secondary">
-            Schedule and lifecycle status for your assigned sessions.
+      <section aria-labelledby="history-title" className="space-y-3">
+        <div className="min-w-0">
+          <h2 id="history-title" className="text-section-title text-foreground">
+            Exam session history
+          </h2>
+          <p className="mt-0.5 text-sm text-secondary">
+            Finished, cancelled, and past sessions you took part in.
           </p>
-        </CardHeader>
-        <CardContent className="px-0 pb-0 pt-0">
-          {sessionsQuery.isLoading ? (
-            <LoadingState label="Loading exam sessions…" />
+        </div>
+        <div className={studentSurfaceClass}>
+          {sessionsQuery.isLoading ||
+          (participationsLoading && sessions.length > 0) ? (
+            <LoadingState label="Loading your history…" />
           ) : sessionsQuery.isError ? (
             <ErrorState
               message={getApiErrorMessage(sessionsQuery.error)}
               onRetry={() => void sessionsQuery.refetch()}
             />
-          ) : sessions.length === 0 ? (
+          ) : historySessions.length === 0 ? (
             <EmptyState
-              icon={CalendarClock}
-              title="No exam sessions"
-              description="You have no exam session records yet."
+              icon={History}
+              title="No past sessions yet"
+              description="Sessions appear here after you submit, finish, or when they are cancelled."
+              action={
+                <Button asChild variant="secondary" size="sm">
+                  <Link href="/student/exams">Go to My exams</Link>
+                </Button>
+              }
             />
           ) : (
-            <ul className="divide-y divide-border">
-              {sessions.map((session) => (
-                <li
-                  key={session.id}
-                  className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-accent/60 sm:flex-row sm:items-center sm:justify-between"
+            <>
+              <ul className="divide-y divide-border/70">
+                {historySessions.map((session) => (
+                  <StudentSessionRow
+                    key={session.id}
+                    session={session}
+                    examTitle={contexts.get(session.id)?.exam.title}
+                    showTiming={false}
+                    submittedAt={submittedAtFor(session.id)}
+                  />
+                ))}
+              </ul>
+              <p className="border-t border-border bg-background/60 px-5 py-3 text-xs leading-5 text-secondary sm:px-6">
+                Published grades and score breakdowns are available in{" "}
+                <Link
+                  href="/student/results"
+                  className="font-medium text-primary hover:underline"
                 >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-medium text-foreground">
-                        Exam session {shortId(session.id)}
-                      </p>
-                      <StatusBadge
-                        tone={examSessionStatusTone(session.status)}
-                      >
-                        {examSessionStatusLabel(session.status)}
-                      </StatusBadge>
-                    </div>
-                    <p className="text-xs text-secondary">
-                      {formatDateTime(session.scheduled_start)} –{" "}
-                      {formatDateTime(session.scheduled_end)}
-                    </p>
-                  </div>
-                  <Button asChild variant="secondary" size="sm">
-                    <Link href={`/student/exams/${session.id}`}>
-                      View details
-                    </Link>
-                  </Button>
-                </li>
-              ))}
-            </ul>
+                  My results
+                </Link>
+                .
+              </p>
+            </>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Monitoring records</CardTitle>
-          <p className="mt-1 text-sm text-secondary">
-            Your saved monitoring and camera check records.
+      <section aria-labelledby="monitoring-title" className="space-y-2.5">
+        <div className="min-w-0">
+          <h2
+            id="monitoring-title"
+            className="text-section-title text-foreground"
+          >
+            Monitoring records
+          </h2>
+          <p className="mt-0.5 text-sm text-secondary">
+            Saved camera and monitoring records from your sessions.
           </p>
-        </CardHeader>
-        <CardContent className="px-0 pb-0 pt-0">
+        </div>
+        <div className={studentSurfaceClass}>
           {monitoringQuery.isLoading ? (
-            <LoadingState label="Loading monitoring sessions…" />
+            <LoadingState label="Loading monitoring records…" />
           ) : monitoringQuery.isError ? (
             <ErrorState
               message={getApiErrorMessage(monitoringQuery.error)}
@@ -113,58 +205,80 @@ export function StudentHistory() {
           ) : monitoringItems.length === 0 ? (
             <EmptyState
               icon={MonitorCheck}
-              title="No monitoring sessions"
-              description="You have no monitoring session records yet."
+              title="No monitoring records yet"
+              description="Your saved monitoring records will appear here after a session starts monitoring."
             />
           ) : (
             <>
-              <ul className="divide-y divide-border">
-                {monitoringItems.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-medium text-foreground">
-                          Monitoring session {shortId(item.id)}
-                        </p>
-                        <StatusBadge
-                          tone={monitoringStatusBadgeVariant(item.status)}
-                        >
-                          {monitoringStatusLabel(item.status)}
-                        </StatusBadge>
-                        <StatusBadge
-                          tone={calibrationStatusBadgeVariant(
-                            item.calibration_status
-                          )}
-                          dot={false}
-                        >
-                          Camera check:{" "}
-                          {calibrationStatusLabel(item.calibration_status)}
-                        </StatusBadge>
+              <ul className="divide-y divide-border/70">
+                {monitoringItems.map((item) => {
+                  const started = formatDateTime(
+                    item.started_at ?? item.ended_at
+                  );
+                  const ended = item.ended_at
+                    ? formatDateTime(item.ended_at)
+                    : null;
+                  return (
+                    <li
+                      key={item.id}
+                      className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6"
+                    >
+                      <div className="flex min-w-0 items-start gap-4">
+                        <SessionDateTile
+                          value={item.started_at ?? item.ended_at ?? ""}
+                        />
+                        <div className="min-w-0 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                            <h3 className="text-sm font-semibold leading-5 text-foreground">
+                              Monitoring record
+                            </h3>
+                            <StatusBadge
+                              tone={studentMonitoringTone(item.status)}
+                            >
+                              {studentMonitoringLabel(item.status)}
+                            </StatusBadge>
+                          </div>
+                          <p className="flex flex-wrap items-start gap-x-1.5 text-xs leading-5 text-secondary">
+                            <Clock3
+                              className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {started}
+                              {ended ? ` – ${ended}` : ""}
+                            </span>
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs text-secondary">
+                              Camera check
+                            </span>
+                            <StatusBadge
+                              tone={studentCameraCheckTone(
+                                item.calibration_status
+                              )}
+                              dot={false}
+                            >
+                              {studentCameraCheckLabel(
+                                item.calibration_status
+                              )}
+                            </StatusBadge>
+                          </div>
+                        </div>
                       </div>
-                      <p className="text-xs text-secondary">
-                        {formatDateTime(item.started_at)} –{" "}
-                        {formatDateTime(item.ended_at)}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-xs text-secondary">
-                      {item.worker_available ? "Service available" : "Session ended"}
-                    </div>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
               {monitoringTotal > monitoringItems.length && (
-                <p className="border-t border-border px-5 py-3 text-xs text-secondary">
+                <p className="border-t border-border px-5 py-3 text-xs text-secondary sm:px-6">
                   Showing the {monitoringItems.length} most recent monitoring
-                  sessions of {monitoringTotal}.
+                  records of {monitoringTotal}.
                 </p>
               )}
             </>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
   );
 }

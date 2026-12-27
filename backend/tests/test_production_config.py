@@ -1,5 +1,6 @@
 """Stage 8.5-B: production configuration validation tests."""
 
+import os
 import unittest
 
 from api.config import Settings, validate_settings
@@ -38,6 +39,38 @@ class ProductionConfigTests(unittest.TestCase):
         settings.validate()
         app = create_app(settings)
         self.assertIsNotNone(app)
+
+    def test_multi_worker_environment_is_rejected(self):
+        previous = os.environ.get("WEB_CONCURRENCY")
+        os.environ["WEB_CONCURRENCY"] = "2"
+        try:
+            settings = Settings(
+                environment="production",
+                jwt_secret="a" * 32,
+            )
+            with self.assertRaises(ValueError):
+                settings.validate()
+            with self.assertRaises(ValueError):
+                create_app(settings)
+        finally:
+            if previous is None:
+                os.environ.pop("WEB_CONCURRENCY", None)
+            else:
+                os.environ["WEB_CONCURRENCY"] = previous
+
+    def test_multi_worker_command_argument_is_rejected(self):
+        previous = os.environ.get("UVICORN_CMD_ARGS")
+        os.environ["UVICORN_CMD_ARGS"] = "--workers 4"
+        try:
+            settings = Settings(
+                environment="development", jwt_secret="")
+            with self.assertRaises(ValueError):
+                settings.validate()
+        finally:
+            if previous is None:
+                os.environ.pop("UVICORN_CMD_ARGS", None)
+            else:
+                os.environ["UVICORN_CMD_ARGS"] = previous
 
     def test_production_alias_values(self):
         for environment in ("production", "prod", " Production "):

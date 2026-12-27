@@ -18,3 +18,4 @@ PyJWT==2.15.1
 
 # Image validation (C6-D frame upload security)
 Pillow==13.0.0
+websockets

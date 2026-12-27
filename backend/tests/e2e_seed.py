@@ -45,6 +45,7 @@ def _parse_args(argv=None):
     parser.add_argument("--dry-run", action="store_true", default=True)
     parser.add_argument("--apply", action="store_true", default=False)
     parser.add_argument("--cleanup", action="store_true", default=False)
+    parser.add_argument("--verify", action="store_true", default=False)
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--check-db", action="store_true", default=True)
     parser.add_argument("--no-check-db", dest="check_db", action="store_false")
@@ -288,9 +289,10 @@ def _apply_seed(accounts_path: str, accounts: dict[str, str]) -> dict[str, Any]:
                 scheduled_start=start,
                 scheduled_end=end,
                 duration_minutes=60,
-                status="published",
+                status="draft",
                 created_by=supervisor_a_id,
             )
+            exam_service.update_exam(session, exam_a, status="published")
             session.flush()
         if exam_a.created_by != supervisor_a_id:
             raise RuntimeError("Exam A ownership mismatch")
@@ -310,9 +312,10 @@ def _apply_seed(accounts_path: str, accounts: dict[str, str]) -> dict[str, Any]:
                 scheduled_start=start,
                 scheduled_end=end,
                 duration_minutes=60,
-                status="published",
+                status="draft",
                 created_by=supervisor_b_id,
             )
+            exam_service.update_exam(session, exam_b, status="published")
             session.flush()
         if exam_b.created_by != supervisor_b_id:
             raise RuntimeError("Exam B ownership mismatch")
@@ -337,9 +340,6 @@ def _apply_seed(accounts_path: str, accounts: dict[str, str]) -> dict[str, Any]:
                 exam_id=exam_a.id,
                 scheduled_start=start,
                 scheduled_end=end,
-                status="scheduled",
-                started_at=None,
-                ended_at=None,
             )
             session.flush()
 
@@ -355,9 +355,6 @@ def _apply_seed(accounts_path: str, accounts: dict[str, str]) -> dict[str, Any]:
                 exam_id=exam_b.id,
                 scheduled_start=start,
                 scheduled_end=end,
-                status="scheduled",
-                started_at=None,
-                ended_at=None,
             )
             session.flush()
 
@@ -368,6 +365,30 @@ def _apply_seed(accounts_path: str, accounts: dict[str, str]) -> dict[str, Any]:
         exam_b_check = session.get(Exam, session_b.exam_id)
         if exam_b_check is None or exam_b_check.created_by != supervisor_b_id:
             raise RuntimeError("Session B ownership mismatch")
+
+        # Supervisor assignments
+        from api.services.exam_session_supervisor_service import (
+            ExamSessionSupervisorService,
+        )
+        from api.services.exam_session_supervisor_service import (
+            SupervisorAlreadyAssignedError,
+        )
+
+        assignment_service = ExamSessionSupervisorService()
+        for exam_session_id, supervisor_id in (
+            (session_a.id, supervisor_a_id),
+            (session_b.id, supervisor_b_id),
+        ):
+            try:
+                assignment_service.assign(
+                    session,
+                    exam_session_id=exam_session_id,
+                    supervisor_id=supervisor_id,
+                    assigned_by=admin_id,
+                )
+                session.flush()
+            except SupervisorAlreadyAssignedError:
+                pass
 
         # Participants
         from api.services.participant_service import ParticipantService
@@ -587,6 +608,64 @@ def _apply_cleanup(accounts_path: str, accounts: dict[str, str], run_id: str) ->
         engine.dispose()
 
 
+def _verify_manifest(accounts: dict[str, str]) -> list[str]:
+    """Read-only check that manifest IDs exist and link correctly in the DB."""
+    from api.models.exam import Exam
+    from api.models.exam_session import ExamSession
+    from api.models.participant import Participant
+    from api.models.user import User
+
+    problems: list[str] = []
+    url = assert_e2e_database_identity()
+    session_factory, engine = make_e2e_session_factory(url)
+    session = session_factory()
+    try:
+        def require(model, key):
+            value = accounts.get(key)
+            if not value:
+                problems.append(f"{key} is missing from the manifest")
+                return None
+            row = session.get(model, value)
+            if row is None:
+                problems.append(f"{key}={value} does not exist in the E2E database")
+            return row
+
+        admin = require(User, "E2E_ADMIN_USER_ID")
+        if admin is not None and admin.role != "administrator":
+            problems.append("E2E_ADMIN_USER_ID is not an administrator")
+        for key in (
+            "E2E_SUPERVISOR_A_USER_ID",
+            "E2E_SUPERVISOR_B_USER_ID",
+            "E2E_STUDENT_A_USER_ID",
+            "E2E_STUDENT_B_USER_ID",
+            "E2E_DISABLED_STUDENT_USER_ID",
+        ):
+            require(User, key)
+        exam_a = require(Exam, "E2E_EXAM_A_ID")
+        exam_b = require(Exam, "E2E_EXAM_B_ID")
+        session_a = require(ExamSession, "E2E_SESSION_A_ID")
+        session_b = require(ExamSession, "E2E_SESSION_B_ID")
+        participant_a = require(Participant, "E2E_PARTICIPANT_A_ID")
+        participant_b = require(Participant, "E2E_PARTICIPANT_B_ID")
+
+        if exam_a is not None and session_a is not None and session_a.exam_id != exam_a.id:
+            problems.append("E2E_SESSION_A_ID does not belong to E2E_EXAM_A_ID")
+        if exam_b is not None and session_b is not None and session_b.exam_id != exam_b.id:
+            problems.append("E2E_SESSION_B_ID does not belong to E2E_EXAM_B_ID")
+        if session_a is not None and participant_a is not None and participant_a.exam_session_id != session_a.id:
+            problems.append("E2E_PARTICIPANT_A_ID does not belong to E2E_SESSION_A_ID")
+        if session_b is not None and participant_b is not None and participant_b.exam_session_id != session_b.id:
+            problems.append("E2E_PARTICIPANT_B_ID does not belong to E2E_SESSION_B_ID")
+        if participant_a is not None and accounts.get("E2E_STUDENT_A_USER_ID") and participant_a.student_id != accounts["E2E_STUDENT_A_USER_ID"]:
+            problems.append("E2E_PARTICIPANT_A_ID does not belong to E2E_STUDENT_A_USER_ID")
+        if participant_b is not None and accounts.get("E2E_STUDENT_B_USER_ID") and participant_b.student_id != accounts["E2E_STUDENT_B_USER_ID"]:
+            problems.append("E2E_PARTICIPANT_B_ID does not belong to E2E_STUDENT_B_USER_ID")
+    finally:
+        session.close()
+        engine.dispose()
+    return problems
+
+
 def main(argv=None) -> int:
     args = _parse_args(argv)
     accounts_path = args.accounts_file
@@ -594,6 +673,7 @@ def main(argv=None) -> int:
     # Determine mode
     cleanup_mode = bool(args.cleanup)
     apply_mode = bool(args.apply)
+
     dry_run_mode = not apply_mode and not cleanup_mode
     # --dry-run flag may be passed; default True already.
 
@@ -602,10 +682,36 @@ def main(argv=None) -> int:
     try:
         accounts = load_e2e_accounts(accounts_path)
     except RuntimeError as exc:
-        if apply_mode or cleanup_mode:
+        if apply_mode or cleanup_mode or args.verify:
             print(f"error: {exc}", file=sys.stderr)
             return 1
         accounts = None
+
+    if args.verify:
+        if accounts is None:
+            print("error: account file is required for verify", file=sys.stderr)
+            return 1
+        if args.check_db:
+            try:
+                assert_e2e_database_identity()
+            except RuntimeError as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 1
+        try:
+            problems = _verify_manifest(accounts)
+        except Exception as exc:
+            print(f"verify failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return 1
+        if problems:
+            for problem in problems:
+                print(f"manifest mismatch: {problem}", file=sys.stderr)
+            print(
+                "Run backend/.venv/bin/python tests/e2e_seed.py --apply to reconcile the manifest with the isolated E2E database.",
+                file=sys.stderr,
+            )
+            return 1
+        print("E2E manifest and database identity verified")
+        return 0
 
     if cleanup_mode:
         run_id = args.run_id

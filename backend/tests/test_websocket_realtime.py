@@ -1,0 +1,162 @@
+"""Integration tests for the real-time monitoring WebSocket route."""
+
+import unittest
+
+from starlette.websockets import WebSocketDisconnect
+
+from tests.api_integration_support import (
+    ApiIntegrationTestBase,
+    seed_supervisor_assignment,
+    seed_user,
+)
+from tests.test_monitoring_frame_api import make_jpeg_bytes
+
+
+class MonitoringWebSocketTests(ApiIntegrationTestBase, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        session = self.session_factory()
+        self.admin = seed_user(
+            session, email="admin@example.com", password="password123",
+            role="administrator",
+        )
+        self.supervisor = seed_user(
+            session, email="supervisor@example.com", password="password123",
+            role="supervisor",
+        )
+        self.student = seed_user(
+            session, email="student@example.com", password="password123",
+            role="student",
+        )
+        session.close()
+
+        self.login("admin@example.com", "password123")
+        response = self.client.post(
+            "/api/v1/exams",
+            json={
+                "title": "WebSocket Exam",
+                "description": None,
+                "scheduled_start": None,
+                "scheduled_end": None,
+                "duration_minutes": 30,
+                "status": "draft",
+            },
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        exam_id = response.json()["id"]
+        publish = self.client.patch(
+            f"/api/v1/exams/{exam_id}",
+            json={"status": "published"},
+        )
+        self.assertEqual(publish.status_code, 200, publish.text)
+        response = self.client.post(
+            "/api/v1/exam-sessions",
+            json={
+                "exam_id": exam_id,
+                "scheduled_start": "2025-01-01T00:00:00Z",
+                "scheduled_end": "2027-12-31T23:59:59Z",
+            },
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        self.exam_session_id = response.json()["id"]
+        response = self.client.post(
+            f"/api/v1/exam-sessions/{self.exam_session_id}/participants",
+            json={"student_id": self.student.id},
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        fixture = self.session_factory()
+        seed_supervisor_assignment(
+            fixture,
+            exam_session_id=self.exam_session_id,
+            supervisor_id=self.supervisor.id,
+        )
+        fixture.close()
+        self.login("admin@example.com", "password123")
+        start = self.client.post(
+            f"/api/v1/exam-sessions/{self.exam_session_id}/start"
+        )
+        self.assertEqual(start.status_code, 200, start.text)
+
+        self.supervisor_token = self.login(
+            "supervisor@example.com", "password123"
+        )
+
+        self.login("student@example.com", "password123")
+        self.client.post(
+            f"/api/v1/exam-sessions/{self.exam_session_id}/join"
+        )
+        self.client.post(
+            f"/api/v1/exam-sessions/{self.exam_session_id}/monitoring-notice-acknowledgement",
+            json={"notice_version": "1"},
+        )
+        response = self.client.post(
+            f"/api/v1/exam-sessions/{self.exam_session_id}/monitoring-session"
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        self.monitoring_session_id = response.json()["monitoring_session"]["id"]
+
+    def test_rejects_missing_and_invalid_tokens(self):
+        for url in (
+            "/api/v1/ws",
+            "/api/v1/ws?token=not-a-valid-token",
+        ):
+            with self.assertRaises(WebSocketDisconnect) as context:
+                with self.client.websocket_connect(url) as websocket:
+                    websocket.receive_json()
+            self.assertEqual(context.exception.code, 4401)
+
+    def test_rejects_revoked_session_token(self):
+        self.client.headers["Authorization"] = (
+            f"Bearer {self.supervisor_token}"
+        )
+        response = self.client.post("/api/v1/auth/logout")
+        self.assertEqual(response.status_code, 204, response.text)
+        with self.assertRaises(WebSocketDisconnect) as context:
+            with self.client.websocket_connect(
+                f"/api/v1/ws?token={self.supervisor_token}"
+            ) as websocket:
+                websocket.receive_json()
+        self.assertEqual(context.exception.code, 4401)
+
+    def test_subscribe_and_receive_realtime_updates(self):
+        with self.client.websocket_connect(
+            f"/api/v1/ws?token={self.supervisor_token}"
+        ) as websocket:
+            websocket.send_json(
+                {
+                    "action": "subscribe",
+                    "channel": f"monitoring:{self.monitoring_session_id}",
+                }
+            )
+            self.assertEqual(
+                websocket.receive_json(),
+                {
+                    "type": "subscribed",
+                    "channel": f"monitoring:{self.monitoring_session_id}",
+                },
+            )
+
+            websocket.send_json({"action": "ping"})
+            self.assertEqual(websocket.receive_json(), {"type": "pong"})
+
+            response = self.client.post(
+                f"/api/v1/monitoring-sessions/{self.monitoring_session_id}/frame",
+                files={
+                    "frame": (
+                        "frame.jpg",
+                        make_jpeg_bytes(),
+                        "image/jpeg",
+                    )
+                },
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            message = websocket.receive_json()
+            self.assertEqual(message["type"], "frame_observed")
+            self.assertEqual(
+                message["monitoring_session_id"],
+                self.monitoring_session_id,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

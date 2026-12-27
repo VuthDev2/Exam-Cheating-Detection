@@ -4,8 +4,15 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useQueryClient } from "@tanstack/react-query";
-import { Download, RefreshCw } from "lucide-react";
+import {
+  Activity,
+  ClipboardList,
+  Download,
+  MessageSquareText,
+  RefreshCw,
+} from "lucide-react";
 import { downloadEventsCsv } from "@/lib/csv";
+import { MetricCard } from "@/features/dashboard/metric-card";
 import { DataTable } from "@/components/data-table/data-table";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { AlertMessage } from "@/components/feedback/alert-message";
@@ -38,6 +45,7 @@ import {
 } from "@/features/exam-sessions/queries";
 import { useExam } from "@/features/exams/queries";
 import { useParticipantMap } from "@/features/monitoring/use-participant-map";
+import { useMonitoringSocket } from "@/hooks/use-monitoring-socket";
 import { EventDetailDialog } from "@/features/monitoring/event-detail-dialog";
 import {
   EVENT_TYPES,
@@ -250,6 +258,19 @@ export function EventReview({
     ]
   );
 
+  useMonitoringSocket(
+    monitoringSessionId
+      ? [`monitoring:${monitoringSessionId}`]
+      : examSessionId
+        ? [`exam-session:${examSessionId}`]
+        : [],
+    () => {
+      void queryClient.invalidateQueries({
+        queryKey: monitoringQueryKeys.all,
+      });
+    }
+  );
+
   const total = eventsQuery.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / EVENTS_PAGE_SIZE));
   const allReviews = reviewsQuery.data?.items ?? [];
@@ -307,19 +328,27 @@ export function EventReview({
 
       <AlertMessage title="Read-only review. Events are automated observations, not proof of misconduct.">
         Administrators have read-only access. Supervisors record decisions
-        separately. Real-time updates are not available, so use Refresh to
-        reload the data.
+        separately. Updates arrive in real time; use Refresh to reload
+        manually.
       </AlertMessage>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Select a monitoring session</CardTitle>
-          <CardDescription>
-            The backend lists events per monitoring session, not globally.
-            Choose an exam session, then a monitoring session.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+        <div className="flex items-start gap-4 p-5">
+          <span
+            aria-hidden="true"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+          >
+            <ClipboardList className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <CardTitle>Select a monitoring session</CardTitle>
+            <CardDescription>
+              The backend lists events per monitoring session, not globally.
+              Choose an exam session, then a monitoring session.
+            </CardDescription>
+          </div>
+        </div>
+        <CardContent className="space-y-4 border-t border-border/80">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="events-exam-session">Exam session</Label>
@@ -416,6 +445,7 @@ export function EventReview({
 
           {!monitoringSessionId ? (
             <EmptyState
+              icon={ClipboardList}
               title="Select a monitoring session"
               description={
                 examSessionId
@@ -424,7 +454,7 @@ export function EventReview({
               }
             />
           ) : (
-            <div className="space-y-2 rounded-md border border-border px-4 py-3">
+            <div className="space-y-2.5 rounded-lg border border-border bg-accent/40 px-4 py-3.5">
               {selectedSessionQuery.isLoading ? (
                 <p className="text-sm text-secondary">
                   Loading monitoring session…
@@ -500,14 +530,62 @@ export function EventReview({
 
       {monitoringSessionId && (
         <>
+          <section
+            aria-label="Monitoring summary"
+            className="grid gap-4 sm:grid-cols-3"
+          >
+            <MetricCard
+              label="Persisted events"
+              value={eventsQuery.isError ? null : total}
+              loading={eventsQuery.isLoading}
+              error={eventsQuery.isError}
+              icon={ClipboardList}
+              hint="Automated observations for this session"
+            />
+            <MetricCard
+              label="Supervisor reviews"
+              value={allReviews.length}
+              loading={reviewsQuery.isLoading}
+              error={reviewsQuery.isError}
+              icon={MessageSquareText}
+              hint="Human decisions recorded"
+            />
+            <MetricCard
+              label="Monitoring status"
+              value={
+                session
+                  ? monitoringStatusLabel(session.status)
+                  : selectedSessionQuery.isError
+                    ? null
+                    : "—"
+              }
+              loading={selectedSessionQuery.isLoading}
+              error={selectedSessionQuery.isError}
+              icon={Activity}
+              hint={
+                session
+                  ? `Worker: ${session.worker_available ? "available" : "unavailable"}`
+                  : "Saved lifecycle state"
+              }
+            />
+          </section>
+
           <Card>
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <CardTitle>Persisted events</CardTitle>
-                <CardDescription>
-                  Automated observations in backend order (oldest first).
-                  Select an event to review its details.
-                </CardDescription>
+              <div className="flex items-start gap-4">
+                <span
+                  aria-hidden="true"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+                >
+                  <ClipboardList className="h-5 w-5" />
+                </span>
+                <div>
+                  <CardTitle>Persisted events</CardTitle>
+                  <CardDescription>
+                    Automated observations in backend order (oldest first).
+                    Select an event to review its details.
+                  </CardDescription>
+                </div>
               </div>
               <div className="w-full sm:w-56">
                 <Label
@@ -564,12 +642,20 @@ export function EventReview({
           </Card>
 
           <Card>
-            <CardHeader>
-              <CardTitle>Supervisor reviews (human decisions)</CardTitle>
-              <CardDescription>
-                Append-only human review records for this monitoring session.
-                Read-only for administrators.
-              </CardDescription>
+            <CardHeader className="flex items-start gap-4">
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+              >
+                <MessageSquareText className="h-5 w-5" />
+              </span>
+              <div>
+                <CardTitle>Supervisor reviews (human decisions)</CardTitle>
+                <CardDescription>
+                  Append-only human review records for this monitoring session.
+                  Read-only for administrators.
+                </CardDescription>
+              </div>
             </CardHeader>
             <CardContent>
               {reviewsQuery.isLoading ? (

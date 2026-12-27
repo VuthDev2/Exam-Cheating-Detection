@@ -71,12 +71,21 @@ class LifecycleCleanupTests(unittest.TestCase):
         )
         self.session = self.Session()
 
+        self.admin_id = str(uuid.uuid4())
         self.supervisor_id = str(uuid.uuid4())
         self.student_id = str(uuid.uuid4())
         self.student2_id = str(uuid.uuid4())
 
         self.session.add_all(
             [
+                User(
+                    id=self.admin_id,
+                    email="admin@example.com",
+                    full_name="Admin",
+                    password_hash=hash_password("password123"),
+                    role="administrator",
+                    status="active",
+                ),
                 User(
                     id=self.supervisor_id,
                     email="supervisor@example.com",
@@ -111,6 +120,7 @@ class LifecycleCleanupTests(unittest.TestCase):
         self.exam = Exam(
             title="Exam",
             duration_minutes=30,
+            status="published",
             created_by=self.supervisor_id,
         )
         self.session.add(self.exam)
@@ -154,6 +164,9 @@ class LifecycleCleanupTests(unittest.TestCase):
             )
         )
         self.app.state.worker_factory = lambda mid: FakeWorker()
+        self.admin_token = create_access_token(
+            subject=self.admin_id, secret=SECRET
+        )
         self.supervisor_token = create_access_token(
             subject=self.supervisor_id, secret=SECRET
         )
@@ -211,22 +224,18 @@ class LifecycleCleanupTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertTrue(worker.stopped)
-        self.assertEqual(self._status(ms_id), "disconnected")
+        self.assertEqual(self._status(ms_id), "ended")
 
     def test_failed_submit_no_cleanup(self):
         ms_id = self._start_monitoring(self.student_token)
         worker = self.app.state.worker_registry.get(ms_id)
-        # Expire the submission window.
+        # Make the session terminal so submit is rejected.
         session = self.Session()
         from api.models.exam_session import ExamSession
 
         es = session.get(ExamSession, self.exam_session.id)
-        es.scheduled_start = datetime.now(timezone.utc) - timedelta(
-            hours=1
-        )
-        es.scheduled_end = datetime.now(timezone.utc) - timedelta(
-            minutes=1
-        )
+        es.status = "cancelled"
+        es.ended_at = datetime.now(timezone.utc)
         session.commit()
         session.close()
         response = asgi_request(
@@ -245,7 +254,7 @@ class LifecycleCleanupTests(unittest.TestCase):
             self.app,
             "PATCH",
             f"/api/v1/exam-sessions/{self.exam_session.id}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"status": "finished"},
         )
         self.assertEqual(response.status_code, 200)
@@ -259,7 +268,7 @@ class LifecycleCleanupTests(unittest.TestCase):
             self.app,
             "PATCH",
             f"/api/v1/exam-sessions/{self.exam_session.id}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"status": "cancelled"},
         )
         # cancelled may not be allowed from running; check transition.
@@ -276,14 +285,14 @@ class LifecycleCleanupTests(unittest.TestCase):
             self.app,
             "PATCH",
             f"/api/v1/exam-sessions/{self.exam_session.id}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"status": "finished"},
         )
         response = asgi_request(
             self.app,
             "PATCH",
             f"/api/v1/exam-sessions/{self.exam_session.id}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"status": "cancelled"},
         )
         self.assertEqual(response.status_code, 409)
@@ -316,7 +325,7 @@ class LifecycleCleanupTests(unittest.TestCase):
             self.app,
             "PATCH",
             f"/api/v1/exam-sessions/{self.exam_session.id}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"status": "finished"},
         )
         self.assertEqual(response.status_code, 200)
@@ -329,7 +338,7 @@ class LifecycleCleanupTests(unittest.TestCase):
             self.app,
             "PATCH",
             f"/api/v1/exam-sessions/{self.exam_session.id}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"status": "finished"},
         )
         # second completion attempt fails transition
@@ -337,7 +346,7 @@ class LifecycleCleanupTests(unittest.TestCase):
             self.app,
             "PATCH",
             f"/api/v1/exam-sessions/{self.exam_session.id}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"status": "cancelled"},
         )
         self.assertEqual(response.status_code, 409)
@@ -368,7 +377,7 @@ class LifecycleCleanupTests(unittest.TestCase):
             self.app,
             "PATCH",
             f"/api/v1/exam-sessions/{self.exam_session.id}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"status": "finished"},
         )
         self.assertTrue(w1.stopped)
@@ -383,7 +392,7 @@ class LifecycleCleanupTests(unittest.TestCase):
             self.app,
             "PATCH",
             f"/api/v1/exam-sessions/{self.exam_session.id}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"status": "finished"},
         )
         self.assertEqual(response.status_code, 200)

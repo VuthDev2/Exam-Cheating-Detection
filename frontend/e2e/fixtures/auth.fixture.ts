@@ -95,6 +95,11 @@ const ROLE_HOME: Record<RoleKey, string> = {
 
 export async function loginAs(page: Page, role: RoleKey): Promise<void> {
   const creds = loadCredentials()[role];
+  // A browser context can already be authenticated from an earlier step.
+  // Clear any stored session and reload so the login form is shown and the
+  // previous role cannot redirect away from /login.
+  await page.goto("/login");
+  await page.evaluate(() => window.sessionStorage.clear());
   await page.goto("/login");
   await page.locator("#email").fill(creds.email);
   await page.locator("#password").fill(creds.password);

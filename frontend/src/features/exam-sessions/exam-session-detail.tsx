@@ -20,10 +20,7 @@ import { DangerZone } from "@/components/feedback/danger-zone";
 import { LoadingState } from "@/components/feedback/loading-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
-import {
-  examSessionsApi,
-  type ExamSessionUpdateInput,
-} from "@/lib/api";
+import { examSessionsApi } from "@/lib/api";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { shortId } from "@/lib/format";
 import { useExam } from "@/features/exams/queries";
@@ -31,12 +28,14 @@ import {
   canCancelSession,
   canFinishSession,
   canStartSession,
+  examSessionStatusLabel,
 } from "@/features/exam-sessions/constants";
 import { examSessionsQueryKeys, useExamSession } from "@/features/exam-sessions/queries";
 import { ExamSessionFormDialog } from "@/features/exam-sessions/exam-session-form-dialog";
 import { SessionOverview } from "@/features/exam-sessions/session-overview";
 import { SessionMonitoringRecords } from "@/features/exam-sessions/session-monitoring-records";
 import { SessionParticipants } from "@/features/participants/session-participants";
+import { SessionSupervisors } from "@/features/exam-sessions/session-supervisors";
 
 type ConfirmAction = "start" | "finish" | "cancel" | "delete" | null;
 
@@ -68,9 +67,12 @@ export function ExamSessionDetail({
     void queryClient.invalidateQueries({ queryKey: ["admin", "monitoring"] });
   };
 
-  const statusMutation = useMutation({
-    mutationFn: (payload: ExamSessionUpdateInput) =>
-      examSessionsApi.update(sessionId, payload),
+  const lifecycleMutation = useMutation({
+    mutationFn: (action: "start" | "finish" | "cancel") => {
+      if (action === "start") return examSessionsApi.start(sessionId);
+      if (action === "finish") return examSessionsApi.finish(sessionId);
+      return examSessionsApi.cancel(sessionId);
+    },
   });
   const deleteMutation = useMutation({
     mutationFn: () => examSessionsApi.remove(sessionId),
@@ -87,20 +89,17 @@ export function ExamSessionDetail({
         router.push(listHref);
         return;
       }
-      const nextStatus =
-        confirmAction === "start"
-          ? "running"
-          : confirmAction === "finish"
-            ? "finished"
-            : confirmAction === "cancel"
-              ? "cancelled"
-              : null;
-      if (!nextStatus) return;
-      await statusMutation.mutateAsync({ status: nextStatus });
+      if (
+        confirmAction !== "start" &&
+        confirmAction !== "finish" &&
+        confirmAction !== "cancel"
+      )
+        return;
+      await lifecycleMutation.mutateAsync(confirmAction);
       toast.success(
-        nextStatus === "running"
+        confirmAction === "start"
           ? "Session started."
-          : nextStatus === "finished"
+          : confirmAction === "finish"
             ? "Session finished."
             : "Session cancelled."
       );
@@ -150,7 +149,9 @@ export function ExamSessionDetail({
 
   const session = query.data;
   const examTitle = exam.data?.title ?? shortId(session.exam_id);
-  const pending = statusMutation.isPending || deleteMutation.isPending;
+  const pending = lifecycleMutation.isPending || deleteMutation.isPending;
+  const terminal = session.status === "finished" || session.status === "cancelled";
+  const canEditSchedule = session.status === "scheduled";
 
   const confirmCopy = {
     start: {
@@ -184,44 +185,59 @@ export function ExamSessionDetail({
       <PageHeader
         back={backButton}
         title={examTitle}
-        description="Session overview, schedule, participants, and monitoring records."
+        description={
+          isSupervisor
+            ? "You monitor this session. Only administrators start, finish, or cancel it."
+            : "You manage this session. Supervisors monitor it; students join and submit."
+        }
         actions={
-          <>
-            <Button variant="secondary" onClick={() => setEditOpen(true)}>
-              <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
-              Edit schedule
-            </Button>
-            {canStartSession(session.status) && (
-              <Button
-                onClick={() => setConfirmAction("start")}
-                disabled={pending}
-              >
-                <Play className="mr-2 h-4 w-4" aria-hidden="true" />
-                Start
-              </Button>
-            )}
-            {canFinishSession(session.status) && (
-              <Button
-                variant="secondary"
-                onClick={() => setConfirmAction("finish")}
-                disabled={pending}
-              >
-                <CheckCircle2 className="mr-2 h-4 w-4" aria-hidden="true" />
-                Finish
-              </Button>
-            )}
-            {canCancelSession(session.status) && (
-              <Button
-                variant="secondary"
-                onClick={() => setConfirmAction("cancel")}
-                disabled={pending}
-                className="text-danger hover:text-danger"
-              >
-                <Ban className="mr-2 h-4 w-4" aria-hidden="true" />
-                Cancel
-              </Button>
-            )}
-          </>
+          isSupervisor ? undefined : (
+            <>
+              {canEditSchedule && (
+                <Button
+                  variant="secondary"
+                  onClick={() => setEditOpen(true)}
+                  disabled={pending}
+                >
+                  <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Edit schedule
+                </Button>
+              )}
+              {canStartSession(session.status) && (
+                <Button
+                  onClick={() => setConfirmAction("start")}
+                  disabled={pending}
+                >
+                  <Play className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Start
+                </Button>
+              )}
+              {canFinishSession(session.status) && (
+                <Button
+                  variant="secondary"
+                  onClick={() => setConfirmAction("finish")}
+                  disabled={pending}
+                >
+                  <CheckCircle2
+                    className="mr-2 h-4 w-4"
+                    aria-hidden="true"
+                  />
+                  Finish
+                </Button>
+              )}
+              {canCancelSession(session.status) && (
+                <Button
+                  variant="secondary"
+                  onClick={() => setConfirmAction("cancel")}
+                  disabled={pending}
+                  className="text-danger hover:text-danger"
+                >
+                  <Ban className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Cancel
+                </Button>
+              )}
+            </>
+          )
         }
       />
 
@@ -231,11 +247,33 @@ export function ExamSessionDetail({
         </AlertMessage>
       )}
 
+      {isSupervisor ? (
+        terminal ? (
+          <AlertMessage tone="info">
+            This session is {examSessionStatusLabel(session.status).toLowerCase()}{" "}
+            and read-only. Historical records stay available to view.
+          </AlertMessage>
+        ) : null
+      ) : terminal ? (
+        <AlertMessage tone="info">
+          This session is {examSessionStatusLabel(session.status).toLowerCase()}{" "}
+          and read-only. The schedule and lifecycle cannot change. Records are
+          kept as history.
+        </AlertMessage>
+      ) : session.status === "running" ? (
+        <AlertMessage tone="info">
+          This session is running. The schedule cannot be edited while the
+          session runs.
+        </AlertMessage>
+      ) : null}
+
       <SessionOverview
         session={session}
         examTitle={examTitle}
         examHref={isSupervisor ? undefined : `/admin/exams/${session.exam_id}`}
       />
+
+      {!isSupervisor && <SessionSupervisors sessionId={sessionId} />}
 
       <SessionParticipants sessionId={sessionId} context={context} />
 
@@ -247,19 +285,25 @@ export function ExamSessionDetail({
         }
       />
 
-      <DangerZone
-        description="Delete this exam session. Deletion is not allowed when participants are assigned."
-        action={
-          <Button
-            variant="destructive"
-            onClick={() => setConfirmAction("delete")}
-            disabled={pending}
-          >
-            <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
-            Delete
-          </Button>
-        }
-      />
+      {!isSupervisor && (
+        <DangerZone
+          description={
+            terminal
+              ? "Finished and cancelled sessions are kept as history and cannot be deleted."
+              : "Delete this exam session. Deletion is not allowed when participants are assigned."
+          }
+          action={
+            <Button
+              variant="destructive"
+              onClick={() => setConfirmAction("delete")}
+              disabled={pending || terminal}
+            >
+              <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
+              Delete
+            </Button>
+          }
+        />
+      )}
 
       <ExamSessionFormDialog
         open={editOpen}

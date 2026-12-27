@@ -93,9 +93,12 @@ describe("ExamDetail", () => {
     expect(
       screen.queryByRole("button", { name: "Publish" })
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Edit" })
+    ).not.toBeInTheDocument();
   });
 
-  it("confirms archive and delete actions", async () => {
+  it("confirms archive and makes the archived exam read-only", async () => {
     let current = initialExam("published");
     let archiveBody: unknown = null;
     let deleteCalled = false;
@@ -134,8 +137,40 @@ describe("ExamDetail", () => {
       expect(archiveBody).toEqual({ status: "archived" });
     });
     expect(
-      await screen.findByRole("button", { name: "Delete" })
+      screen.queryByRole("button", { name: "Edit" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Publish" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Archive" })
+    ).not.toBeInTheDocument();
+    expect(
+      await screen.findByText(/archived and read-only/i)
     ).toBeInTheDocument();
+    const deleteButton = screen.getByRole("button", { name: "Delete" });
+    expect(deleteButton).toBeDisabled();
+    expect(deleteCalled).toBe(false);
+  });
+
+  it("deletes a draft exam after confirmation", async () => {
+    const current = initialExam("draft");
+    let deleteCalled = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith("/exams/exam-1") && init?.method === "DELETE") {
+          deleteCalled = true;
+          return new Response(null, { status: 204 });
+        }
+        return jsonResponse(current);
+      })
+    );
+    const user = userEvent.setup();
+
+    renderWithQuery(<ExamDetail examId="exam-1" />);
+    await screen.findByText("Algebra Midterm");
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
     const deleteDialog = await screen.findByRole("dialog");
@@ -148,6 +183,42 @@ describe("ExamDetail", () => {
       expect(deleteCalled).toBe(true);
       expect(pushMock).toHaveBeenCalledWith("/admin/exams");
     });
+  });
+
+  it("shows backend validation errors for invalid actions", async () => {
+    const current = initialExam("draft");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith("/exams/exam-1") && init?.method === "PATCH") {
+          return jsonResponse(
+            {
+              error: {
+                code: "bad_request",
+                message: "Exam title is required before publishing.",
+              },
+            },
+            400
+          );
+        }
+        return jsonResponse(current);
+      })
+    );
+    const user = userEvent.setup();
+
+    renderWithQuery(<ExamDetail examId="exam-1" />);
+    await screen.findByText("Algebra Midterm");
+
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Publish" })
+    );
+
+    expect(
+      await screen.findByText("Exam title is required before publishing.")
+    ).toBeInTheDocument();
   });
 
   it("shows a permission error state", async () => {

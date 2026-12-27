@@ -9,6 +9,7 @@ from PIL import Image
 
 from tests.api_integration_support import (
     ApiIntegrationTestBase,
+    seed_supervisor_assignment,
     seed_user,
     FakeWorker,
 )
@@ -47,8 +48,8 @@ class MonitoringFrameApiTests(ApiIntegrationTestBase, unittest.TestCase):
         )
         self.session.close()
 
-        # Supervisor A owns an exam/session with student A.
-        self.login("supervisora@example.com", "password123")
+        # Exam A session, explicitly assigned to supervisor A.
+        self.login("admin@example.com", "password123")
         response = self.client.post(
             "/api/v1/exams",
             json={
@@ -57,10 +58,16 @@ class MonitoringFrameApiTests(ApiIntegrationTestBase, unittest.TestCase):
                 "scheduled_start": None,
                 "scheduled_end": None,
                 "duration_minutes": 30,
-                "status": "published",
+                "status": "draft",
             },
         )
+        self.assertEqual(response.status_code, 201, response.text)
         self.exam_a_id = response.json()["id"]
+        publish = self.client.patch(
+            f"/api/v1/exams/{self.exam_a_id}",
+            json={"status": "published"},
+        )
+        self.assertEqual(publish.status_code, 200, publish.text)
 
         response = self.client.post(
             "/api/v1/exam-sessions",
@@ -68,10 +75,20 @@ class MonitoringFrameApiTests(ApiIntegrationTestBase, unittest.TestCase):
                 "exam_id": self.exam_a_id,
                 "scheduled_start": "2025-01-01T00:00:00Z",
                 "scheduled_end": "2027-12-31T23:59:59Z",
-                "status": "running",
             },
         )
         self.exam_session_a_id = response.json()["id"]
+        fixture = self.session_factory()
+        seed_supervisor_assignment(
+            fixture,
+            exam_session_id=self.exam_session_a_id,
+            supervisor_id=self.supervisor_a.id,
+        )
+        fixture.close()
+
+        self.client.post(
+            f"/api/v1/exam-sessions/{self.exam_session_a_id}/start"
+        )
 
         self.client.post(
             f"/api/v1/exam-sessions/{self.exam_session_a_id}/participants",
@@ -96,8 +113,8 @@ class MonitoringFrameApiTests(ApiIntegrationTestBase, unittest.TestCase):
         self.assertEqual(response.status_code, 201)
         self.monitoring_a_id = response.json()["monitoring_session"]["id"]
 
-        # Supervisor B owns an exam/session with student B.
-        self.login("supervisorb@example.com", "password123")
+        # Exam B session, explicitly assigned to supervisor B.
+        self.login("admin@example.com", "password123")
         response = self.client.post(
             "/api/v1/exams",
             json={
@@ -106,10 +123,16 @@ class MonitoringFrameApiTests(ApiIntegrationTestBase, unittest.TestCase):
                 "scheduled_start": None,
                 "scheduled_end": None,
                 "duration_minutes": 30,
-                "status": "published",
+                "status": "draft",
             },
         )
+        self.assertEqual(response.status_code, 201, response.text)
         self.exam_b_id = response.json()["id"]
+        publish = self.client.patch(
+            f"/api/v1/exams/{self.exam_b_id}",
+            json={"status": "published"},
+        )
+        self.assertEqual(publish.status_code, 200, publish.text)
 
         response = self.client.post(
             "/api/v1/exam-sessions",
@@ -117,10 +140,20 @@ class MonitoringFrameApiTests(ApiIntegrationTestBase, unittest.TestCase):
                 "exam_id": self.exam_b_id,
                 "scheduled_start": "2025-01-01T00:00:00Z",
                 "scheduled_end": "2027-12-31T23:59:59Z",
-                "status": "running",
             },
         )
         self.exam_session_b_id = response.json()["id"]
+        fixture = self.session_factory()
+        seed_supervisor_assignment(
+            fixture,
+            exam_session_id=self.exam_session_b_id,
+            supervisor_id=self.supervisor_b.id,
+        )
+        fixture.close()
+
+        self.client.post(
+            f"/api/v1/exam-sessions/{self.exam_session_b_id}/start"
+        )
 
         self.client.post(
             f"/api/v1/exam-sessions/{self.exam_session_b_id}/participants",

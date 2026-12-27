@@ -5,6 +5,7 @@ No secrets live here; add real values through the environment.
 """
 
 import os
+import re
 from dataclasses import dataclass
 
 
@@ -92,6 +93,12 @@ class Settings:
             raise ValueError(
                 "MONITORING_FRAME_MAX_BYTES must be a positive integer."
             )
+        if _configured_worker_count() > 1:
+            raise ValueError(
+                "Multiple API workers are not supported: WorkerRegistry "
+                "is process-local. Run one Uvicorn process without "
+                "--workers."
+            )
         if not self.is_production:
             return
         if (
@@ -147,6 +154,35 @@ class Settings:
 def validate_settings(settings_obj):
     """Validate one settings object for its environment."""
     return settings_obj.validate()
+
+
+def _configured_worker_count() -> int:
+    """Return the configured process worker count, if detectable."""
+    for name in (
+        "WEB_CONCURRENCY", "UVICORN_WORKERS", "WORKERS"
+    ):
+        value = os.getenv(name)
+        if not value:
+            continue
+        try:
+            parsed = int(value.strip())
+        except (TypeError, ValueError):
+            continue
+        if parsed > 1:
+            return parsed
+    for name in ("GUNICORN_CMD_ARGS", "UVICORN_CMD_ARGS"):
+        value = os.getenv(name, "")
+        match = re.search(
+            r"--workers(?:=|\s+)(\d+)", value
+        )
+        if match:
+            try:
+                parsed = int(match.group(1))
+            except ValueError:
+                continue
+            if parsed > 1:
+                return parsed
+    return 1
 
 
 settings = Settings.from_env()

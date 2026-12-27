@@ -1,5 +1,7 @@
 """Stage 8.5-C4D: monitoring session stop API tests."""
 
+import os
+import tempfile
 import threading
 import time
 import unittest
@@ -25,16 +27,26 @@ SECRET = "test-jwt-secret-0123456789abcdef0123456789abcdef"
 
 
 def make_engine():
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
+    # Use a temporary file database so each request gets its own SQLite
+    # connection. A shared in-memory StaticPool connection is not safe for
+    # concurrent request threads and produces unrelated SQLite InterfaceError
+    # failures.
+    handle = tempfile.NamedTemporaryFile(
+        prefix="monitoring-stop-test-", suffix=".db", delete=False
     )
+    path = handle.name
+    handle.close()
+    engine = create_engine(
+        f"sqlite:///{path}",
+        connect_args={"check_same_thread": False, "timeout": 30},
+    )
+    engine._test_db_path = path
 
     @sa_event.listens_for(engine, "connect")
     def _fk(dbapi_connection, _record):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA busy_timeout=30000")
         cursor.close()
 
     Base.metadata.create_all(engine)
@@ -122,10 +134,12 @@ class MonitoringSessionStopApiTests(unittest.TestCase):
         # Create an exam managed by the supervisor.
         from api.models.exam import Exam
         from api.models.exam_session import ExamSession
+        from api.models.exam_session_supervisor import ExamSessionSupervisor
 
         self.exam = Exam(
             title="Exam",
             duration_minutes=30,
+            status="published",
             created_by=self.supervisor_id,
         )
         self.session.add(self.exam)
@@ -139,6 +153,14 @@ class MonitoringSessionStopApiTests(unittest.TestCase):
         )
         self.session.add(self.exam_session)
         self.session.flush()
+        self.session.add(
+            ExamSessionSupervisor(
+                id=str(uuid.uuid4()),
+                exam_session_id=self.exam_session.id,
+                supervisor_id=self.supervisor_id,
+                assigned_at=now,
+            )
+        )
 
         from api.models.participant import Participant
 
@@ -186,6 +208,12 @@ class MonitoringSessionStopApiTests(unittest.TestCase):
         dependencies._engine = self._orig_engine
         dependencies._session_factory = self._orig_factory
         self.engine.dispose()
+        path = getattr(self.engine, "_test_db_path", None)
+        if path and os.path.exists(path):
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
 
     def auth(self, token):
         return {"Authorization": f"Bearer {token}"}
@@ -274,6 +302,7 @@ class MonitoringSessionStopApiTests(unittest.TestCase):
         exam = Exam(
             title="Other Exam",
             duration_minutes=30,
+            status="published",
             created_by=other_supervisor,
         )
         self.session.add(exam)

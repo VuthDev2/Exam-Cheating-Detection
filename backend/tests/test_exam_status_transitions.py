@@ -112,32 +112,77 @@ class StatusTransitionTests(unittest.TestCase):
             self.app,
             "POST",
             "/api/v1/exams",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={
                 "title": "Exam",
                 "duration_minutes": 60,
-                "status": status,
+                "status": "draft",
             },
         )
         self.assertEqual(response.status_code, 201)
-        return response.json()["id"]
+        exam_id = response.json()["id"]
+        if status != "draft":
+            transition = asgi_request(
+                self.app,
+                "PATCH",
+                f"/api/v1/exams/{exam_id}",
+                headers=self.auth(self.admin_token),
+                json_body={"status": status},
+            )
+            self.assertEqual(transition.status_code, 200)
+        return exam_id
 
     def create_session(self, exam_id, status="scheduled"):
+        asgi_request(
+            self.app,
+            "PATCH",
+            f"/api/v1/exams/{exam_id}",
+            headers=self.auth(self.admin_token),
+            json_body={"status": "published"},
+        )
         now = datetime.now(timezone.utc) + timedelta(days=1)
         response = asgi_request(
             self.app,
             "POST",
             "/api/v1/exam-sessions",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={
                 "exam_id": exam_id,
                 "scheduled_start": now.isoformat(),
                 "scheduled_end": (now + timedelta(hours=1)).isoformat(),
-                "status": status,
             },
         )
         self.assertEqual(response.status_code, 201)
-        return response.json()["id"]
+        session_id = response.json()["id"]
+        if status == "running":
+            transition = asgi_request(
+                self.app,
+                "PATCH",
+                f"/api/v1/exam-sessions/{session_id}",
+                headers=self.auth(self.admin_token),
+                json_body={"status": "running"},
+            )
+            self.assertEqual(transition.status_code, 200)
+        elif status == "finished":
+            for target in ("running", "finished"):
+                transition = asgi_request(
+                    self.app,
+                    "PATCH",
+                    f"/api/v1/exam-sessions/{session_id}",
+                    headers=self.auth(self.admin_token),
+                    json_body={"status": target},
+                )
+                self.assertEqual(transition.status_code, 200)
+        elif status == "cancelled":
+            transition = asgi_request(
+                self.app,
+                "PATCH",
+                f"/api/v1/exam-sessions/{session_id}",
+                headers=self.auth(self.admin_token),
+                json_body={"status": "cancelled"},
+            )
+            self.assertEqual(transition.status_code, 200)
+        return session_id
 
     def test_exam_permitted_transitions(self):
         cases = [
@@ -151,7 +196,7 @@ class StatusTransitionTests(unittest.TestCase):
                 self.app,
                 "PATCH",
                 f"/api/v1/exams/{exam_id}",
-                headers=self.auth(self.supervisor_token),
+                headers=self.auth(self.admin_token),
                 json_body={"status": new_status},
             )
             self.assertEqual(
@@ -166,7 +211,7 @@ class StatusTransitionTests(unittest.TestCase):
                 self.app,
                 "PATCH",
                 f"/api/v1/exams/{exam_id}",
-                headers=self.auth(self.supervisor_token),
+                headers=self.auth(self.admin_token),
                 json_body={"status": status},
             )
             self.assertEqual(response.status_code, 200)
@@ -183,21 +228,26 @@ class StatusTransitionTests(unittest.TestCase):
                 self.app,
                 "PATCH",
                 f"/api/v1/exams/{exam_id}",
-                headers=self.auth(self.supervisor_token),
+                headers=self.auth(self.admin_token),
                 json_body={"status": new_status},
             )
             self.assertEqual(
                 response.status_code, 409, (old_status, new_status)
             )
+            expected_code = (
+                "exam_archived"
+                if old_status == "archived"
+                else "invalid_status_transition"
+            )
             self.assertEqual(
                 response.json()["error"]["code"],
-                "invalid_status_transition",
+                expected_code,
             )
             followup = asgi_request(
                 self.app,
                 "GET",
                 f"/api/v1/exams/{exam_id}",
-                headers=self.auth(self.supervisor_token),
+                headers=self.auth(self.admin_token),
             )
             self.assertEqual(
                 followup.json()["status"], old_status
@@ -217,7 +267,7 @@ class StatusTransitionTests(unittest.TestCase):
                 self.app,
                 "PATCH",
                 f"/api/v1/exam-sessions/{session_id}",
-                headers=self.auth(self.supervisor_token),
+                headers=self.auth(self.admin_token),
                 json_body={"status": new_status},
             )
             self.assertEqual(
@@ -233,7 +283,7 @@ class StatusTransitionTests(unittest.TestCase):
                 self.app,
                 "PATCH",
                 f"/api/v1/exam-sessions/{session_id}",
-                headers=self.auth(self.supervisor_token),
+                headers=self.auth(self.admin_token),
                 json_body={"status": status},
             )
             self.assertEqual(response.status_code, 200)
@@ -257,7 +307,7 @@ class StatusTransitionTests(unittest.TestCase):
                 self.app,
                 "PATCH",
                 f"/api/v1/exam-sessions/{session_id}",
-                headers=self.auth(self.supervisor_token),
+                headers=self.auth(self.admin_token),
                 json_body={"status": new_status},
             )
             self.assertEqual(
@@ -271,7 +321,7 @@ class StatusTransitionTests(unittest.TestCase):
                 self.app,
                 "GET",
                 f"/api/v1/exam-sessions/{session_id}",
-                headers=self.auth(self.supervisor_token),
+                headers=self.auth(self.admin_token),
             )
             self.assertEqual(
                 followup.json()["status"], old_status
@@ -285,7 +335,7 @@ class StatusTransitionTests(unittest.TestCase):
                 self.app,
                 "PATCH",
                 f"/api/v1/exam-sessions/{session_id}",
-                headers=self.auth(self.supervisor_token),
+                headers=self.auth(self.admin_token),
                 json_body={"status": new_status},
             )
             self.assertEqual(response.status_code, 409)
@@ -298,7 +348,7 @@ class StatusTransitionTests(unittest.TestCase):
                 self.app,
                 "PATCH",
                 f"/api/v1/exam-sessions/{session_id}",
-                headers=self.auth(self.supervisor_token),
+                headers=self.auth(self.admin_token),
                 json_body={"status": new_status},
             )
             self.assertEqual(response.status_code, 409)
@@ -330,7 +380,7 @@ class StatusTransitionTests(unittest.TestCase):
             self.app,
             "POST",
             "/api/v1/exam-sessions",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={
                 "exam_id": exam_id,
                 "scheduled_start": now.isoformat(),

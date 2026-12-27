@@ -36,6 +36,7 @@ from api.services.monitoring_event_service import (
     MonitoringEventService,
     MonitoringSessionNotFoundError,
 )
+from api.models.supervisor_review import SupervisorReview
 
 OCCURRED = datetime(2026, 12, 15, 10, 30, 0, tzinfo=timezone.utc)
 
@@ -519,6 +520,101 @@ class TransactionOwnershipTests(ServiceTestCase):
         self.assertEqual(len(recovered), 1)
         self.session.commit()
         self.assertEqual(self.event_count(), 1)
+
+
+class ReviewOrderingTests(ServiceTestCase):
+    def _add_events(self):
+        base = OCCURRED
+        records = [
+            self.record(
+                id=str(uuid.uuid4()),
+                description="first",
+                occurred_at=base,
+            ),
+            self.record(
+                id=str(uuid.uuid4()),
+                description="second",
+                occurred_at=base + timedelta(seconds=1),
+            ),
+            self.record(
+                id=str(uuid.uuid4()),
+                description="third",
+                occurred_at=base + timedelta(seconds=2),
+            ),
+        ]
+        events = self.service.create_events(
+            self.session, self.session_id, records
+        )
+        reviewer = self.session.scalar(select(User).limit(1))
+        self.session.add(
+            SupervisorReview(
+                id=str(uuid.uuid4()),
+                monitoring_session_id=self.session_id,
+                monitoring_event_id=events[0].id,
+                reviewer_id=reviewer.id,
+                decision="no_issue",
+                notes=None,
+            )
+        )
+        self.session.commit()
+        return events
+
+    def _ids(self, items):
+        return [item.id for item in items]
+
+    def test_default_order_and_total_are_unchanged(self):
+        events = self._add_events()
+        items, total = self.service.list_events(
+            self.session, self.session_id
+        )
+        self.assertEqual(total, 3)
+        self.assertEqual(
+            self._ids(items), [event.id for event in events]
+        )
+
+    def test_prioritize_unreviewed_moves_reviewed_events_last(self):
+        events = self._add_events()
+        items, total = self.service.list_events(
+            self.session,
+            self.session_id,
+            prioritize_unreviewed=True,
+        )
+        self.assertEqual(total, 3)
+        self.assertEqual(
+            self._ids(items),
+            [events[1].id, events[2].id, events[0].id],
+        )
+
+    def test_unreviewed_filter_excludes_reviewed_events(self):
+        events = self._add_events()
+        items, total = self.service.list_events(
+            self.session,
+            self.session_id,
+            review_status="unreviewed",
+            prioritize_unreviewed=True,
+        )
+        self.assertEqual(total, 2)
+        self.assertEqual(
+            self._ids(items), [events[1].id, events[2].id]
+        )
+
+    def test_reviewed_filter_returns_only_reviewed_events(self):
+        events = self._add_events()
+        items, total = self.service.list_events(
+            self.session,
+            self.session_id,
+            review_status="reviewed",
+        )
+        self.assertEqual(total, 1)
+        self.assertEqual(self._ids(items), [events[0].id])
+
+    def test_invalid_review_status_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.service.list_events(
+                self.session,
+                self.session_id,
+                review_status="invalid",
+            )
 
 
 if __name__ == "__main__":

@@ -45,3 +45,8 @@ class Exam(Base):
 
     creator = relationship("User", back_populates="exams_created")
     sessions = relationship("ExamSession", back_populates="exam")
+    questions = relationship(
+        "ExamQuestion", back_populates="exam",
+        cascade="all, delete-orphan",
+        order_by="ExamQuestion.position",
+    )

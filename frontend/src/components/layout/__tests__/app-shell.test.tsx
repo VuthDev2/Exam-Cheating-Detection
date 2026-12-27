@@ -138,6 +138,17 @@ describe("AppShell mobile drawer", () => {
     ).toHaveAttribute("inert");
     expect(screen.getByText("Content").closest("[inert]")).not.toBeNull();
   });
+
+  it("keeps visible profile text in the menu trigger name and uses a banner landmark", () => {
+    renderAdmin();
+    const desktopNav = document.getElementById("app-desktop-navigation");
+    expect(desktopNav?.tagName).toBe("HEADER");
+    const trigger = within(desktopNav as HTMLElement).getByRole("button", {
+      name: "Open profile menu: AU Admin User Administrator",
+    });
+    expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+    expect(trigger).toHaveAccessibleName(/Admin User Administrator/);
+  });
 });
 
 describe("AppShell breadcrumbs", () => {

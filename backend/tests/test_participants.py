@@ -12,6 +12,7 @@ import api.dependencies as dependencies
 from api.config import Settings
 from api.main import create_app
 from api.models import Base, User
+from api.models.exam_session_supervisor import ExamSessionSupervisor
 from api.security import create_access_token, hash_password
 from tests.api_client import asgi_request
 
@@ -134,18 +135,24 @@ class ParticipantApiTests(unittest.TestCase):
 
         exam_response = asgi_request(
             self.app, "POST", "/api/v1/exams",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={
                 "title": "Exam",
                 "duration_minutes": 60,
             },
         )
         self.exam_id = exam_response.json()["id"]
+        publish_response = asgi_request(
+            self.app, "PATCH", f"/api/v1/exams/{self.exam_id}",
+            headers=self.auth(self.admin_token),
+            json_body={"status": "published"},
+        )
+        self.assertEqual(publish_response.status_code, 200)
 
         now = datetime.now(timezone.utc)
         session_response = asgi_request(
             self.app, "POST", "/api/v1/exam-sessions",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={
                 "exam_id": self.exam_id,
                 "scheduled_start": (now - timedelta(minutes=5)).isoformat(),
@@ -153,6 +160,29 @@ class ParticipantApiTests(unittest.TestCase):
             },
         )
         self.session_id = session_response.json()["id"]
+        asgi_request(
+            self.app, "PATCH",
+            f"/api/v1/exam-sessions/{self.session_id}",
+            headers=self.auth(self.admin_token),
+            json_body={"status": "running"},
+        )
+        fixture = self.Session()
+        fixture.add(
+            ExamSessionSupervisor(
+                id=str(uuid.uuid4()),
+                exam_session_id=self.session_id,
+                supervisor_id=self.supervisor_id,
+                assigned_at=now,
+            )
+        )
+        fixture.commit()
+        fixture.close()
+
+        asgi_request(
+            self.app, "POST",
+            f"/api/v1/exam-sessions/{self.session_id}/start",
+            headers=self.auth(self.admin_token),
+        )
 
     def tearDown(self):
         dependencies._engine = self._orig_engine
@@ -166,13 +196,16 @@ class ParticipantApiTests(unittest.TestCase):
         return asgi_request(
             self.app, "POST",
             f"/api/v1/exam-sessions/{self.session_id}/participants",
-            headers=self.auth(token or self.supervisor_token),
+            headers=self.auth(token or self.admin_token),
             json_body={"student_id": student_id or self.student_id},
         )
 
     def test_assignment_authorization(self):
         # student cannot assign
         response = self.assign(token=self.student_token)
+        self.assertEqual(response.status_code, 403)
+        # supervisor cannot manage participants
+        response = self.assign(token=self.supervisor_token)
         self.assertEqual(response.status_code, 403)
         # unauthenticated
         response = asgi_request(
@@ -205,6 +238,13 @@ class ParticipantApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.json()), 1)
+        # unassigned supervisor cannot list
+        response = asgi_request(
+            self.app, "GET",
+            f"/api/v1/exam-sessions/{self.session_id}/participants",
+            headers=self.auth(self.other_supervisor_token),
+        )
+        self.assertEqual(response.status_code, 403)
         # student cannot list
         response = asgi_request(
             self.app, "GET",
@@ -227,7 +267,7 @@ class ParticipantApiTests(unittest.TestCase):
         now = datetime.now(timezone.utc)
         sess = asgi_request(
             self.app, "POST", "/api/v1/exam-sessions",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={
                 "exam_id": self.exam_id,
                 "scheduled_start": (now - timedelta(minutes=5)).isoformat(),
@@ -273,7 +313,7 @@ class ParticipantApiTests(unittest.TestCase):
         asgi_request(
             self.app, "PATCH",
             f"/api/v1/exam-sessions/{self.session_id}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"status": "cancelled"},
         )
         response = asgi_request(
@@ -288,13 +328,13 @@ class ParticipantApiTests(unittest.TestCase):
         asgi_request(
             self.app, "PATCH",
             f"/api/v1/exam-sessions/{self.session_id}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"status": "running"},
         )
         asgi_request(
             self.app, "PATCH",
             f"/api/v1/exam-sessions/{self.session_id}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"status": "finished"},
         )
         response = asgi_request(
@@ -308,7 +348,7 @@ class ParticipantApiTests(unittest.TestCase):
         now = datetime.now(timezone.utc)
         sess = asgi_request(
             self.app, "POST", "/api/v1/exam-sessions",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={
                 "exam_id": self.exam_id,
                 "scheduled_start": (now + timedelta(hours=1)).isoformat(),
@@ -318,7 +358,7 @@ class ParticipantApiTests(unittest.TestCase):
         asgi_request(
             self.app, "POST",
             f"/api/v1/exam-sessions/{sess}/participants",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"student_id": self.student_id},
         )
         response = asgi_request(
@@ -332,7 +372,7 @@ class ParticipantApiTests(unittest.TestCase):
         now = datetime.now(timezone.utc)
         sess = asgi_request(
             self.app, "POST", "/api/v1/exam-sessions",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={
                 "exam_id": self.exam_id,
                 "scheduled_start": (now - timedelta(hours=2)).isoformat(),
@@ -342,7 +382,7 @@ class ParticipantApiTests(unittest.TestCase):
         asgi_request(
             self.app, "POST",
             f"/api/v1/exam-sessions/{sess}/participants",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"student_id": self.student_id},
         )
         response = asgi_request(
@@ -398,7 +438,7 @@ class ParticipantApiTests(unittest.TestCase):
         self.assertEqual(second.status_code, 200)
 
     def test_cross_student_access_denied(self):
-        self.assign(student_id=self.student2_id, token=self.supervisor_token)
+        self.assign(student_id=self.student2_id, token=self.admin_token)
         # student1 tries to join student2's session
         response = asgi_request(
             self.app, "POST",
@@ -417,7 +457,7 @@ class ParticipantApiTests(unittest.TestCase):
         response = asgi_request(
             self.app, "PATCH",
             f"/api/v1/participants/{pid}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"join_status": "absent"},
         )
         self.assertEqual(response.status_code, 200)
@@ -440,7 +480,7 @@ class ParticipantApiTests(unittest.TestCase):
         response = asgi_request(
             self.app, "PATCH",
             f"/api/v1/participants/{pid}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"join_status": "joined"},
         )
         self.assertEqual(response.status_code, 409)
@@ -449,7 +489,7 @@ class ParticipantApiTests(unittest.TestCase):
         response = asgi_request(
             self.app, "POST",
             f"/api/v1/exam-sessions/{self.session_id}/participants",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={
                 "student_id": self.student_id,
                 "id": str(uuid.uuid4()),
@@ -480,7 +520,7 @@ class ParticipantApiTests(unittest.TestCase):
         asgi_request(
             self.app, "POST",
             f"/api/v1/exam-sessions/{self.session_id}/participants",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"student_id": self.student_id},
         )
 

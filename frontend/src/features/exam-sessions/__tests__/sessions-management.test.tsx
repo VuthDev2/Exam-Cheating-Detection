@@ -184,6 +184,74 @@ describe("SessionsManagement", () => {
     });
   });
 
+  it("offers only published exams when creating a session", async () => {
+    const draft = makeExam(2);
+    draft.status = "draft";
+    draft.title = "Draft Exam";
+    const archived = makeExam(3);
+    archived.status = "archived";
+    archived.title = "Archived Exam";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/exams")) {
+          return jsonResponse(page([makeExam(1), draft, archived], 3, 100, 0));
+        }
+        return jsonResponse(page([], 0));
+      })
+    );
+    const user = userEvent.setup();
+
+    renderWithQuery(<SessionsManagement />);
+    await screen.findByText("No exam sessions found");
+
+    await user.click(screen.getByRole("button", { name: /create session/i }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("combobox", { name: "Exam" }));
+
+    expect(
+      screen.getByRole("option", { name: "Exam 1" })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("option", { name: "Draft Exam" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("option", { name: "Archived Exam" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows guidance when no published exam is available", async () => {
+    const draft = makeExam(2);
+    draft.status = "draft";
+    draft.title = "Draft Exam";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/exams")) {
+          return jsonResponse(page([draft], 1, 100, 0));
+        }
+        return jsonResponse(page([], 0));
+      })
+    );
+    const user = userEvent.setup();
+
+    renderWithQuery(<SessionsManagement />);
+    await screen.findByText("No exam sessions found");
+
+    await user.click(screen.getByRole("button", { name: /create session/i }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      await within(dialog).findByText(/No published exams are available/i)
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("link", {
+        name: "Open exams to publish a draft",
+      })
+    ).toHaveAttribute("href", "/admin/exams");
+  });
+
   it("shows loading, empty, and permission error states", async () => {
     vi.stubGlobal(
       "fetch",

@@ -50,4 +50,8 @@ class ExamSession(Base):
 
     exam = relationship("Exam", back_populates="sessions")
     participants = relationship(
-        "Participant", back_populates="exam_session")
+        "Participant", back_populates="exam_session"
+    )
+    supervisor_assignments = relationship(
+        "ExamSessionSupervisor", back_populates="exam_session"
+    )

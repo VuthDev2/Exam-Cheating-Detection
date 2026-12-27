@@ -71,4 +71,4 @@ class MonitoringEvent(Base):
     session = relationship(
         "MonitoringSession", back_populates="events")
     reviews = relationship(
-        "SupervisorReview", back_populates="event")
+        "SupervisorReview", back_populates="event", viewonly=True)

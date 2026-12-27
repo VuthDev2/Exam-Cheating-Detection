@@ -23,7 +23,7 @@ class ExamSessionsIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
         )
         self.session.close()
 
-        self.login("supervisor@example.com", "password123")
+        self.login("admin@example.com", "password123")
         response = self.client.post(
             "/api/v1/exams",
             json={
@@ -32,10 +32,16 @@ class ExamSessionsIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
                 "scheduled_start": None,
                 "scheduled_end": None,
                 "duration_minutes": 30,
-                "status": "published",
+                "status": "draft",
             },
         )
+        self.assertEqual(response.status_code, 201, response.text)
         self.exam_id = response.json()["id"]
+        publish = self.client.patch(
+            f"/api/v1/exams/{self.exam_id}",
+            json={"status": "published"},
+        )
+        self.assertEqual(publish.status_code, 200, publish.text)
 
     def _create_session(self):
         response = self.client.post(
@@ -44,7 +50,6 @@ class ExamSessionsIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
                 "exam_id": self.exam_id,
                 "scheduled_start": "2025-01-01T00:00:00Z",
                 "scheduled_end": "2027-12-31T23:59:59Z",
-                "status": "scheduled",
             },
         )
         self.assertEqual(response.status_code, 201)
@@ -58,16 +63,15 @@ class ExamSessionsIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
 
     def test_session_lifecycle_transition(self):
         session_id = self._create_session()
-        response = self.client.patch(
-            f"/api/v1/exam-sessions/{session_id}",
-            json={"status": "running"},
+        response = self.client.post(
+            f"/api/v1/exam-sessions/{session_id}/start"
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "running")
 
-        response = self.client.patch(
-            f"/api/v1/exam-sessions/{session_id}",
-            json={"status": "scheduled"},
+        self.client.post(f"/api/v1/exam-sessions/{session_id}/finish")
+        response = self.client.post(
+            f"/api/v1/exam-sessions/{session_id}/start"
         )
         self.assertEqual(response.status_code, 409)
 
@@ -111,9 +115,8 @@ class ExamSessionsIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
             f"/api/v1/exam-sessions/{session_id}/participants",
             json={"student_id": self.student.id},
         )
-        self.client.patch(
-            f"/api/v1/exam-sessions/{session_id}",
-            json={"status": "running"},
+        self.client.post(
+            f"/api/v1/exam-sessions/{session_id}/start"
         )
 
         self.login("student@example.com", "password123")

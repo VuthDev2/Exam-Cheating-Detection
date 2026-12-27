@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api.models.exam import Exam
+from api.models.exam_session_supervisor import ExamSessionSupervisor
 from api.models.participant import Participant
 from api.models.supervisor_review import SupervisorReview
 from api.models.user import User
@@ -25,6 +26,10 @@ class UserNotFoundError(ValueError):
 
 class LastAdministratorError(ValueError):
     """Raised when an action would remove the last active administrator."""
+
+
+class SupervisorHasActiveAssignmentsError(ValueError):
+    """Raised when a supervisor role change meets active assignments."""
 
 
 class UserService:
@@ -107,6 +112,17 @@ class UserService:
         if status is not None and status not in VALID_STATUSES:
             raise ValueError("status is invalid")
 
+        if (
+            user.role == "supervisor"
+            and role is not None
+            and role != "supervisor"
+            and self._has_active_assignments(session, user.id)
+        ):
+            raise SupervisorHasActiveAssignmentsError(
+                "Cannot change role while the supervisor has active "
+                "session assignments. Unassign the supervisor first."
+            )
+
         removes_active_admin = (
             user.role == "administrator"
             and user.status == "active"
@@ -174,11 +190,27 @@ class UserService:
             statement = statement.where(User.id != exclude_user_id)
         return int(session.scalar(statement) or 0)
 
+    def _has_active_assignments(
+        self, session: Session, user_id: str
+    ) -> bool:
+        count = session.scalar(
+            select(func.count())
+            .select_from(ExamSessionSupervisor)
+            .where(
+                ExamSessionSupervisor.supervisor_id == user_id,
+                ExamSessionSupervisor.unassigned_at.is_(None),
+            )
+        )
+        return int(count or 0) > 0
+
     def _has_references(self, session: Session, user_id: str) -> bool:
         checks = (
             (Exam, Exam.created_by),
             (Participant, Participant.student_id),
             (SupervisorReview, SupervisorReview.reviewer_id),
+            (ExamSessionSupervisor, ExamSessionSupervisor.supervisor_id),
+            (ExamSessionSupervisor, ExamSessionSupervisor.assigned_by),
+            (ExamSessionSupervisor, ExamSessionSupervisor.unassigned_by),
         )
         for model, column in checks:
             count = session.scalar(

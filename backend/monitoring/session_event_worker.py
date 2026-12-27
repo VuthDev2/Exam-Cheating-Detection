@@ -40,6 +40,7 @@ import time
 from enum import Enum
 
 from monitoring.event_record import SinkFailure, StructuredEventRecord
+from monitoring.performance_metrics import frame_metrics
 
 # SQLAlchemy is imported lazily inside the production adapter so
 # importing this module (desktop path, tests) needs no database
@@ -93,6 +94,8 @@ class QueueBackedSink:
             raise WorkerNotRunningError(
                 "worker is no longer accepting event records")
         self._queue.put_nowait(record)
+        frame_metrics.increment("events_queued")
+        frame_metrics.record_queue_depth(self._queue.qsize())
 
 
 class SqlAlchemyPersistenceAdapter:
@@ -323,6 +326,7 @@ class SessionEventWorker:
         self._dead = _DeadLetterStore(dead_letter_capacity)
         self._saved_ids = set()
         self._cancelled_batches = 0
+        self._cancelled_records = 0
         self._saved_lock = threading.Lock()
         self._inflight_ids = set()
         self._inflight_lock = threading.Lock()
@@ -473,7 +477,50 @@ class SessionEventWorker:
             with self._state_lock:
                 self._frame_active = True
             try:
-                return self.engine.process_frame(frame)
+                process_started = time.perf_counter()
+                result = self.engine.process_frame(frame)
+                frame_metrics.record_duration(
+                    "process_frame_seconds",
+                    time.perf_counter() - process_started,
+                )
+                frame_metrics.increment("frames_processed")
+                return result
+            finally:
+                with self._state_lock:
+                    self._frame_active = False
+        finally:
+            self._frame_lock.release()
+
+    def submit_audio(self, level):
+        """Evaluate one audio loudness sample on the owning worker.
+
+        Uses the same ownership rules as ``submit_frame``. Returns
+        the list of recorded event types. Engines without audio
+        support return an empty list.
+        """
+        if self.state is not WorkerState.RUNNING:
+            raise WorkerNotRunningError(
+                "worker is not running; submissions are rejected "
+                f"(state is {self.state.value})"
+            )
+        process_audio = getattr(self.engine, "process_audio", None)
+        if not callable(process_audio):
+            return []
+        if not self._frame_lock.acquire(blocking=False):
+            raise ConcurrentFrameSubmissionError(
+                "a frame or audio sample is already being processed "
+                "by this worker"
+            )
+        try:
+            if self.state is not WorkerState.RUNNING:
+                raise WorkerNotRunningError(
+                    "worker stopped accepting frames while this "
+                    "submission was starting"
+                )
+            with self._state_lock:
+                self._frame_active = True
+            try:
+                return process_audio(level)
             finally:
                 with self._state_lock:
                     self._frame_active = False
@@ -530,6 +577,8 @@ class SessionEventWorker:
                         batch.append(self._queue.get_nowait())
                     except queue.Empty:
                         break
+                frame_metrics.set_gauge(
+                    "event_queue_depth", self._queue.qsize())
                 self._persist_with_retry(batch)
             except Exception as error:
                 self._record_delivery_failure(error, batch)
@@ -583,6 +632,7 @@ class SessionEventWorker:
                     self._inflight_ids.discard(r.id)
 
     def _persist_with_retry_inner(self, batch):
+        frame_metrics.record_batch_size(len(batch))
         attempts = 0
         while True:
             if self._cancel_requested.is_set():
@@ -590,13 +640,19 @@ class SessionEventWorker:
                 return
             attempts += 1
             try:
+                persist_started = time.perf_counter()
                 result = self._adapter.persist(
                     self.monitoring_session_id, batch)
+                frame_metrics.record_duration(
+                    "persistence_seconds",
+                    time.perf_counter() - persist_started,
+                )
             except Exception as error:
                 if (
                     attempts < self.max_attempts
                     and _is_transient_database_error(error)
                 ):
+                    frame_metrics.increment("persistence_retries")
                     if self._cancel_requested.is_set():
                         self._retain_cancelled_batch(batch)
                         return
@@ -609,6 +665,7 @@ class SessionEventWorker:
                         self._retain_cancelled_batch(batch)
                         return
                     continue
+                frame_metrics.increment("persistence_failures")
                 self._dead.add(batch, error)
                 print(
                     "[MONITOR] Structured event delivery failed "
@@ -636,6 +693,7 @@ class SessionEventWorker:
         """Dead-letter a batch because shutdown cancelled delivery."""
         with self._saved_lock:
             self._cancelled_batches += 1
+            self._cancelled_records += len(batch)
         error = _DeliveryCancelled("delivery cancelled during shutdown")
         self._dead.add(batch, error)
         print(
@@ -895,11 +953,24 @@ class SessionEventWorker:
         with self._state_lock:
             complete = self._shutdown_complete
             delivery_error = self._delivery_error
+        with self._saved_lock:
+            cancelled_records = self._cancelled_records
+        # Cancelled batches and other undelivered records that remain
+        # after a clean stop need later reconciliation; they do not by
+        # themselves make the stop a failure. Only a timeout, an
+        # unexpected delivery error, or a confirmed (non-cancelled)
+        # delivery failure does.
+        confirmed_dead_letter_failures = (
+            self._dead.total_failed_count - cancelled_records
+        )
+        if confirmed_dead_letter_failures < 0:
+            confirmed_dead_letter_failures = (
+                self._dead.total_failed_count
+            )
         had_failures = (
             not complete
-            or bool(remaining)
             or delivery_error is not None
-            or self._dead.total_failed_count > 0
+            or confirmed_dead_letter_failures > 0
             or self.engine.sink_failure_dropped_count > 0
         )
         final = WorkerState.FAILED if had_failures else WorkerState.STOPPED

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -155,6 +156,9 @@ function CreateSessionForm({
   });
 
   const pending = mutation.isPending;
+  const publishedExams = exams.filter(
+    (exam) => exam.status === "published"
+  );
 
   return (
     <>
@@ -173,8 +177,8 @@ function CreateSessionForm({
           required
           error={form.formState.errors.exam_id?.message}
           helper={
-            !examsLoading && exams.length === 0
-              ? "No exams available. Create an exam first."
+            !examsLoading && publishedExams.length === 0
+              ? "No published exams are available. Publish an exam before scheduling a session. Go to exams to publish a draft."
               : undefined
           }
         >
@@ -194,7 +198,7 @@ function CreateSessionForm({
                   aria-describedby={
                     form.formState.errors.exam_id
                       ? "session-exam-error"
-                      : !examsLoading && exams.length === 0
+                      : !examsLoading && publishedExams.length === 0
                         ? "session-exam-helper"
                         : undefined
                   }
@@ -202,7 +206,7 @@ function CreateSessionForm({
                   <SelectValue placeholder="Select exam" />
                 </SelectTrigger>
                 <SelectContent>
-                  {exams.map((exam) => (
+                  {publishedExams.map((exam) => (
                     <SelectItem key={exam.id} value={exam.id}>
                       {exam.title}
                     </SelectItem>
@@ -212,6 +216,17 @@ function CreateSessionForm({
             )}
           />
         </FormField>
+
+        {!examsLoading && publishedExams.length === 0 && (
+          <p className="text-xs text-secondary">
+            <Link
+              href="/admin/exams"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Open exams to publish a draft
+            </Link>
+          </p>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField

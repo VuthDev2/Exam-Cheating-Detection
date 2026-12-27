@@ -2,6 +2,7 @@
 
 import uuid
 from contextlib import contextmanager
+from datetime import datetime, timezone
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -11,6 +12,7 @@ from api.config import Settings
 from api.models.base import Base
 from api.dependencies import get_db
 from api.main import create_app
+from api.models.exam_session_supervisor import ExamSessionSupervisor
 from api.models.user import User
 from api.security import hash_password
 from api.worker_registry import WorkerRegistry
@@ -107,6 +109,26 @@ def seed_user(session, *, email, password, role, status="active"):
     session.commit()
     session.refresh(user)
     return user
+
+
+def seed_supervisor_assignment(
+    session,
+    *,
+    exam_session_id,
+    supervisor_id,
+    assigned_by=None,
+):
+    """Insert one active assignment row directly for a test fixture."""
+    row = ExamSessionSupervisor(
+        id=str(uuid.uuid4()),
+        exam_session_id=exam_session_id,
+        supervisor_id=supervisor_id,
+        assigned_by=assigned_by,
+        assigned_at=datetime.now(timezone.utc),
+    )
+    session.add(row)
+    session.commit()
+    return row
 
 
 class ApiIntegrationTestBase:

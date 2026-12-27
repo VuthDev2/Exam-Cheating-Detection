@@ -5,6 +5,10 @@ KIT Exam is a full-stack platform that helps institutions run online exams with 
 ## Highlights
 
 - **Live monitoring** — uses a webcam with MediaPipe and OpenCV to detect the face, gaze, mouth, and head pose of a participant.
+- **Prohibited object detection** — detects cell phones, books, and other banned items in the camera frame.
+- **Screen recording** — continuously captures the examinee's screen activity and stores it for review.
+- **Audio detection** — monitors microphone input for voice or whispering.
+- **Report generation** — creates HTML and PDF reports with violation summaries, timelines, and heatmaps.
 - **Role-based access** — separate workspaces for students, supervisors, and administrators.
 - **Event review** — supervisors review recorded events and add review decisions.
 - **Audit and retention** — access to monitoring data is audited, and retention policies support dry-run evaluation.
@@ -35,7 +39,7 @@ KIT Exam is a full-stack platform that helps institutions run online exams with 
 │   ├── src/app/             Routes for student, supervisor, and admin areas
 │   ├── src/features/        Feature modules and their tests
 │   └── e2e/                 Playwright end-to-end tests
-├── docs/                    Retention, deletion, and UI audit documents
+├── docs/                    Architecture, retention specifications, and staging guides
 └── neon.ts                  Neon service configuration
 ```
 
@@ -131,6 +135,8 @@ By default, the frontend sends requests to `/api/v1`. Set `NEXT_PUBLIC_API_BASE_
 | `JWT_SECRET` | Signing secret. Required in production and at least 32 characters. |
 | `JWT_ALGORITHM` | Signing algorithm. Only `HS256` is supported. |
 | `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | Access token lifetime in minutes. |
+| `SCREEN_RECORDING_DIR` | Directory for stored screen recordings. Optional. Defaults to `backend/recordings`. |
+| `OBJECT_DETECTION_MODEL_PATH` | Path to the object detection model file. Optional. |
 
 ### Frontend
 
@@ -166,15 +172,17 @@ Interactive API documentation is available from FastAPI at `/docs` while the API
 
 ## Monitoring engine
 
-The `backend/monitoring` package runs the detection pipeline. It uses four detectors:
+The `backend/monitoring` package runs the detection pipeline. It uses these detectors:
 
 - face detection
 - multiple-face detection
 - gaze detection
 - mouth detection
 - head pose calibration and detection
+- object detection (prohibited items)
+- audio detection (voice and whispering)
 
-The engine processes frames from a webcam, logs structured events, and stores them for supervisor review. `backend/main.py` and the demo scripts run the pipeline locally.
+The engine processes frames from a webcam, logs structured events, and stores them for supervisor review. It also evaluates prohibited objects and audio levels. `backend/main.py` runs the pipeline locally.
 
 ## Testing
 
@@ -213,7 +221,10 @@ The test URL is validated before use and never falls back to `DATABASE_URL`.
 
 ## Documentation
 
+- [Exam Monitoring Workflow Architecture](docs/exam-monitoring-workflow-architecture.md)
+- [Real-Time Frame Transport Architecture Decision](docs/realtime-detection-transport-architecture-decision.md)
 - [Monitoring Data Retention Specification](docs/monitoring-retention-specification.md)
 - [Controlled Retention Deletion Architecture](docs/controlled-retention-deletion-architecture.md)
-- [Retention Architecture Consistency Audit](docs/retention-architecture-consistency-audit.md)
-- [Frontend UI/UX Redesign Audit](docs/frontend-ui-ux-redesign-audit.md)
+- [Staging Human Acceptance Checklist](docs/staging-human-acceptance-checklist.md)
+- [Staging Accessibility Manual Test](docs/staging-accessibility-manual-test.md)
+- [Staging Reverse Proxy Example](docs/staging-reverse-proxy.example.conf)

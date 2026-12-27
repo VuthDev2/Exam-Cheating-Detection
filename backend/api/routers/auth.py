@@ -1,7 +1,10 @@
 """Authentication routes (Stage 8.4-D)."""
 
 import ipaddress
+import logging
 from datetime import datetime, timedelta, timezone
+
+logger = logging.getLogger(__name__)
 
 from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy import func, select
@@ -125,10 +128,13 @@ def login(
     ip_key, account_key = _rate_limit_keys(
         request, payload.email, app_settings)
 
-    # Best-effort rate limiting: if storage is unavailable, do not
-    # block legitimate logins.
+    # Rate-limit storage is part of abuse protection. A read failure
+    # means the configured protection cannot be evaluated safely, so
+    # the request is rejected with a controlled service error instead
+    # of being treated as unlimited.
     rate_limited = False
     retry_after = 1
+    storage_unavailable = False
     try:
         ip_count = _count_attempts(db, ip_key, cutoff)
         account_count = _count_attempts(db, account_key, cutoff)
@@ -153,8 +159,17 @@ def login(
                 )
             if retry_after < 1:
                 retry_after = 1
-    except Exception:
-        rate_limited = False
+    except Exception as error:
+        storage_unavailable = True
+        logger.error(
+            "Login rate-limit storage unavailable: %s",
+            type(error).__name__,
+        )
+
+    if storage_unavailable:
+        raise APIError(
+            503, "authentication_unavailable",
+            "Authentication is temporarily unavailable.")
 
     if rate_limited:
         raise APIError(
@@ -182,16 +197,24 @@ def login(
             _record_attempt(db, ip_key)
             _record_attempt(db, account_key)
             db.commit()
-        except Exception:
+        except Exception as error:
             db.rollback()
+            logger.warning(
+                "Failed login attempt could not be recorded: %s",
+                type(error).__name__,
+            )
         raise APIError(
             401, "unauthorized", "Invalid email or password.")
 
     try:
         _clear_account_attempts(db, account_key)
         db.commit()
-    except Exception:
+    except Exception as error:
         db.rollback()
+        logger.warning(
+            "Login rate-limit counters could not be cleared: %s",
+            type(error).__name__,
+        )
 
     expires_at = now + timedelta(
         minutes=app_settings.jwt_access_token_expire_minutes)

@@ -2,6 +2,7 @@
 
 import asyncio
 import threading
+import time
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -17,6 +18,7 @@ from api.main import create_app
 from api.models import Base, User
 from api.models.exam import Exam
 from api.models.exam_session import ExamSession
+from api.models.exam_session_supervisor import ExamSessionSupervisor
 from api.models.monitoring_event import MonitoringEvent
 from api.models.monitoring_session import MonitoringSession
 from api.models.participant import Participant
@@ -78,10 +80,19 @@ class MonitoringSessionApiLifecycleTests(unittest.TestCase):
         )
         self.session = self.Session()
 
+        self.admin_id = str(uuid.uuid4())
         self.supervisor_id = str(uuid.uuid4())
         self.student_id = str(uuid.uuid4())
         self.session.add_all(
             [
+                User(
+                    id=self.admin_id,
+                    email="admin@example.com",
+                    full_name="Admin",
+                    password_hash=hash_password("password123"),
+                    role="administrator",
+                    status="active",
+                ),
                 User(
                     id=self.supervisor_id,
                     email="supervisor@example.com",
@@ -115,6 +126,9 @@ class MonitoringSessionApiLifecycleTests(unittest.TestCase):
                 jwt_secret=SECRET,
             )
         )
+        self.admin_token = create_access_token(
+            subject=self.admin_id, secret=SECRET
+        )
         self.supervisor_token = create_access_token(
             subject=self.supervisor_id, secret=SECRET
         )
@@ -126,17 +140,25 @@ class MonitoringSessionApiLifecycleTests(unittest.TestCase):
             self.app,
             "POST",
             "/api/v1/exams",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"title": "Exam", "duration_minutes": 60},
         )
         self.exam_id = exam_response.json()["id"]
+        publish_response = asgi_request(
+            self.app,
+            "PATCH",
+            f"/api/v1/exams/{self.exam_id}",
+            headers=self.auth(self.admin_token),
+            json_body={"status": "published"},
+        )
+        self.assertEqual(publish_response.status_code, 200)
 
         now = datetime.now(timezone.utc)
         session_response = asgi_request(
             self.app,
             "POST",
             "/api/v1/exam-sessions",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={
                 "exam_id": self.exam_id,
                 "scheduled_start": (
@@ -148,6 +170,24 @@ class MonitoringSessionApiLifecycleTests(unittest.TestCase):
             },
         )
         self.session_id = session_response.json()["id"]
+        fixture = self.Session()
+        fixture.add(
+            ExamSessionSupervisor(
+                id=str(uuid.uuid4()),
+                exam_session_id=self.session_id,
+                supervisor_id=self.supervisor_id,
+                assigned_at=now,
+            )
+        )
+        fixture.commit()
+        fixture.close()
+
+        asgi_request(
+            self.app, "PATCH",
+            f"/api/v1/exam-sessions/{self.session_id}",
+            headers=self.auth(self.admin_token),
+            json_body={"status": "running"},
+        )
 
         self.worker = FakeWorker()
         self.app.state.worker_factory = lambda mid: self.worker
@@ -165,7 +205,7 @@ class MonitoringSessionApiLifecycleTests(unittest.TestCase):
             self.app,
             "POST",
             f"/api/v1/exam-sessions/{self.session_id}/participants",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"student_id": self.student_id},
         )
 
@@ -249,7 +289,7 @@ class MonitoringSessionApiLifecycleTests(unittest.TestCase):
         session.add(
             User(
                 id=admin_id,
-                email="admin@example.com",
+                email="admin2@example.com",
                 full_name="Admin",
                 password_hash=hash_password("password123"),
                 role="administrator",
@@ -293,9 +333,9 @@ class MonitoringSessionApiLifecycleTests(unittest.TestCase):
             headers=self.auth(self.student_token),
         )
         self.assertEqual(response.status_code, 201)
-        self.assertTrue(response.json()["worker_available"])
+        self.assertEqual(response.status_code, 201)
 
-    def test_api_startup_timeout_returns_503_without_duplicate(self):
+    def test_concurrent_api_starts_serialize_without_duplicate_worker(self):
         self.assign()
         self.join()
         asgi_request(
@@ -317,23 +357,8 @@ class MonitoringSessionApiLifecycleTests(unittest.TestCase):
 
         self.app.state.worker_factory = blocking_factory
 
-        original_start_worker = (
-            self.app.state.worker_registry.start_worker
-        )
-
-        def patched_start_worker(
-            monitoring_session_id, factory, *args, **kwargs
-        ):
-            kwargs["timeout"] = 0.1
-            return original_start_worker(
-                monitoring_session_id, factory, *args, **kwargs
-            )
-
-        self.app.state.worker_registry.start_worker = (
-            patched_start_worker
-        )
-
         owner_result = {}
+        waiter_result = {}
 
         def owner():
             owner_result["response"] = asgi_request(
@@ -343,24 +368,39 @@ class MonitoringSessionApiLifecycleTests(unittest.TestCase):
                 headers=self.auth(self.student_token),
             )
 
+        def waiter():
+            waiter_result["response"] = asgi_request(
+                self.app,
+                "POST",
+                self.start_path(),
+                headers=self.auth(self.student_token),
+            )
+
         owner_thread = threading.Thread(target=owner)
         owner_thread.start()
-        started.wait(timeout=5)
+        self.assertTrue(started.wait(timeout=5))
 
-        waiter_response = asgi_request(
-            self.app,
-            "POST",
-            self.start_path(),
-            headers=self.auth(self.student_token),
-        )
-        self.assertEqual(waiter_response.status_code, 503)
+        # The route serializes duplicate starts per session/student, so the
+        # second request waits for the first instead of racing worker startup.
+        waiter_thread = threading.Thread(target=waiter)
+        waiter_thread.start()
+        time.sleep(0.3)
+        self.assertEqual(waiter_result, {})
 
         release.set()
         owner_thread.join(timeout=5)
+        waiter_thread.join(timeout=5)
+        self.assertEqual(owner_result["response"].status_code, 201)
         self.assertEqual(
-            owner_result["response"].status_code, 201
+            waiter_result["response"].status_code,
+            200,
+            waiter_result["response"].body,
         )
         self.assertEqual(len(calls), 1)
+        self.assertEqual(
+            owner_result["response"].json()["monitoring_session"]["id"],
+            waiter_result["response"].json()["monitoring_session"]["id"],
+        )
 
         retry = asgi_request(
             self.app,
@@ -433,6 +473,7 @@ class MonitoringSessionApiLifecycleTests(unittest.TestCase):
         exam = Exam(
             title="Exam",
             duration_minutes=60,
+            status="published",
             created_by=supervisor_id,
         )
         session.add(exam)

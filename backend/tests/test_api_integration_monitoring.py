@@ -3,7 +3,12 @@
 import unittest
 import uuid
 
-from tests.api_integration_support import ApiIntegrationTestBase, seed_user, FakeWorker
+from tests.api_integration_support import (
+    ApiIntegrationTestBase,
+    FakeWorker,
+    seed_supervisor_assignment,
+    seed_user,
+)
 
 
 class BrokenWorker(FakeWorker):
@@ -29,7 +34,7 @@ class MonitoringIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
         )
         self.session.close()
 
-        self.login("supervisor@example.com", "password123")
+        self.login("admin@example.com", "password123")
         response = self.client.post(
             "/api/v1/exams",
             json={
@@ -38,10 +43,16 @@ class MonitoringIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
                 "scheduled_start": None,
                 "scheduled_end": None,
                 "duration_minutes": 30,
-                "status": "published",
+                "status": "draft",
             },
         )
+        self.assertEqual(response.status_code, 201, response.text)
         self.exam_id = response.json()["id"]
+        publish = self.client.patch(
+            f"/api/v1/exams/{self.exam_id}",
+            json={"status": "published"},
+        )
+        self.assertEqual(publish.status_code, 200, publish.text)
 
         response = self.client.post(
             "/api/v1/exam-sessions",
@@ -49,7 +60,6 @@ class MonitoringIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
                 "exam_id": self.exam_id,
                 "scheduled_start": "2025-01-01T00:00:00Z",
                 "scheduled_end": "2027-12-31T23:59:59Z",
-                "status": "running",
             },
         )
         self.exam_session_id = response.json()["id"]
@@ -57,6 +67,17 @@ class MonitoringIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
         self.client.post(
             f"/api/v1/exam-sessions/{self.exam_session_id}/participants",
             json={"student_id": self.student.id},
+        )
+        fixture = self.session_factory()
+        seed_supervisor_assignment(
+            fixture,
+            exam_session_id=self.exam_session_id,
+            supervisor_id=self.supervisor.id,
+        )
+        fixture.close()
+
+        self.client.post(
+            f"/api/v1/exam-sessions/{self.exam_session_id}/start"
         )
 
         self.login("student@example.com", "password123")
@@ -76,7 +97,6 @@ class MonitoringIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
         )
         self.assertEqual(response.status_code, 201)
         monitoring_id = response.json()["monitoring_session"]["id"]
-        self.assertTrue(response.json()["worker_available"])
 
         response = self.client.get(
             f"/api/v1/monitoring-sessions/{monitoring_id}"
@@ -177,5 +197,5 @@ class MonitoringIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
         )
         self.assertEqual(response.status_code, 503)
         self.assertEqual(
-            response.json()["error"]["code"], "service_unavailable"
+            response.json()["error"]["code"], "monitoring_worker_unavailable"
         )

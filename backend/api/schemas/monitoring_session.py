@@ -25,6 +25,27 @@ class MonitoringSessionRead(BaseModel):
     worker_state: str = "unavailable"
 
 
+class StudentMonitoringSessionRead(BaseModel):
+    """Student-safe monitoring session projection."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    status: str
+    calibration_status: str
+    started_at: datetime | None
+    ended_at: datetime | None
+
+
+class StudentMonitoringSessionStartResponse(BaseModel):
+    monitoring_session: StudentMonitoringSessionRead
+
+
+class StudentMonitoringSessionStopResponse(BaseModel):
+    monitoring_session: StudentMonitoringSessionRead
+    result: str
+
+
 class MonitoringEventRead(BaseModel):
     """Read-only view of one monitoring event observation."""
 
@@ -36,6 +57,14 @@ class MonitoringEventRead(BaseModel):
     confidence: Optional[float] = None
     face_count: Optional[int] = None
     occurred_at: datetime
+
+
+class MonitoringAudioSample(BaseModel):
+    """One microphone loudness sample from the student browser."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    level: float = Field(ge=0.0, le=1.0)
 
 
 class SupervisorReviewCreate(BaseModel):

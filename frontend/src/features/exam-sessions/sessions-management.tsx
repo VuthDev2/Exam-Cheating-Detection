@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Plus, X } from "lucide-react";
@@ -21,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { getApiErrorMessage } from "@/lib/api/errors";
+import { examSessionsApi } from "@/lib/api";
 import { formatDateTime, shortId } from "@/lib/format";
 import {
   EXAM_SESSION_STATUSES,
@@ -29,6 +32,7 @@ import {
 } from "@/features/exam-sessions/constants";
 import {
   EXAM_SESSIONS_PAGE_SIZE,
+  examSessionsQueryKeys,
   useExamOptions,
   useExamSessionList,
 } from "@/features/exam-sessions/queries";
@@ -36,6 +40,7 @@ import { ExamSessionFormDialog } from "@/features/exam-sessions/exam-session-for
 import type { ExamSession, ExamSessionStatus } from "@/types";
 
 export function SessionsManagement() {
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [examFilter, setExamFilter] = useState<string | undefined>();
   const [statusFilter, setStatusFilter] = useState<
@@ -49,6 +54,23 @@ export function SessionsManagement() {
     status: statusFilter,
   });
   const exams = useExamOptions();
+
+  const finishExpiredMutation = useMutation({
+    mutationFn: () => examSessionsApi.finishExpired(),
+    onSuccess: (data) => {
+      toast.success(
+        `Finished ${data.finished} expired session${
+          data.finished === 1 ? "" : "s"
+        }.`
+      );
+      void queryClient.invalidateQueries({
+        queryKey: examSessionsQueryKeys.all,
+      });
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error));
+    },
+  });
 
   const examTitles = useMemo(() => {
     const map = new Map<string, string>();
@@ -139,10 +161,21 @@ export function SessionsManagement() {
         title="Exam sessions"
         description="Schedule sessions, assign students, and manage the session lifecycle."
         actions={
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
-            Create session
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => finishExpiredMutation.mutate()}
+              disabled={finishExpiredMutation.isPending}
+            >
+              {finishExpiredMutation.isPending
+                ? "Finishing…"
+                : "Finish expired"}
+            </Button>
+            <Button onClick={() => setCreateOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+              Create session
+            </Button>
+          </div>
         }
       />
 

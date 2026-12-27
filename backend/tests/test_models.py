@@ -19,6 +19,16 @@ from api.models import (
     AuthSession,
     Base,
     Exam,
+    ExamAnswer,
+    ExamAttemptGrade,
+    ExamGradeAuditLog,
+    ExamQuestionGrade,
+    ExamResult,
+    ExamResultPublication,
+    ExamAttempt,
+    ExamQuestion,
+    ExamQuestionCorrectAnswer,
+    ExamQuestionOption,
     ExamSession,
     LoginAttempt,
     MonitoringEvent,
@@ -32,7 +42,12 @@ from api.models import (
 )
 
 ALL_MODELS = [
-    User, AuthSession, Exam, ExamSession, Participant, MonitoringSession,
+        User, AuthSession, Exam, ExamAnswer,
+    ExamAttempt,
+    ExamAttemptGrade, ExamGradeAuditLog, ExamQuestion,
+    ExamQuestionGrade, ExamResult, ExamResultPublication,
+    ExamQuestionCorrectAnswer, ExamQuestionOption, ExamSession,
+    Participant, MonitoringSession,
     MonitoringEvent, SupervisorReview, LoginAttempt,
     MonitoringNoticeAcknowledgement,
     MonitoringDataAccessAudit,
@@ -50,14 +65,21 @@ def constraint_names(table, kind):
 class ModelImportTests(unittest.TestCase):
 
     def test_all_seven_models_import_and_register(self):
-        self.assertEqual(len(ALL_MODELS), 12)
+        self.assertEqual(len(ALL_MODELS), 22)
         for model in ALL_MODELS:
             self.assertIn(model.__tablename__, Base.metadata.tables)
 
     def test_expected_table_names(self):
         names = {m.__tablename__ for m in ALL_MODELS}
         self.assertEqual(names, {
-            "users", "auth_sessions", "exams", "exam_sessions", "participants",
+            "users", "auth_sessions", "exams", "exam_answers",
+            "exam_attempts", "exam_attempt_grades",
+            "exam_grade_audit_logs", "exam_question_grades",
+            "exam_result_publications", "exam_results",
+            "exam_questions",
+            "exam_question_correct_answers",
+            "exam_question_options",
+            "exam_sessions", "participants",
             "monitoring_sessions", "monitoring_events",
             "supervisor_reviews", "login_attempts",
             "monitoring_notice_acknowledgements",
@@ -86,7 +108,7 @@ class ColumnTests(unittest.TestCase):
                     self.assertFalse(
                         col.type.as_uuid,
                         f"{model.__tablename__}.{col.name}")
-        self.assertEqual(checked, 25)
+        self.assertEqual(checked, 54)
 
     def test_fk_types_match_referenced_pk_types(self):
         for model in ALL_MODELS:
@@ -239,12 +261,20 @@ class SqliteMetadataTests(unittest.TestCase):
             inspector = sa_inspect(engine)
             tables = set(inspector.get_table_names())
             self.assertEqual(tables, {
-                "users", "auth_sessions", "exams", "exam_sessions", "participants",
+                "users", "auth_sessions", "exams", "exam_answers",
+                "exam_attempts", "exam_attempt_grades",
+                "exam_grade_audit_logs", "exam_question_grades",
+                "exam_result_publications", "exam_results",
+                "exam_questions",
+                "exam_question_correct_answers",
+                "exam_question_options",
+                "exam_sessions", "participants",
                 "monitoring_sessions", "monitoring_events",
                 "supervisor_reviews", "login_attempts",
                 "monitoring_notice_acknowledgements",
-            "monitoring_data_access_audits",
-            "retention_policies",
+                "monitoring_data_access_audits",
+                "retention_policies",
+                "exam_session_supervisors",
             })
         finally:
             engine.dispose()

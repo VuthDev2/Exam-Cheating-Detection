@@ -65,11 +65,12 @@ import math
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from api.models.monitoring_event import MonitoringEvent
 from api.models.monitoring_session import MonitoringSession
+from api.models.supervisor_review import SupervisorReview
 
 
 class MonitoringSessionNotFoundError(ValueError):
@@ -363,13 +364,32 @@ class MonitoringEventService:
         limit: int = 50,
         offset: int = 0,
         event_type: str | None = None,
+        review_status: str | None = None,
+        prioritize_unreviewed: bool = False,
     ) -> tuple[list[MonitoringEvent], int]:
         """Return paginated events for one monitoring session.
 
-        Read-only. No commits. Stable ordering by occurred_at,
-        then id.
+        Read-only. No commits. Stable ordering by occurred_at, then id.
+
+        ``review_status`` optionally filters to ``unreviewed`` or
+        ``reviewed`` events for this monitoring session. A review is
+        any supervisor review that names the event. With
+        ``prioritize_unreviewed`` the events without a review are
+        listed first, keeping occurred_at order inside each group. The
+        default ordering and result set are unchanged.
         """
         session_id = _valid_session_id(monitoring_session_id)
+        if review_status not in (None, "unreviewed", "reviewed"):
+            raise ValueError(
+                "review_status must be unreviewed or reviewed"
+            )
+
+        reviewed_event_ids = select(
+            SupervisorReview.monitoring_event_id
+        ).where(
+            SupervisorReview.monitoring_session_id == session_id,
+            SupervisorReview.monitoring_event_id.is_not(None),
+        )
 
         base = select(MonitoringEvent).where(
             MonitoringEvent.monitoring_session_id == session_id
@@ -386,13 +406,36 @@ class MonitoringEventService:
             count_base = count_base.where(
                 MonitoringEvent.event_type == event_type
             )
+        if review_status == "unreviewed":
+            reviewed_condition = MonitoringEvent.id.in_(
+                reviewed_event_ids
+            )
+            base = base.where(~reviewed_condition)
+            count_base = count_base.where(~reviewed_condition)
+        elif review_status == "reviewed":
+            reviewed_condition = MonitoringEvent.id.in_(
+                reviewed_event_ids
+            )
+            base = base.where(reviewed_condition)
+            count_base = count_base.where(reviewed_condition)
 
         total = int(session.scalar(count_base) or 0)
-        statement = (
-            base.order_by(
+        ordering = []
+        if prioritize_unreviewed:
+            reviewed_condition = MonitoringEvent.id.in_(
+                reviewed_event_ids
+            )
+            ordering.append(
+                case((reviewed_condition, 1), else_=0).asc()
+            )
+        ordering.extend(
+            [
                 MonitoringEvent.occurred_at.asc(),
                 MonitoringEvent.id.asc(),
-            )
+            ]
+        )
+        statement = (
+            base.order_by(*ordering)
             .offset(offset)
             .limit(limit)
         )

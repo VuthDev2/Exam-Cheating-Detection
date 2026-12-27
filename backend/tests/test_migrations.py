@@ -18,6 +18,16 @@ EXPECTED_TABLES = {
     "users",
     "auth_sessions",
     "exams",
+    "exam_answers",
+    "exam_attempt_grades",
+    "exam_grade_audit_logs",
+    "exam_attempts",
+    "exam_question_grades",
+    "exam_result_publications",
+    "exam_results",
+    "exam_questions",
+    "exam_question_correct_answers",
+    "exam_question_options",
     "exam_sessions",
     "participants",
     "monitoring_sessions",
@@ -27,6 +37,7 @@ EXPECTED_TABLES = {
     "monitoring_notice_acknowledgements",
     "monitoring_data_access_audits",
     "retention_policies",
+    "exam_session_supervisors",
 }
 
 INITIAL_TABLES = {
@@ -121,6 +132,98 @@ class InitialMigrationTests(unittest.TestCase):
         source = migration_source().lower()
         self.assertNotIn("confirmed_misconduct", source)
         self.assertNotIn("review_status", source)
+
+
+class SupervisorAssignmentMigrationTests(unittest.TestCase):
+
+    def _load(self):
+        path = os.path.join(
+            VERSIONS_DIR, "d4e5f6a7b8c9_exam_session_supervisors.py"
+        )
+        spec = importlib.util.spec_from_file_location(
+            "supervisor_assignment_migration", path
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module, path
+
+    def test_revision_chain(self):
+        module, _path = self._load()
+        self.assertEqual(module.revision, "d4e5f6a7b8c9")
+        self.assertEqual(module.down_revision, "b2c3d4e5f6a7")
+
+    def test_table_constraints_and_indexes(self):
+        _module, path = self._load()
+        with open(path, encoding="utf-8") as handle:
+            source = handle.read()
+        for name in (
+            "exam_session_supervisors",
+            "uq_exam_session_supervisors_active",
+            "ix_exam_session_supervisors_session",
+            "ix_exam_session_supervisors_supervisor_active",
+            "ck_exam_session_supervisors_unassign_after_assign",
+            "assigned_by",
+            "assigned_at",
+            "unassigned_by",
+            "unassigned_at",
+            "postgresql.UUID(as_uuid=True)",
+        ):
+            self.assertIn(name, source)
+        self.assertNotIn("confirmed_misconduct", source.lower())
+
+
+class ResultPublicationMigrationTests(unittest.TestCase):
+
+    def _load(self):
+        path = os.path.join(
+            VERSIONS_DIR, "k1f2g3h4i5j6_result_publication.py"
+        )
+        spec = importlib.util.spec_from_file_location(
+            "result_publication_migration", path
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module, path
+
+    def test_revision_chain(self):
+        module, _path = self._load()
+        self.assertEqual(module.revision, "k1f2g3h4i5j6")
+        self.assertEqual(module.down_revision, "j0e1f2g3h4i5")
+
+    def test_tables_columns_and_constraints(self):
+        _module, path = self._load()
+        with open(path, encoding="utf-8") as handle:
+            source = handle.read()
+        for name in (
+            "exam_results",
+            "exam_result_publications",
+            "uq_exam_results_attempt",
+            "ix_exam_results_attempt_id",
+            "ix_exam_result_publications_result_id",
+            "awarded_marks",
+            "max_marks",
+            "percentage",
+            "needs_review",
+            "snapshot",
+            "finalized_at",
+            "finalized_by",
+            "published_at",
+            "published_by",
+            "result_id",
+            "postgresql.JSONB()",
+            "postgresql.UUID(as_uuid=True)",
+        ):
+            self.assertIn(name, source)
+
+    def test_upgrade_and_downgrade_match(self):
+        _module, path = self._load()
+        with open(path, encoding="utf-8") as handle:
+            source = handle.read()
+        upgrade, downgrade = source.split("def downgrade()")
+        for table in ("exam_results", "exam_result_publications"):
+            self.assertIn(f'op.create_table(\n        "{table}"', upgrade)
+            self.assertIn(f'op.drop_table("{table}")', downgrade)
+        self.assertNotIn("confirmed_misconduct", source.lower())
 
 
 if __name__ == "__main__":

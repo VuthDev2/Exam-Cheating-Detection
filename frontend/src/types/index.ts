@@ -34,6 +34,7 @@ export interface ApiErrorBody {
   error?: {
     code?: string;
     message?: string;
+    details?: unknown;
   };
   detail?: string;
 }
@@ -43,6 +44,161 @@ export interface PaginatedResponse<T> {
   total: number;
   limit: number;
   offset: number;
+}
+
+export type QuestionType =
+  | "multiple_choice"
+  | "multiple_select"
+  | "true_false"
+  | "short_answer"
+  | "long_answer";
+
+export interface ExamQuestionOption {
+  id: string;
+  question_id: string;
+  option_text: string;
+  position: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SubmissionReceipt {
+  exam_title: string;
+  status: string;
+  submitted_at: string | null;
+  answered_count: number;
+  unanswered_count: number;
+  total_questions: number;
+}
+
+export interface ExamAnswer {
+  id: string;
+  attempt_id: string;
+  question_id: string;
+  selected_option_ids: string[] | null;
+  text_answer: string | null;
+  saved_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ManualGradingQuestion {
+  question_id: string;
+  prompt: string;
+  question_type: string;
+  max_marks: number;
+  student_answer_text: string | null;
+  selected_option_ids: string[];
+  awarded_marks: number | null;
+  feedback: string | null;
+  grading_status: string;
+  grading_method: string | null;
+  grader_id: string | null;
+  graded_at: string | null;
+}
+
+export interface ManualGradingSummary {
+  attempt_id: string;
+  status: string;
+  total_awarded_marks: number;
+  total_max_marks: number;
+  graded_at: string | null;
+  questions: ManualGradingQuestion[];
+}
+
+export interface ResultRead {
+  attempt_id: string;
+  status: string;
+  awarded_marks: number;
+  max_marks: number;
+  percentage: number;
+  needs_review: boolean;
+  finalized_at: string;
+  finalized_by: string | null;
+  published_at: string | null;
+  published_by: string | null;
+  snapshot: { question_id: string; awarded_marks: number; max_marks: number; status: string }[] | null;
+}
+
+export interface StudentResultRead {
+  attempt_id: string;
+  exam_title: string;
+  awarded_marks: number;
+  max_marks: number;
+  percentage: number;
+  published_at: string | null;
+}
+
+export interface PendingFinalizationRead {
+  attempt_id: string;
+  exam_title: string;
+  grading_status: string;
+  needs_review: boolean;
+}
+
+export interface PublicationRead {
+  id: string;
+  result_id: string;
+  published_by: string | null;
+  published_at: string;
+}
+
+export interface ExamAttempt {
+  id: string;
+  exam_session_id: string;
+  participant_id: string;
+  status: "in_progress" | "submitted" | "expired";
+  started_at: string;
+  deadline: string;
+  submitted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StudentExamQuestionOption {
+  id: string;
+  option_text: string;
+  position: number;
+}
+
+export interface StudentExamQuestion {
+  id: string;
+  question_type: QuestionType;
+  prompt: string;
+  marks: number;
+  position: number;
+  is_required: boolean;
+  options: StudentExamQuestionOption[];
+}
+
+export interface ExamQuestionCorrectAnswer {
+  question_id: string;
+  correct_option_ids: string[] | null;
+  accepted_text_answers: string[] | null;
+  requires_manual_grading: boolean;
+}
+
+export interface ExamQuestion {
+  id: string;
+  exam_id: string;
+  question_type: QuestionType;
+  prompt: string;
+  marks: number;
+  position: number;
+  is_required: boolean;
+  created_at: string;
+  updated_at: string;
+  options: ExamQuestionOption[];
+}
+
+export interface ExamQuestionImportError {
+  row: number;
+  message: string;
+}
+
+export interface ExamQuestionImportResult {
+  imported: number;
+  questions: ExamQuestion[];
 }
 
 export type ExamStatus = "draft" | "published" | "archived";
@@ -71,6 +227,19 @@ export interface ExamSession {
   ended_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface SupervisorAssignment {
+  id: string;
+  exam_session_id: string;
+  supervisor_id: string;
+  supervisor_name: string;
+  supervisor_email: string;
+  supervisor_status: UserStatus;
+  assigned_by: string | null;
+  assigned_at: string;
+  unassigned_by: string | null;
+  unassigned_at: string | null;
 }
 
 export type ParticipantJoinStatus =
@@ -117,8 +286,69 @@ export interface MonitoringSession {
   ended_at: string | null;
   created_at: string;
   updated_at: string;
-  worker_available: boolean;
-  worker_state: MonitoringWorkerState;
+  worker_available?: boolean;
+  worker_state?: MonitoringWorkerState;
+}
+
+/** Student-safe monitoring projection returned by `/me/monitoring-sessions`.
+ * It intentionally has no participant or worker fields. */
+export interface StudentMonitoringSession {
+  id: string;
+  status: MonitoringSessionStatus;
+  calibration_status: MonitoringCalibrationStatus;
+  started_at: string | null;
+  ended_at: string | null;
+}
+
+export interface StudentExamSessionContext {
+  session: {
+    id: string;
+    status: string;
+    scheduled_start: string;
+    scheduled_end: string;
+    started_at: string | null;
+    ended_at: string | null;
+  };
+  exam: {
+    title: string;
+    instructions: string | null;
+    duration_minutes: number;
+    external_exam_url: string | null;
+  };
+  participation: {
+    join_status: string;
+    joined_at: string | null;
+    submitted_at: string | null;
+  };
+  monitoring_notice: {
+    notice_version: string;
+    acknowledged: boolean;
+    acknowledged_at: string | null;
+  };
+  monitoring: {
+    id: string | null;
+    status: string | null;
+    calibration_status: string | null;
+    started_at: string | null;
+    ended_at: string | null;
+    readiness: string;
+    blocking_reasons: string[];
+  };
+  attempt?: {
+    id: string;
+    status: "in_progress" | "submitted" | "expired";
+    started_at: string;
+    deadline: string;
+    submitted_at: string | null;
+  } | null;
+  actions: {
+    can_acknowledge_notice: boolean;
+    can_join: boolean;
+    can_start_monitoring: boolean;
+    can_restart_monitoring: boolean;
+    can_submit: boolean;
+    can_start_attempt: boolean;
+  };
 }
 
 export type MonitoringEventType =
@@ -126,7 +356,12 @@ export type MonitoringEventType =
   | "MULTIPLE_FACES"
   | "HEAD_ORIENTATION_CHANGE"
   | "EYE_MOVEMENT"
-  | "MOUTH_MOVEMENT";
+  | "MOUTH_MOVEMENT"
+  | "PROHIBITED_OBJECT"
+  | "VOICE_DETECTED"
+  | "TAB_SWITCH"
+  | "WINDOW_BLUR"
+  | "FOCUS_LOSS";
 
 export interface MonitoringEvent {
   id: string;

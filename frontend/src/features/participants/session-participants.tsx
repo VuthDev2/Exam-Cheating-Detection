@@ -49,6 +49,7 @@ export function SessionParticipants({
     useState<Participant | null>(null);
   const [absentTarget, setAbsentTarget] = useState<Participant | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const isSupervisor = context === "supervisor";
 
   const absentMutation = useMutation({
     mutationFn: (participantId: string) =>
@@ -133,7 +134,8 @@ export function SessionParticipants({
             >
               View
             </Button>
-            {canMarkParticipantAbsent(row.original.join_status) && (
+            {!isSupervisor &&
+              canMarkParticipantAbsent(row.original.join_status) && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -149,7 +151,7 @@ export function SessionParticipants({
         ),
       },
     ],
-    [studentNames]
+    [studentNames, isSupervisor]
   );
 
   const handleMarkAbsent = async () => {
@@ -171,7 +173,6 @@ export function SessionParticipants({
   };
 
   const count = query.data?.length;
-  const isSupervisor = context === "supervisor";
 
   return (
     <Card>
@@ -184,10 +185,12 @@ export function SessionParticipants({
               : `${count} participant${count === 1 ? "" : "s"} assigned.`}
           </CardDescription>
         </div>
-        <Button size="sm" onClick={() => setAddOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
-          Add participant
-        </Button>
+        {!isSupervisor && (
+          <Button size="sm" onClick={() => setAddOpen(true)}>
+            <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+            Add participant
+          </Button>
+        )}
       </CardHeader>
       <CardContent className="space-y-4 px-0 pb-0 pt-0">
         {actionError && (
@@ -211,12 +214,14 @@ export function SessionParticipants({
         />
       </CardContent>
 
-      <AddParticipantDialog
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        sessionId={sessionId}
-        assignedStudentIds={assignedStudentIds}
-      />
+      {!isSupervisor && (
+        <AddParticipantDialog
+          open={addOpen}
+          onOpenChange={setAddOpen}
+          sessionId={sessionId}
+          assignedStudentIds={assignedStudentIds}
+        />
+      )}
 
       <ParticipantDetailDialog
         participant={detailParticipant}

@@ -15,6 +15,7 @@ from api.models.user import User
 from api.schemas.user import UserCreate, UserRead, UserUpdate
 from api.services.user_service import (
     LastAdministratorError,
+    SupervisorHasActiveAssignmentsError,
     UserService,
 )
 
@@ -107,6 +108,10 @@ def update_user(
         )
     except LastAdministratorError as exc:
         raise APIError(409, "conflict", str(exc))
+    except SupervisorHasActiveAssignmentsError as exc:
+        raise APIError(
+            409, "supervisor_has_active_assignments", str(exc)
+        )
     except ValueError as exc:
         raise APIError(400, "bad_request", str(exc))
 

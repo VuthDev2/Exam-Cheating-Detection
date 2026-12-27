@@ -116,12 +116,19 @@ export function useMonitoringSessionOptions(
 
 export function useMonitoringEvents(
   monitoringSessionId: string | undefined,
-  params: { page: number; eventType?: MonitoringEventType }
+  params: {
+    page: number;
+    eventType?: MonitoringEventType;
+    reviewStatus?: ListMonitoringEventsParams["review_status"];
+    prioritizeUnreviewed?: boolean;
+  }
 ) {
   const queryParams: ListMonitoringEventsParams = {
     limit: EVENTS_PAGE_SIZE,
     offset: (params.page - 1) * EVENTS_PAGE_SIZE,
     event_type: params.eventType,
+    review_status: params.reviewStatus,
+    prioritize_unreviewed: params.prioritizeUnreviewed,
   };
   return useQuery({
     queryKey: monitoringQueryKeys.events(

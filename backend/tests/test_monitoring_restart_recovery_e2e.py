@@ -33,7 +33,7 @@ from e2e_support import (  # noqa: E402
     verify_e2e_database_identity,
 )
 
-EXPECTED_ALEMBIC_REVISION = "f421monitoringnoticeack"
+EXPECTED_ALEMBIC_REVISION = "k1f2g3h4i5j6"
 JWT_SECRET = "e2e-test-jwt-secret-at-least-32-characters-long"
 
 
@@ -195,6 +195,13 @@ class MonitoringRestartRecoveryE2ETests(unittest.TestCase):
             )
             session.execute(
                 text(
+                    "DELETE FROM exam_session_supervisors "
+                    "WHERE exam_session_id = :esid"
+                ),
+                {"esid": disposable["exam_session_id"]},
+            )
+            session.execute(
+                text(
                     "DELETE FROM exam_sessions "
                     "WHERE id = :id AND exam_id = :exam_id"
                 ),
@@ -288,6 +295,9 @@ class MonitoringRestartRecoveryE2ETests(unittest.TestCase):
         password = "RestartTestPass123!"
         now = datetime.now(timezone.utc)
 
+        from api.models.exam_session_supervisor import (
+            ExamSessionSupervisor,
+        )
         from api.services.exam_service import ExamService
         from api.services.participant_service import ParticipantService
         from api.services.user_service import UserService
@@ -319,8 +329,11 @@ class MonitoringRestartRecoveryE2ETests(unittest.TestCase):
                 scheduled_start=now - timedelta(minutes=5),
                 scheduled_end=now + timedelta(hours=2),
                 duration_minutes=30,
-                status="published",
+                status="draft",
                 created_by=supervisor.id,
+            )
+            exam_service.update_exam(
+                setup_session, exam, status="published"
             )
             setup_session.flush()
             exam_session = exam_service.create_exam_session(
@@ -328,9 +341,16 @@ class MonitoringRestartRecoveryE2ETests(unittest.TestCase):
                 exam_id=exam.id,
                 scheduled_start=now - timedelta(minutes=5),
                 scheduled_end=now + timedelta(hours=2),
-                status="running",
-                started_at=None,
-                ended_at=None,
+            )
+            exam_service.start_exam_session(setup_session, exam_session)
+            setup_session.flush()
+            setup_session.add(
+                ExamSessionSupervisor(
+                    id=str(uuid.uuid4()),
+                    exam_session_id=exam_session.id,
+                    supervisor_id=supervisor.id,
+                    assigned_at=now,
+                )
             )
             setup_session.flush()
             participant_service = ParticipantService()
@@ -398,8 +418,10 @@ class MonitoringRestartRecoveryE2ETests(unittest.TestCase):
                 token=student_token,
             )
             self.assertEqual(status, 201, start_body)
-            self.assertTrue(start_body["worker_available"])
-            self.assertEqual(start_body["worker_state"], "running")
+            # Student start responses intentionally omit worker internals.
+            self.assertEqual(
+                start_body["monitoring_session"]["status"], "connecting"
+            )
             monitoring_id = start_body["monitoring_session"]["id"]
             disposable["monitoring_session_id"] = monitoring_id
 
@@ -506,8 +528,6 @@ class MonitoringRestartRecoveryE2ETests(unittest.TestCase):
             self.assertEqual(status, 200, detail)
             self.assertEqual(detail["id"], monitoring_id)
             self.assertEqual(detail["status"], "disconnected")
-            self.assertFalse(detail["worker_available"])
-            self.assertEqual(detail["worker_state"], "unavailable")
 
             status, supervisor_login = _http_json(
                 "POST",

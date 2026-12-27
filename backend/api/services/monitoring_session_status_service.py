@@ -7,6 +7,7 @@ blocking on request transactions.
 """
 
 import time
+from datetime import datetime, timezone
 from enum import Enum
 
 from sqlalchemy import update
@@ -108,6 +109,8 @@ def update_monitoring_session_status(
                 return StatusUpdateResult.INVALID_TRANSITION
 
             values = {"status": new_status}
+            if new_status == "ended" and current.ended_at is None:
+                values["ended_at"] = datetime.now(timezone.utc)
             if calibration_status is not None:
                 values["calibration_status"] = calibration_status
             result = session.execute(

@@ -1,0 +1,1575 @@
+{
+  "schema_version": 1,
+  "record_type": "rt7c_human_review_records",
+  "note": "Human review records. Expected labels in manifest.json stay unchanged until a reviewer explicitly approves a correction.",
+  "records": {
+    "cell_phone-full-640x480": {
+      "id": "cell_phone-full-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone"
+      ],
+      "original_expected_counts": {
+        "cell phone": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "cell_phone-full-1024x1024": {
+      "id": "cell_phone-full-1024x1024",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone"
+      ],
+      "original_expected_counts": {
+        "cell phone": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "scissors-full-640x480": {
+      "id": "scissors-full-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "scissors"
+      ],
+      "original_expected_counts": {
+        "scissors": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "scissors-full-1024x1024": {
+      "id": "scissors-full-1024x1024",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "scissors"
+      ],
+      "original_expected_counts": {
+        "scissors": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "teddy_bear-full-640x480": {
+      "id": "teddy_bear-full-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "teddy bear"
+      ],
+      "original_expected_counts": {
+        "teddy bear": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "teddy_bear-full-1024x1024": {
+      "id": "teddy_bear-full-1024x1024",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "teddy bear"
+      ],
+      "original_expected_counts": {
+        "teddy bear": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "book-full-640x480": {
+      "id": "book-full-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "book"
+      ],
+      "original_expected_counts": {
+        "book": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "book-full-1024x1024": {
+      "id": "book-full-1024x1024",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "book"
+      ],
+      "original_expected_counts": {
+        "book": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "backpack-full-640x480": {
+      "id": "backpack-full-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "backpack"
+      ],
+      "original_expected_counts": {
+        "backpack": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "backpack-full-1024x1024": {
+      "id": "backpack-full-1024x1024",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "backpack"
+      ],
+      "original_expected_counts": {
+        "backpack": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "knife-full-640x480": {
+      "id": "knife-full-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "knife"
+      ],
+      "original_expected_counts": {
+        "knife": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "knife-full-1024x1024": {
+      "id": "knife-full-1024x1024",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "knife"
+      ],
+      "original_expected_counts": {
+        "knife": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "remote-full-640x480": {
+      "id": "remote-full-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "remote"
+      ],
+      "original_expected_counts": {
+        "remote": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "remote-full-1024x1024": {
+      "id": "remote-full-1024x1024",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "remote"
+      ],
+      "original_expected_counts": {
+        "remote": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "cell_phone-small-640x480": {
+      "id": "cell_phone-small-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone"
+      ],
+      "original_expected_counts": {
+        "cell phone": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "cell_phone-small-1024x1024": {
+      "id": "cell_phone-small-1024x1024",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone"
+      ],
+      "original_expected_counts": {
+        "cell phone": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "scissors-small-640x480": {
+      "id": "scissors-small-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "scissors"
+      ],
+      "original_expected_counts": {
+        "scissors": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "scissors-small-1024x1024": {
+      "id": "scissors-small-1024x1024",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "scissors"
+      ],
+      "original_expected_counts": {
+        "scissors": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "cell_phone-occluded-640x480": {
+      "id": "cell_phone-occluded-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone"
+      ],
+      "original_expected_counts": {
+        "cell phone": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "cell_phone-occluded-1024x1024": {
+      "id": "cell_phone-occluded-1024x1024",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone"
+      ],
+      "original_expected_counts": {
+        "cell phone": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "empty-scene-640x480": {
+      "id": "empty-scene-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [],
+      "original_expected_counts": {},
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "empty-scene-1024x1024": {
+      "id": "empty-scene-1024x1024",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [],
+      "original_expected_counts": {},
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "person-only-640x480": {
+      "id": "person-only-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "person"
+      ],
+      "original_expected_counts": {
+        "person": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "person-only-1024x1024": {
+      "id": "person-only-1024x1024",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "person"
+      ],
+      "original_expected_counts": {
+        "person": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "multi-object-640x480": {
+      "id": "multi-object-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone",
+        "scissors"
+      ],
+      "original_expected_counts": {
+        "cell phone": 1,
+        "scissors": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "multi-object-1024x1024": {
+      "id": "multi-object-1024x1024",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone",
+        "scissors"
+      ],
+      "original_expected_counts": {
+        "cell phone": 1,
+        "scissors": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "handbag-full-640x480": {
+      "id": "handbag-full-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "handbag"
+      ],
+      "original_expected_counts": {
+        "handbag": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "handbag-full-1024x1024": {
+      "id": "handbag-full-1024x1024",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "handbag"
+      ],
+      "original_expected_counts": {
+        "handbag": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "handbag-left-640x480": {
+      "id": "handbag-left-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "handbag"
+      ],
+      "original_expected_counts": {
+        "handbag": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "handbag-right-640x480": {
+      "id": "handbag-right-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "handbag"
+      ],
+      "original_expected_counts": {
+        "handbag": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "handbag-dim-640x480": {
+      "id": "handbag-dim-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "handbag"
+      ],
+      "original_expected_counts": {
+        "handbag": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "handbag-bright-640x480": {
+      "id": "handbag-bright-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "handbag"
+      ],
+      "original_expected_counts": {
+        "handbag": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "handbag-occluded-offframe-640x480": {
+      "id": "handbag-occluded-offframe-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "handbag"
+      ],
+      "original_expected_counts": {
+        "handbag": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "handbag-occluded-covered-640x480": {
+      "id": "handbag-occluded-covered-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "handbag"
+      ],
+      "original_expected_counts": {
+        "handbag": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "cell_phone-left-640x480": {
+      "id": "cell_phone-left-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone"
+      ],
+      "original_expected_counts": {
+        "cell phone": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "cell_phone-right-640x480": {
+      "id": "cell_phone-right-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone"
+      ],
+      "original_expected_counts": {
+        "cell phone": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "scissors-left-640x480": {
+      "id": "scissors-left-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "scissors"
+      ],
+      "original_expected_counts": {
+        "scissors": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "scissors-right-640x480": {
+      "id": "scissors-right-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "scissors"
+      ],
+      "original_expected_counts": {
+        "scissors": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "cell_phone-dim-640x480": {
+      "id": "cell_phone-dim-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone"
+      ],
+      "original_expected_counts": {
+        "cell phone": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "cell_phone-bright-640x480": {
+      "id": "cell_phone-bright-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone"
+      ],
+      "original_expected_counts": {
+        "cell phone": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "scissors-dim-640x480": {
+      "id": "scissors-dim-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "scissors"
+      ],
+      "original_expected_counts": {
+        "scissors": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "scissors-bright-640x480": {
+      "id": "scissors-bright-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "scissors"
+      ],
+      "original_expected_counts": {
+        "scissors": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "cell_phone-occluded-covered-640x480": {
+      "id": "cell_phone-occluded-covered-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone"
+      ],
+      "original_expected_counts": {
+        "cell phone": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "scissors-occluded-offframe-640x480": {
+      "id": "scissors-occluded-offframe-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "scissors"
+      ],
+      "original_expected_counts": {
+        "scissors": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "scissors-occluded-covered-640x480": {
+      "id": "scissors-occluded-covered-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "scissors"
+      ],
+      "original_expected_counts": {
+        "scissors": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "person-cell_phone-640x480": {
+      "id": "person-cell_phone-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "person",
+        "cell phone"
+      ],
+      "original_expected_counts": {
+        "person": 1,
+        "cell phone": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "person-book-640x480": {
+      "id": "person-book-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "person",
+        "book"
+      ],
+      "original_expected_counts": {
+        "person": 1,
+        "book": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "person-remote-640x480": {
+      "id": "person-remote-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "person",
+        "remote"
+      ],
+      "original_expected_counts": {
+        "person": 1,
+        "remote": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "person-scissors-640x480": {
+      "id": "person-scissors-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "person",
+        "scissors"
+      ],
+      "original_expected_counts": {
+        "person": 1,
+        "scissors": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "person-knife-640x480": {
+      "id": "person-knife-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "person",
+        "knife"
+      ],
+      "original_expected_counts": {
+        "person": 1,
+        "knife": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "person-handbag-640x480": {
+      "id": "person-handbag-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "person",
+        "handbag"
+      ],
+      "original_expected_counts": {
+        "person": 1,
+        "handbag": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "person-backpack-640x480": {
+      "id": "person-backpack-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "person",
+        "backpack"
+      ],
+      "original_expected_counts": {
+        "person": 1,
+        "backpack": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "person-teddy_bear-640x480": {
+      "id": "person-teddy_bear-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "person",
+        "teddy bear"
+      ],
+      "original_expected_counts": {
+        "person": 1,
+        "teddy bear": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "book-small-640x480": {
+      "id": "book-small-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "book"
+      ],
+      "original_expected_counts": {
+        "book": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "remote-small-640x480": {
+      "id": "remote-small-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "remote"
+      ],
+      "original_expected_counts": {
+        "remote": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "knife-small-640x480": {
+      "id": "knife-small-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "knife"
+      ],
+      "original_expected_counts": {
+        "knife": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "handbag-small-640x480": {
+      "id": "handbag-small-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "handbag"
+      ],
+      "original_expected_counts": {
+        "handbag": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "handbag-small-1024x1024": {
+      "id": "handbag-small-1024x1024",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "handbag"
+      ],
+      "original_expected_counts": {
+        "handbag": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "backpack-small-640x480": {
+      "id": "backpack-small-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "backpack"
+      ],
+      "original_expected_counts": {
+        "backpack": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "teddy_bear-small-640x480": {
+      "id": "teddy_bear-small-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "teddy bear"
+      ],
+      "original_expected_counts": {
+        "teddy bear": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "multi-object-phone-handbag-640x480": {
+      "id": "multi-object-phone-handbag-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone",
+        "handbag"
+      ],
+      "original_expected_counts": {
+        "cell phone": 1,
+        "handbag": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "multi-object-book-remote-640x480": {
+      "id": "multi-object-book-remote-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "book",
+        "remote"
+      ],
+      "original_expected_counts": {
+        "book": 1,
+        "remote": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "multi-object-knife-teddy_bear-640x480": {
+      "id": "multi-object-knife-teddy_bear-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "knife",
+        "teddy bear"
+      ],
+      "original_expected_counts": {
+        "knife": 1,
+        "teddy bear": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "multi-object-backpack-scissors-640x480": {
+      "id": "multi-object-backpack-scissors-640x480",
+      "kind": "image",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "backpack",
+        "scissors"
+      ],
+      "original_expected_counts": {
+        "backpack": 1,
+        "scissors": 1
+      },
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "seq-persistent": {
+      "id": "seq-persistent",
+      "kind": "sequence",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone"
+      ],
+      "original_expected_counts": {},
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "seq-single_frame": {
+      "id": "seq-single_frame",
+      "kind": "sequence",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone"
+      ],
+      "original_expected_counts": {},
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "seq-skipped_frame": {
+      "id": "seq-skipped_frame",
+      "kind": "sequence",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "cell phone"
+      ],
+      "original_expected_counts": {},
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "seq-scissors-persistent": {
+      "id": "seq-scissors-persistent",
+      "kind": "sequence",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "scissors"
+      ],
+      "original_expected_counts": {},
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "seq-handbag-persistent": {
+      "id": "seq-handbag-persistent",
+      "kind": "sequence",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "handbag"
+      ],
+      "original_expected_counts": {},
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "seq-scissors-short-lived": {
+      "id": "seq-scissors-short-lived",
+      "kind": "sequence",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "scissors"
+      ],
+      "original_expected_counts": {},
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    },
+    "seq-handbag-short-lived": {
+      "id": "seq-handbag-short-lived",
+      "kind": "sequence",
+      "decision": "pending_review",
+      "review_status": "pending_review",
+      "notes": "",
+      "reviewer_reference": null,
+      "reviewed_at": null,
+      "verified_labels": [],
+      "verified_object_count": {},
+      "sequence_checks": null,
+      "approval_confirmation": false,
+      "original_expected_labels": [
+        "handbag"
+      ],
+      "original_expected_counts": {},
+      "corrections": [],
+      "history": [],
+      "updated_at": null
+    }
+  }
+}

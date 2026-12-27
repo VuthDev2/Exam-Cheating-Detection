@@ -83,7 +83,9 @@ test.describe.serial("Administrator authentication and dashboard", () => {
     await loginAsRole(page, "admin");
     await expect(page).toHaveURL(/\/admin\/dashboard$/);
     await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+    await page.getByRole("button", { name: "Open profile menu" }).click();
     await expect(page.getByText(credentials.admin.email)).toBeVisible();
+    await page.keyboard.press("Escape");
     const nav = page.getByRole("navigation", { name: "Primary navigation" });
     for (const label of ["Users", "Exams", "Exam sessions", "Monitoring"]) {
       await expect(nav.getByRole("link", { name: label })).toBeVisible();
@@ -103,10 +105,11 @@ test.describe.serial("Administrator authentication and dashboard", () => {
     await navTo(page, "Dashboard");
   });
 
-  test("reloading a protected page reflects memory-only token behavior", async ({ page, loginAsRole }) => {
+  test("reloading a protected page restores the saved tab session", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "admin");
     await page.reload();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/admin\/dashboard$/);
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   });
 });
 
@@ -251,20 +254,52 @@ test.describe.serial("Administrator exam management", () => {
     await page.getByRole("button", { name: "Archive" }).click();
     await page.getByRole("button", { name: "Archive" }).last().click();
     await expect(page.getByText("Exam archived.")).toBeVisible();
+    await expect(page.getByText(/archived and read-only/i).first()).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Edit" })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Publish" })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Delete" })
+    ).toBeDisabled();
 
+    // A second disposable draft exam can be deleted before publishing.
+    await navTo(page, "Exams");
+    const deleteTitle = `E2E Disposable Delete Exam ${uniqueTestId("del")}`;
+    await page.getByRole("button", { name: "Create exam" }).click();
+    await page.locator("#exam-title").fill(deleteTitle);
+    await page.locator("#exam-start").fill(futureDateTime(24));
+    await page.locator("#exam-end").fill(futureDateTime(48));
+    await page.locator("#exam-duration").fill("30");
+    const deleteExamPromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        response.url().includes("/api/v1/exams")
+    );
+    await page.getByRole("button", { name: "Create exam" }).last().click();
+    const deleteExamResp = await deleteExamPromise;
+    expect(deleteExamResp.ok()).toBeTruthy();
+    const deleteExam = await deleteExamResp.json();
+    resources.track({
+      type: "exam",
+      id: deleteExam.id,
+      created_by: manifest.adminUserId,
+    });
+    const deleteRow = await findRowAcrossPages(page, deleteTitle, "/api/v1/exams");
+    await deleteRow.getByRole("link", { name: "View" }).click();
     await page.getByRole("button", { name: "Delete" }).click();
     const deleteResponsePromise = page.waitForResponse(
       (response) =>
         response.request().method() === "DELETE" &&
-        response.url().includes(`/api/v1/exams/${disposableExamId}`)
+        response.url().includes(`/api/v1/exams/${deleteExam.id}`)
     );
     await page.getByRole("button", { name: "Delete" }).last().click();
     const deleteResponse = await deleteResponsePromise;
-    if (deleteResponse.ok()) {
-      await expect(page).toHaveURL(/\/admin\/exams$/);
-    } else {
-      test.info().annotations.push({ type: "note", description: `Exam delete returned ${deleteResponse.status()}` });
-    }
+    expect(deleteResponse.ok()).toBeTruthy();
+    await expect(page).toHaveURL(/\/admin\/exams$/);
+    await expect(page.getByText("Exam deleted.")).toBeVisible();
   });
 });
 
@@ -275,7 +310,7 @@ test.describe.serial("Administrator exam session management", () => {
     await expect(page.getByRole("heading", { name: "Exam sessions" })).toBeVisible();
   });
 
-  test("creates a disposable exam, session, edits schedule, and lifecycle", async ({ page, loginAsRole, resources }) => {
+  test("creates a disposable exam, session, edits schedule, and lifecycle", async ({ page, loginAsRole, request, credentials, resources }) => {
     await loginAsRole(page, "admin");
     await navTo(page, "Exams");
     await page.getByRole("button", { name: "Create exam" }).click();
@@ -296,6 +331,19 @@ test.describe.serial("Administrator exam session management", () => {
       id: examBody.id,
       created_by: manifest.adminUserId,
     });
+    const adminToken = await apiLogin(
+      request,
+      credentials.admin.email,
+      credentials.admin.password
+    );
+    const publishRes = await request.patch(
+      `http://127.0.0.1:8000/api/v1/exams/${examBody.id}`,
+      {
+        data: { status: "published" },
+        headers: { Authorization: `Bearer ${adminToken}` },
+      }
+    );
+    expect(publishRes.ok()).toBeTruthy();
 
     await navTo(page, "Exam sessions");
     await page.getByRole("button", { name: "Create session" }).click();
@@ -346,6 +394,18 @@ test.describe.serial("Administrator exam session management", () => {
     await page.getByRole("button", { name: "Finish" }).click();
     await page.getByRole("button", { name: "Finish session" }).last().click();
     await expect(page.getByText("Session finished.")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Edit schedule" })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Start" })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Cancel" })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Delete" })
+    ).toBeDisabled();
   });
 });
 
@@ -392,6 +452,14 @@ test.describe.serial("Administrator participant management", () => {
       id: examBody.id,
       created_by: manifest.adminUserId,
     });
+    const publishRes = await request.patch(
+      `http://127.0.0.1:8000/api/v1/exams/${examBody.id}`,
+      {
+        data: { status: "published" },
+        headers: { Authorization: `Bearer ${adminToken}` },
+      }
+    );
+    expect(publishRes.ok()).toBeTruthy();
 
     await navTo(page, "Exam sessions");
     await page.getByRole("button", { name: "Create session" }).click();
@@ -465,6 +533,8 @@ test.describe.serial("Administrator monitoring read-only", () => {
     await loginAsRole(page, "admin");
     await navTo(page, "Monitoring");
     await expect(page.getByRole("heading", { name: "Monitoring", exact: true })).toBeVisible();
-    await expect(page.getByText("Select an exam session")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Select an exam session" })
+    ).toBeVisible();
   });
 });

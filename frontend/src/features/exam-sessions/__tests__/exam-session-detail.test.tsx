@@ -7,6 +7,7 @@ import type {
   Exam,
   ExamSession,
   Participant,
+  SupervisorAssignment,
   User,
 } from "@/types";
 
@@ -79,9 +80,42 @@ function makeParticipant(
 
 const students = [makeStudent(1), makeStudent(2), makeStudent(3)];
 
+function makeSupervisor(index: number): User {
+  return {
+    id: `sup-${index}`,
+    email: `supervisor${index}@example.com`,
+    full_name: `Supervisor ${index}`,
+    role: "supervisor",
+    status: "active",
+  };
+}
+
+function makeAssignment(
+  index: number,
+  overrides: Partial<SupervisorAssignment> = {}
+): SupervisorAssignment {
+  return {
+    id: `assignment-${index}`,
+    exam_session_id: "session-1",
+    supervisor_id: `sup-${index}`,
+    supervisor_name: `Supervisor ${index}`,
+    supervisor_email: `supervisor${index}@example.com`,
+    supervisor_status: "active",
+    assigned_by: "admin-1",
+    assigned_at: "2026-12-20T09:00:00Z",
+    unassigned_by: null,
+    unassigned_at: null,
+    ...overrides,
+  };
+}
+
 function setupFetch(options: {
   session: () => ExamSession;
   participants: () => Participant[];
+  supervisors?: () => SupervisorAssignment[];
+  supervisorUsers?: () => User[];
+  onPostSupervisor?: (body: Record<string, unknown>) => SupervisorAssignment;
+  onDeleteSupervisor?: (supervisorId: string) => void;
   onPatchSession?: (body: Record<string, unknown>) => void;
   onPostParticipant?: (body: Record<string, unknown>) => Participant;
   onPatchParticipant?: (
@@ -98,6 +132,20 @@ function setupFetch(options: {
         ? (JSON.parse(init.body) as Record<string, unknown>)
         : null;
 
+    if (url.includes("/exam-sessions/session-1/supervisors")) {
+      if (method === "POST") {
+        const created = options.onPostSupervisor
+          ? options.onPostSupervisor(body ?? {})
+          : makeAssignment(3);
+        return jsonResponse(created, 201);
+      }
+      if (method === "DELETE") {
+        const supervisorId = url.split("/supervisors/")[1];
+        options.onDeleteSupervisor?.(supervisorId);
+        return new Response(null, { status: 204 });
+      }
+      return jsonResponse({ items: options.supervisors?.() ?? [] });
+    }
     if (url.includes("/exam-sessions/session-1/participants")) {
       if (method === "POST") {
         const created = options.onPostParticipant
@@ -106,6 +154,24 @@ function setupFetch(options: {
         return jsonResponse(created, 201);
       }
       return jsonResponse(options.participants());
+    }
+    if (url.includes("/exam-sessions/session-1/start")) {
+      if (method === "POST") {
+        options.onPatchSession?.({ status: "running" });
+        return jsonResponse(options.session());
+      }
+    }
+    if (url.includes("/exam-sessions/session-1/finish")) {
+      if (method === "POST") {
+        options.onPatchSession?.({ status: "finished" });
+        return jsonResponse(options.session());
+      }
+    }
+    if (url.includes("/exam-sessions/session-1/cancel")) {
+      if (method === "POST") {
+        options.onPatchSession?.({ status: "cancelled" });
+        return jsonResponse(options.session());
+      }
     }
     if (url.endsWith("/exam-sessions/session-1")) {
       if (method === "PATCH") {
@@ -132,6 +198,9 @@ function setupFetch(options: {
     }
     if (url.includes("/users?") && url.includes("role=student")) {
       return jsonResponse(students);
+    }
+    if (url.includes("/users?") && url.includes("role=supervisor")) {
+      return jsonResponse(options.supervisorUsers?.() ?? []);
     }
     if (url.endsWith("/users/student-1")) {
       return jsonResponse(students[0]);
@@ -279,10 +348,9 @@ describe("ExamSessionDetail", () => {
     });
   });
 
-  it("edits schedule, starts and finishes, and deletes a session", async () => {
+  it("edits a scheduled session, starts and finishes it, and keeps the finished record read-only", async () => {
     let session = makeSession();
     const patchBodies: Record<string, unknown>[] = [];
-    let deleteCalled = false;
 
     vi.stubGlobal(
       "fetch",
@@ -292,9 +360,6 @@ describe("ExamSessionDetail", () => {
         onPatchSession: (body) => {
           patchBodies.push(body);
           session = { ...session, ...body } as ExamSession;
-        },
-        onDeleteSession: () => {
-          deleteCalled = true;
         },
       })
     );
@@ -351,6 +416,34 @@ describe("ExamSessionDetail", () => {
     expect(
       screen.queryByRole("button", { name: "Finish" })
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Edit schedule" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Delete" })
+    ).toBeDisabled();
+    expect(
+      await screen.findByText(/kept as history/i, { selector: "p" })
+    ).toBeInTheDocument();
+  });
+
+  it("deletes a scheduled session without participants after confirmation", async () => {
+    let deleteCalled = false;
+
+    vi.stubGlobal(
+      "fetch",
+      setupFetch({
+        session: () => makeSession("scheduled"),
+        participants: () => [],
+        onDeleteSession: () => {
+          deleteCalled = true;
+        },
+      })
+    );
+    const user = userEvent.setup();
+
+    renderWithQuery(<ExamSessionDetail sessionId="session-1" />);
+    await screen.findAllByText("Algebra Midterm");
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
     const deleteDialog = await screen.findByRole("dialog");
@@ -362,6 +455,26 @@ describe("ExamSessionDetail", () => {
       expect(deleteCalled).toBe(true);
       expect(pushMock).toHaveBeenCalledWith("/admin/exam-sessions");
     });
+  });
+
+  it("does not offer schedule edits for a running session", async () => {
+    vi.stubGlobal(
+      "fetch",
+      setupFetch({
+        session: () => makeSession("running"),
+        participants: () => [],
+      })
+    );
+
+    renderWithQuery(<ExamSessionDetail sessionId="session-1" />);
+    await screen.findAllByText("Algebra Midterm");
+
+    expect(
+      screen.queryByRole("button", { name: "Edit schedule" })
+    ).not.toBeInTheDocument();
+    expect(
+      await screen.findByText(/schedule cannot be edited while the session runs/i)
+    ).toBeInTheDocument();
   });
 
   it("cancels a scheduled session", async () => {
@@ -412,5 +525,119 @@ describe("ExamSessionDetail", () => {
         "You do not have permission to perform this action."
       )
     ).toBeInTheDocument();
+  });
+
+  it("shows supervisors, history, and supports assign and unassign", async () => {
+    let supervisors = [
+      makeAssignment(1),
+      makeAssignment(2, {
+        unassigned_at: "2026-12-20T10:00:00Z",
+        unassigned_by: "admin-1",
+      }),
+    ];
+    let postedBody: unknown = null;
+    let deletedId: string | null = null;
+
+    vi.stubGlobal(
+      "fetch",
+      setupFetch({
+        session: () => makeSession(),
+        participants: () => [],
+        supervisors: () => supervisors,
+        supervisorUsers: () => [makeSupervisor(1), makeSupervisor(3)],
+        onPostSupervisor: (body) => {
+          postedBody = body;
+          const created = makeAssignment(3);
+          supervisors = [...supervisors, created];
+          return created;
+        },
+        onDeleteSupervisor: (supervisorId) => {
+          deletedId = supervisorId;
+          supervisors = supervisors.map((item) =>
+            item.supervisor_id === supervisorId
+              ? {
+                  ...item,
+                  unassigned_at: "2026-12-21T10:00:00Z",
+                  unassigned_by: "admin-1",
+                }
+              : item
+          );
+        },
+      })
+    );
+    const user = userEvent.setup();
+
+    renderWithQuery(<ExamSessionDetail sessionId="session-1" />);
+
+    expect(await screen.findByText("Supervisor 1")).toBeInTheDocument();
+    expect(screen.getByText("Assignment history")).toBeInTheDocument();
+    expect(screen.getByText("Supervisor 2")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("combobox", { name: "Select supervisor" })
+    );
+    await user.click(
+      screen.getByRole("option", { name: "Supervisor 3" })
+    );
+    await user.click(screen.getByRole("button", { name: "Assign" }));
+
+    await waitFor(() => {
+      expect(postedBody).toEqual({ supervisor_id: "sup-3" });
+    });
+    const row = (await screen.findByText("Supervisor 3")).closest(
+      "div.flex"
+    ) as HTMLElement;
+    await user.click(
+      within(row).getByRole("button", { name: "Unassign" })
+    );
+    const unassignDialog = await screen.findByRole("dialog");
+    expect(
+      within(unassignDialog).getByRole("heading", { name: "Unassign supervisor" })
+    ).toBeInTheDocument();
+    expect(deletedId).toBeNull();
+    await user.click(
+      within(unassignDialog).getByRole("button", { name: "Unassign" })
+    );
+    await waitFor(() => {
+      expect(deletedId).toBe("sup-3");
+    });
+  });
+
+  it("hides management controls in supervisor context", async () => {
+    vi.stubGlobal(
+      "fetch",
+      setupFetch({
+        session: () => makeSession(),
+        participants: () => [makeParticipant(1, "invited")],
+      })
+    );
+
+    renderWithQuery(
+      <ExamSessionDetail sessionId="session-1" context="supervisor" />
+    );
+
+    expect(await screen.findByText("Student One")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Edit schedule" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Start" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Cancel" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Add participant" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /mark absent/i })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Supervisors")).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: "View" }).length
+    ).toBeGreaterThan(0);
   });
 });

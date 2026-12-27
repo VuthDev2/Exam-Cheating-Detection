@@ -1,9 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ShieldAlert } from "lucide-react";
+import { ArrowLeft, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-context";
+import { ROLE_HOME } from "@/lib/permissions";
 import { Button } from "@/components/ui/button";
+import Link from "next/link";
 
 export default function UnauthorizedPage() {
   const router = useRouter();
@@ -33,9 +35,21 @@ export default function UnauthorizedPage() {
             Signed in as {user.email}
           </p>
         )}
-        <div className="mt-6">
-          <Button onClick={handleSignOut} className="w-full sm:w-auto">
-            Sign out and return to sign in
+        <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+          {user && (
+            <Button asChild variant="secondary" className="w-full sm:w-auto">
+              <Link href={ROLE_HOME[user.role]}>
+                <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
+                Go to my workspace
+              </Link>
+            </Button>
+          )}
+          <Button
+            onClick={handleSignOut}
+            className="w-full sm:w-auto"
+            variant={user ? "ghost" : "primary"}
+          >
+            {user ? "Sign out" : "Return to sign in"}
           </Button>
         </div>
       </div>

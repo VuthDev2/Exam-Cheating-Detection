@@ -123,13 +123,13 @@ export function SupervisorDashboard() {
           hint="Sessions planned to start"
         />
         <MetricCard
-          label="Exams you manage"
+          label="Exams in your sessions"
           value={examsQuery.data?.total ?? null}
           loading={examsQuery.isLoading}
           error={examsQuery.isError}
           icon={ClipboardCheck}
-          href="/supervisor/reviews"
-          hint="Exams within your scope"
+          href="/supervisor/exams"
+          hint="Exams with sessions assigned to you"
         />
       </section>
 

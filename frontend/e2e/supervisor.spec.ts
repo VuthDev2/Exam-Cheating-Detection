@@ -89,7 +89,9 @@ test.describe.serial("Supervisor A ownership workflow", () => {
   test("logs in as Supervisor A and sees the dashboard", async ({ page, loginAsRole, credentials }) => {
     await loginAsRole(page, "supervisorA");
     await expect(page).toHaveURL(/\/supervisor\/dashboard$/);
+    await page.getByRole("button", { name: "Open profile menu" }).click();
     await expect(page.getByText(credentials.supervisorA.email)).toBeVisible();
+    await page.keyboard.press("Escape");
   });
 
   test("shows only Supervisor A assigned exams and sessions", async ({ page, loginAsRole }) => {
@@ -112,7 +114,9 @@ test.describe.serial("Supervisor A ownership workflow", () => {
   test("monitoring navigation is scoped to authorized records", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "supervisorA");
     await navTo(page, "Monitoring");
-    await expect(page.getByText("Select an exam session")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Select an exam session" })
+    ).toBeVisible();
   });
 });
 
@@ -205,7 +209,7 @@ test.describe.serial("Direct backend ownership verification", () => {
     expect([401, 403]).toContain(res.status());
   });
 
-  test("duplicate participant assignment returns 409", async ({ request, credentials }) => {
+  test("supervisor cannot manage participants", async ({ request, credentials }) => {
     const tokenA = await apiLogin(
       request,
       credentials.supervisorA.email,
@@ -218,7 +222,7 @@ test.describe.serial("Direct backend ownership verification", () => {
         headers: authHeaders(tokenA),
       }
     );
-    expect(res.status()).toBe(409);
+    expect(res.status()).toBe(403);
   });
 });
 
@@ -236,10 +240,10 @@ test.describe.serial("Supervisor session management", () => {
 
 test.describe.serial("Monitoring review scenario setup", () => {
   test("student A joins a disposable session and starts monitoring", async ({ request, credentials }) => {
-    const supervisorToken = await apiLogin(
+    const adminToken = await apiLogin(
       request,
-      credentials.supervisorA.email,
-      credentials.supervisorA.password
+      credentials.admin.email,
+      credentials.admin.password
     );
     const studentToken = await apiLogin(
       request,
@@ -258,9 +262,9 @@ test.describe.serial("Monitoring review scenario setup", () => {
         scheduled_start: start,
         scheduled_end: end,
         duration_minutes: 30,
-        status: "published",
+        status: "draft",
       },
-      headers: authHeaders(supervisorToken),
+      headers: authHeaders(adminToken),
     });
     if (!examRes.ok()) {
       throw new Error(`exam create failed: ${examRes.status()} ${await examRes.text()}`);
@@ -269,12 +273,18 @@ test.describe.serial("Monitoring review scenario setup", () => {
     fileResources.track({
       type: "exam",
       id: exam.id,
-      created_by: manifest.supervisorAUserId,
+      created_by: manifest.adminUserId,
     });
     writeWorkflowState({
       supervisorExamId: exam.id,
       supervisorExamTitle: disposableExamTitle,
     });
+
+    const publishRes = await request.patch(
+      `http://127.0.0.1:8000/api/v1/exams/${exam.id}`,
+      { data: { status: "published" }, headers: authHeaders(adminToken) }
+    );
+    expect(publishRes.ok()).toBeTruthy();
 
     const sessionRes = await request.post(
       "http://127.0.0.1:8000/api/v1/exam-sessions",
@@ -283,9 +293,8 @@ test.describe.serial("Monitoring review scenario setup", () => {
           exam_id: exam.id,
           scheduled_start: start,
           scheduled_end: end,
-          status: "scheduled",
         },
-        headers: authHeaders(supervisorToken),
+        headers: authHeaders(adminToken),
       }
     );
     if (!sessionRes.ok()) {
@@ -306,7 +315,7 @@ test.describe.serial("Monitoring review scenario setup", () => {
       `http://127.0.0.1:8000/api/v1/exam-sessions/${disposableExamSessionId}/participants`,
       {
         data: { student_id: manifest.studentAUserId },
-        headers: authHeaders(supervisorToken),
+        headers: authHeaders(adminToken),
       }
     );
     if (!assignRes.ok()) {
@@ -324,13 +333,36 @@ test.describe.serial("Monitoring review scenario setup", () => {
       supervisorParticipantId: disposableParticipantId,
     });
 
+    const supervisorAssignRes = await request.post(
+      `http://127.0.0.1:8000/api/v1/exam-sessions/${disposableExamSessionId}/supervisors`,
+      {
+        data: { supervisor_id: manifest.supervisorAUserId },
+        headers: authHeaders(adminToken),
+      }
+    );
+    expect(supervisorAssignRes.ok()).toBeTruthy();
+
+    const startSessionRes = await request.post(
+      `http://127.0.0.1:8000/api/v1/exam-sessions/${disposableExamSessionId}/start`,
+      { headers: authHeaders(adminToken) }
+    );
+    expect(startSessionRes.ok()).toBeTruthy();
+
     // join
     const joinRes = await request.post(
       `http://127.0.0.1:8000/api/v1/exam-sessions/${disposableExamSessionId}/join`,
       { headers: authHeaders(studentToken) }
     );
     expect(joinRes.ok()).toBeTruthy();
-    // start monitoring
+    // acknowledge the monitoring notice, then start monitoring
+    const ackRes = await request.post(
+      `http://127.0.0.1:8000/api/v1/exam-sessions/${disposableExamSessionId}/monitoring-notice-acknowledgement`,
+      {
+        data: { notice_version: "1" },
+        headers: authHeaders(studentToken),
+      }
+    );
+    expect(ackRes.ok()).toBeTruthy();
     const res = await request.post(
       `http://127.0.0.1:8000/api/v1/exam-sessions/${disposableExamSessionId}/monitoring-session`,
       { headers: authHeaders(studentToken) }

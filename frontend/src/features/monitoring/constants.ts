@@ -93,6 +93,11 @@ export const EVENT_TYPES: readonly MonitoringEventType[] = [
   "HEAD_ORIENTATION_CHANGE",
   "EYE_MOVEMENT",
   "MOUTH_MOVEMENT",
+  "PROHIBITED_OBJECT",
+  "VOICE_DETECTED",
+  "TAB_SWITCH",
+  "WINDOW_BLUR",
+  "FOCUS_LOSS",
 ];
 
 export const EVENT_TYPE_LABELS: Record<MonitoringEventType, string> = {
@@ -101,6 +106,11 @@ export const EVENT_TYPE_LABELS: Record<MonitoringEventType, string> = {
   HEAD_ORIENTATION_CHANGE: "Head orientation change",
   EYE_MOVEMENT: "Eye movement",
   MOUTH_MOVEMENT: "Mouth movement",
+  PROHIBITED_OBJECT: "Prohibited object",
+  VOICE_DETECTED: "Voice / whispering",
+  TAB_SWITCH: "Tab switch",
+  WINDOW_BLUR: "Window blur",
+  FOCUS_LOSS: "Focus loss",
 };
 
 export function eventTypeLabel(eventType: string) {

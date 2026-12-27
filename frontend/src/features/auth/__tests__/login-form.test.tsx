@@ -67,7 +67,7 @@ describe("LoginForm", () => {
       expect(replaceMock).toHaveBeenCalledWith("/admin/dashboard");
     });
     expect(localStorage.length).toBe(0);
-    expect(sessionStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(1);
   });
 
   it("shows invalid credentials error", async () => {

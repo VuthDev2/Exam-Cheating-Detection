@@ -4,6 +4,8 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .DS_Store
+backend/alembic.log
+backend/dev.db
 backend/monitoring_events.csv
 backend/monitoring_events_backup_*.csv
 backend/monitoring_events_legacy.csv

@@ -123,7 +123,7 @@ describe("EventReview", () => {
       await screen.findByText(/Events are automated observations, not proof of misconduct/)
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Real-time updates are not available/)
+      screen.getByText(/Updates arrive in real time/)
     ).toBeInTheDocument();
     expect(
       await screen.findByRole("link", { name: "Open monitoring session" })

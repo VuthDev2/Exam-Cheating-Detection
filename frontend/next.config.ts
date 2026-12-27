@@ -4,6 +4,7 @@ const configDir = process.cwd();
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  devIndicators: false,
   turbopack: {
     root: configDir,
   },

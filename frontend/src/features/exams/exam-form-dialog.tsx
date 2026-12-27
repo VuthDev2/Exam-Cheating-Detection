@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -17,13 +17,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { FormErrorBox } from "@/components/feedback/error-state";
 import {
   examsApi,
@@ -31,11 +24,6 @@ import {
   type ExamUpdateInput,
 } from "@/lib/api";
 import { getApiErrorMessage } from "@/lib/api/errors";
-import {
-  EXAM_STATUSES,
-  allowedExamStatuses,
-  examStatusLabel,
-} from "@/features/exams/constants";
 import { fromDateTimeLocal, toDateTimeLocal } from "@/features/exams/datetime";
 import { examsQueryKeys } from "@/features/exams/queries";
 import { examSessionsQueryKeys } from "@/features/exam-sessions/queries";
@@ -84,7 +72,6 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
       scheduled_start: toDateTimeLocal(exam?.scheduled_start),
       scheduled_end: toDateTimeLocal(exam?.scheduled_end),
       duration_minutes: exam?.duration_minutes ?? 60,
-      status: exam?.status ?? "draft",
     },
   });
 
@@ -107,13 +94,12 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
     const description = values.description.trim()
       ? values.description
       : null;
-    const payload: ExamCreateInput = {
+    const payload = {
       title: values.title,
       description,
       scheduled_start: fromDateTimeLocal(values.scheduled_start),
       scheduled_end: fromDateTimeLocal(values.scheduled_end),
       duration_minutes: values.duration_minutes,
-      status: values.status,
     };
 
     try {
@@ -121,8 +107,12 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
         await updateMutation.mutateAsync(payload);
         toast.success("Exam updated.");
       } else {
-        await createMutation.mutateAsync(payload);
-        toast.success("Exam created.");
+        const createPayload: ExamCreateInput = {
+          ...payload,
+          status: "draft",
+        };
+        await createMutation.mutateAsync(createPayload);
+        toast.success("Exam created as draft.");
       }
       invalidate();
       onDone();
@@ -132,9 +122,6 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
   });
 
   const pending = createMutation.isPending || updateMutation.isPending;
-  const statusOptions = isEdit
-    ? allowedExamStatuses(exam!.status)
-    : EXAM_STATUSES;
 
   return (
     <>
@@ -142,8 +129,8 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
         <DialogTitle>{isEdit ? "Edit exam" : "Create exam"}</DialogTitle>
         <DialogDescription>
           {isEdit
-            ? "Update exam details and available status changes."
-            : "Define the exam title, schedule, duration, and initial status."}
+            ? "Update exam details. Use Publish or Archive on the exam page to change status."
+            : "Define the exam title, schedule, and duration. New exams start as draft."}
         </DialogDescription>
       </DialogHeader>
 
@@ -210,57 +197,26 @@ function ExamForm({ exam, onDone }: { exam?: Exam; onDone: () => void }) {
           </FormField>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField
+        <FormField
+          id="exam-duration"
+          label="Duration (minutes)"
+          required
+          error={form.formState.errors.duration_minutes?.message}
+        >
+          <Input
             id="exam-duration"
-            label="Duration (minutes)"
-            required
-            error={form.formState.errors.duration_minutes?.message}
-          >
-            <Input
-              id="exam-duration"
-              type="number"
-              min={1}
-              aria-invalid={Boolean(form.formState.errors.duration_minutes)}
-              aria-required="true"
-              aria-describedby={
-                form.formState.errors.duration_minutes
-                  ? "exam-duration-error"
-                  : undefined
-              }
-              {...form.register("duration_minutes", { valueAsNumber: true })}
-            />
-          </FormField>
-
-          <FormField
-            id="exam-status"
-            label="Status"
-            helper={
-              isEdit
-                ? "Status changes follow backend transition rules. Archived exams cannot be moved to another status."
+            type="number"
+            min={1}
+            aria-invalid={Boolean(form.formState.errors.duration_minutes)}
+            aria-required="true"
+            aria-describedby={
+              form.formState.errors.duration_minutes
+                ? "exam-duration-error"
                 : undefined
             }
-          >
-            <Controller
-              control={form.control}
-              name="status"
-              render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger id="exam-status">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {statusOptions.map((status) => (
-                      <SelectItem key={status} value={status}>
-                        {examStatusLabel(status)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            />
-          </FormField>
-        </div>
+            {...form.register("duration_minutes", { valueAsNumber: true })}
+          />
+        </FormField>
 
         {formError && <FormErrorBox>{formError}</FormErrorBox>}
 

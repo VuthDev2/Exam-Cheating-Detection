@@ -20,7 +20,21 @@ side effect.
 from api.models.auth_session import AuthSession
 from api.models.base import Base
 from api.models.exam import Exam
+from api.models.exam_question import ExamQuestion
+from api.models.exam_question_correct_answer import (
+    ExamQuestionCorrectAnswer
+)
+from api.models.exam_question_option import ExamQuestionOption
 from api.models.exam_session import ExamSession
+from api.models.exam_attempt import ExamAttempt
+from api.models.exam_answer import ExamAnswer
+from api.models.exam_result import (
+    ExamResult, ExamResultPublication
+)
+from api.models.exam_grading import (
+    ExamAttemptGrade, ExamGradeAuditLog, ExamQuestionGrade
+)
+from api.models.exam_session_supervisor import ExamSessionSupervisor
 from api.models.login_attempt import LoginAttempt
 from api.models.monitoring_event import MonitoringEvent
 from api.models.monitoring_session import MonitoringSession
@@ -40,7 +54,18 @@ __all__ = [
     "Base",
     "User",
     "Exam",
+    "ExamAnswer",
+    "ExamResult",
+    "ExamResultPublication",
+    "ExamAttemptGrade",
+    "ExamGradeAuditLog",
+    "ExamQuestionGrade",
+    "ExamAttempt",
+    "ExamQuestion",
+    "ExamQuestionCorrectAnswer",
+    "ExamQuestionOption",
     "ExamSession",
+    "ExamSessionSupervisor",
     "LoginAttempt",
     "Participant",
     "MonitoringSession",

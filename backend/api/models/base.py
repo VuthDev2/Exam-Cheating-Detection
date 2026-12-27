@@ -36,7 +36,11 @@ def uuid_pk():
 
 def uuid_fk(references, **kwargs):
     """Foreign-key column with the same UUID type as the PK."""
-    return mapped_column(uuid_type(), ForeignKey(references), **kwargs)
+    ondelete = kwargs.pop("ondelete", None)
+    fk_kwargs = {"ondelete": ondelete} if ondelete is not None else {}
+    return mapped_column(
+        uuid_type(), ForeignKey(references, **fk_kwargs), **kwargs
+    )
 
 
 def timestamp_column(**kwargs):

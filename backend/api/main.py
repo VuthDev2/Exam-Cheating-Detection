@@ -5,7 +5,9 @@ build monitoring engines, initialize detectors, open a webcam,
 or start any monitoring session. Sessions arrive in later stages.
 """
 
+import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -19,13 +21,14 @@ from api.dependencies import get_session_factory, shutdown_database
 from api.services.monitoring_session_service import (
     reconcile_stale_monitoring_sessions,
 )
+from api.services.exam_service import ExamService
 from api.services.monitoring_session_status_service import (
     update_monitoring_session_status,
 )
 from api.worker_factory import create_monitoring_worker
 from api.worker_registry import WorkerRegistry
 from api.errors import register_error_handlers
-from api.routers import auth, exam_sessions, exams, health, monitoring_sessions, retention_policies, users
+from api.routers import auth, exam_questions, exam_sessions, exams, health, monitoring_sessions, retention_policies, users, websocket
 
 
 logger = logging.getLogger(__name__)
@@ -34,6 +37,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app):
     """Own worker and database cleanup for the application lifetime."""
+    app.state.event_loop = asyncio.get_event_loop()
     if not hasattr(app.state, "worker_registry"):
         app.state.worker_registry = WorkerRegistry()
     if not hasattr(app.state, "worker_factory"):
@@ -107,9 +111,80 @@ async def lifespan(app):
     app.state.watchdog = watchdog
     logger.info("Worker watchdog started.")
 
+    # Optional automatic finish for expired exam sessions.
+    auto_finish_enabled = True
+    env_value = os.environ.get("AUTO_FINISH_EXPIRED_SESSIONS")
+    if env_value is not None:
+        auto_finish_enabled = env_value.strip().lower() in (
+            "1", "true", "yes", "on"
+        )
+    auto_finish_task = None
+    if auto_finish_enabled:
+        async def _auto_finish_loop():
+            while True:
+                await asyncio.sleep(60)
+                try:
+                    session_factory = get_session_factory()
+                except DatabaseNotConfiguredError:
+                    continue
+                session = session_factory()
+                try:
+                    service = ExamService()
+                    finished_ids = service.finish_expired_exam_sessions(
+                        session
+                    )
+                    if finished_ids:
+                        session.commit()
+                        registry_local = getattr(
+                            app.state, "worker_registry", None
+                        )
+                        if registry_local is not None:
+                            monitoring_service = (
+                                __import__(
+                                    "api.services.monitoring_session_service",
+                                    fromlist=[
+                                        "MonitoringSessionService"
+                                    ],
+                                ).MonitoringSessionService()
+                            )
+                            for sid in finished_ids:
+                                for ms in monitoring_service.list_for_exam_session(
+                                    session, sid
+                                ):
+                                    worker = registry_local.get(ms.id)
+                                    if worker is not None:
+                                        try:
+                                            registry_local.stop(
+                                                ms.id, timeout=5.0
+                                            )
+                                        except Exception:
+                                            pass
+                        logger.info(
+                            "Auto-finished expired exam sessions: %s",
+                            finished_ids,
+                        )
+                except Exception as error:
+                    try:
+                        session.rollback()
+                    except Exception:
+                        pass
+                    logger.warning(
+                        "Auto-finish expired sessions failed: %s", error
+                    )
+                finally:
+                    session.close()
+
+        auto_finish_task = asyncio.ensure_future(
+            _auto_finish_loop()
+        )
+        app.state.auto_finish_task = auto_finish_task
+
     try:
         yield
     finally:
+        auto_task = getattr(app.state, "auto_finish_task", None)
+        if auto_task is not None:
+            auto_task.cancel()
         registry = getattr(app.state, "worker_registry", None)
         if registry is not None:
             registry.mark_shutting_down()
@@ -172,6 +247,9 @@ def create_app(app_settings=None):
     application.include_router(users.router, prefix=current.api_prefix)
     application.include_router(exams.router, prefix=current.api_prefix)
     application.include_router(
+        exam_questions.router, prefix=current.api_prefix
+    )
+    application.include_router(
         exam_sessions.router, prefix=current.api_prefix
     )
     application.include_router(
@@ -179,6 +257,9 @@ def create_app(app_settings=None):
     )
     application.include_router(
         retention_policies.router, prefix=current.api_prefix
+    )
+    application.include_router(
+        websocket.router, prefix=current.api_prefix
     )
     return application
 

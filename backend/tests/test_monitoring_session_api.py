@@ -12,6 +12,7 @@ import api.dependencies as dependencies
 from api.config import Settings
 from api.main import create_app
 from api.models import Base, User
+from api.models.exam_session_supervisor import ExamSessionSupervisor
 from api.models.user import User as UserModel
 from api.security import create_access_token, hash_password
 from tests.api_client import asgi_request
@@ -44,11 +45,20 @@ class MonitoringSessionApiTests(unittest.TestCase):
         )
         self.session = self.Session()
 
+        self.admin_id = str(uuid.uuid4())
         self.supervisor_id = str(uuid.uuid4())
         self.student_id = str(uuid.uuid4())
         self.student2_id = str(uuid.uuid4())
         self.session.add_all(
             [
+                User(
+                    id=self.admin_id,
+                    email="admin@example.com",
+                    full_name="Admin",
+                    password_hash=hash_password("password123"),
+                    role="administrator",
+                    status="active",
+                ),
                 User(
                     id=self.supervisor_id,
                     email="supervisor@example.com",
@@ -110,6 +120,9 @@ class MonitoringSessionApiTests(unittest.TestCase):
             return self.fake_worker
 
         self.app.state.worker_factory = fake_factory
+        self.admin_token = create_access_token(
+            subject=self.admin_id, secret=SECRET
+        )
         self.supervisor_token = create_access_token(
             subject=self.supervisor_id, secret=SECRET
         )
@@ -122,15 +135,23 @@ class MonitoringSessionApiTests(unittest.TestCase):
 
         exam_response = asgi_request(
             self.app, "POST", "/api/v1/exams",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"title": "Exam", "duration_minutes": 60},
         )
         self.exam_id = exam_response.json()["id"]
+        publish_response = asgi_request(
+            self.app,
+            "PATCH",
+            f"/api/v1/exams/{self.exam_id}",
+            headers=self.auth(self.admin_token),
+            json_body={"status": "published"},
+        )
+        self.assertEqual(publish_response.status_code, 200)
 
         now = datetime.now(timezone.utc)
         session_response = asgi_request(
             self.app, "POST", "/api/v1/exam-sessions",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={
                 "exam_id": self.exam_id,
                 "scheduled_start": (now - timedelta(minutes=5)).isoformat(),
@@ -138,6 +159,23 @@ class MonitoringSessionApiTests(unittest.TestCase):
             },
         )
         self.session_id = session_response.json()["id"]
+        asgi_request(
+            self.app, "PATCH",
+            f"/api/v1/exam-sessions/{self.session_id}",
+            headers=self.auth(self.admin_token),
+            json_body={"status": "running"},
+        )
+        fixture = self.Session()
+        fixture.add(
+            ExamSessionSupervisor(
+                id=str(uuid.uuid4()),
+                exam_session_id=self.session_id,
+                supervisor_id=self.supervisor_id,
+                assigned_at=now,
+            )
+        )
+        fixture.commit()
+        fixture.close()
 
     def tearDown(self):
         dependencies._engine = self._orig_engine
@@ -151,7 +189,7 @@ class MonitoringSessionApiTests(unittest.TestCase):
         return asgi_request(
             self.app, "POST",
             f"/api/v1/exam-sessions/{self.session_id}/participants",
-            headers=self.auth(token or self.supervisor_token),
+            headers=self.auth(token or self.admin_token),
             json_body={"student_id": student_id or self.student_id},
         )
 
@@ -236,7 +274,7 @@ class MonitoringSessionApiTests(unittest.TestCase):
         asgi_request(
             self.app, "PATCH",
             f"/api/v1/exam-sessions/{self.session_id}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"status": "cancelled"},
         )
         response = asgi_request(
@@ -258,13 +296,13 @@ class MonitoringSessionApiTests(unittest.TestCase):
         asgi_request(
             self.app, "PATCH",
             f"/api/v1/exam-sessions/{self.session_id}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"status": "running"},
         )
         asgi_request(
             self.app, "PATCH",
             f"/api/v1/exam-sessions/{self.session_id}",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"status": "finished"},
         )
         response = asgi_request(
@@ -417,7 +455,7 @@ class MonitoringSessionApiTests(unittest.TestCase):
         session.add(
             User(
                 id=admin_id,
-                email="admin@example.com",
+                email="admin2@example.com",
                 full_name="Admin",
                 password_hash=hash_password("password123"),
                 role="administrator",
@@ -595,7 +633,7 @@ class MonitoringSessionApiTests(unittest.TestCase):
         asgi_request(
             self.app, "POST",
             f"/api/v1/exam-sessions/{self.session_id}/participants",
-            headers=self.auth(self.supervisor_token),
+            headers=self.auth(self.admin_token),
             json_body={"student_id": student3_id},
         )
         # join as student3
@@ -821,6 +859,99 @@ class MonitoringSessionApiTests(unittest.TestCase):
             response.json()["items"][0]["event_type"],
             "MULTIPLE_FACES",
         )
+
+    def test_events_review_status_and_priority(self):
+        from api.services.monitoring_event_service import (
+            MonitoringEventService,
+        )
+
+        ms_id = self._create_monitoring_session()
+        base = datetime.now(timezone.utc)
+        session = self.Session()
+        events = MonitoringEventService().create_events(
+            session,
+            ms_id,
+            [
+                {
+                    "event_type": "NO_FACE_DETECTED",
+                    "description": "first",
+                    "occurred_at": base,
+                },
+                {
+                    "event_type": "MULTIPLE_FACES",
+                    "description": "second",
+                    "face_count": 2,
+                    "occurred_at": base + timedelta(seconds=1),
+                },
+            ],
+        )
+        session.commit()
+        session.close()
+
+        review_response = asgi_request(
+            self.app, "POST",
+            f"/api/v1/monitoring-sessions/{ms_id}/reviews",
+            headers=self.auth(self.supervisor_token),
+            json_body={
+                "decision": "no_issue",
+                "monitoring_event_id": events[0].id,
+                "notes": None,
+            },
+        )
+        self.assertIn(review_response.status_code, (200, 201))
+
+        default_response = asgi_request(
+            self.app, "GET",
+            f"/api/v1/monitoring-sessions/{ms_id}/events",
+            headers=self.auth(self.supervisor_token),
+        )
+        self.assertEqual(default_response.status_code, 200)
+        self.assertEqual(
+            [item["id"] for item in default_response.json()["items"]],
+            [events[0].id, events[1].id],
+        )
+
+        priority_response = asgi_request(
+            self.app, "GET",
+            f"/api/v1/monitoring-sessions/{ms_id}/events?prioritize_unreviewed=true",
+            headers=self.auth(self.supervisor_token),
+        )
+        self.assertEqual(priority_response.status_code, 200)
+        self.assertEqual(
+            [item["id"] for item in priority_response.json()["items"]],
+            [events[1].id, events[0].id],
+        )
+
+        unreviewed_response = asgi_request(
+            self.app, "GET",
+            f"/api/v1/monitoring-sessions/{ms_id}/events?review_status=unreviewed",
+            headers=self.auth(self.supervisor_token),
+        )
+        self.assertEqual(unreviewed_response.status_code, 200)
+        self.assertEqual(unreviewed_response.json()["total"], 1)
+        self.assertEqual(
+            unreviewed_response.json()["items"][0]["id"],
+            events[1].id,
+        )
+
+        reviewed_response = asgi_request(
+            self.app, "GET",
+            f"/api/v1/monitoring-sessions/{ms_id}/events?review_status=reviewed",
+            headers=self.auth(self.supervisor_token),
+        )
+        self.assertEqual(reviewed_response.status_code, 200)
+        self.assertEqual(reviewed_response.json()["total"], 1)
+        self.assertEqual(
+            reviewed_response.json()["items"][0]["id"],
+            events[0].id,
+        )
+
+        invalid_response = asgi_request(
+            self.app, "GET",
+            f"/api/v1/monitoring-sessions/{ms_id}/events?review_status=bogus",
+            headers=self.auth(self.supervisor_token),
+        )
+        self.assertEqual(invalid_response.status_code, 422)
 
     def test_events_unknown_type_rejected(self):
         ms_id = self._create_monitoring_session()

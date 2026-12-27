@@ -1,4 +1,4 @@
-"""Exam management routes (Stage 8.4-F)."""
+"""Exam management routes (Stage 8.4-F; UX-2B scoping)."""
 
 from typing import Literal
 
@@ -6,9 +6,9 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from api.authorization import require_exam_read
 from api.dependencies import get_db, require_role
 from api.errors import APIError
-from api.models.exam import Exam
 from api.models.user import User
 from api.schemas.exam import (
     ExamCreate,
@@ -18,20 +18,15 @@ from api.schemas.exam import (
 )
 from api.services.exam_service import (
     ConflictError,
+    ExamArchivedError,
+    ExamNotDeletableError,
+    ExamNotEditableError,
     ExamService,
     InvalidStatusTransitionError,
 )
 
 
 router = APIRouter(tags=["exams"])
-
-
-def can_manage_exam(user: User, exam: Exam) -> bool:
-    if user.role == "administrator":
-        return True
-    if user.role == "supervisor":
-        return exam.created_by == user.id
-    return False
 
 
 @router.get("/exams", response_model=PaginatedResponse[ExamRead])
@@ -47,7 +42,7 @@ def list_exams(
     ),
 ):
     service = ExamService()
-    created_by = (
+    assigned_supervisor_id = (
         None if current_user.role == "administrator"
         else current_user.id
     )
@@ -57,7 +52,7 @@ def list_exams(
             limit=limit,
             offset=offset,
             status=status_filter,
-            created_by=created_by,
+            assigned_supervisor_id=assigned_supervisor_id,
         )
     except ValueError as exc:
         raise APIError(400, "bad_request", str(exc))
@@ -75,9 +70,7 @@ def list_exams(
 def create_exam(
     payload: ExamCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(
-        require_role("administrator", "supervisor")
-    ),
+    current_user: User = Depends(require_role("administrator")),
 ):
     service = ExamService()
     try:
@@ -110,8 +103,7 @@ def get_exam(
     exam = service.get_exam(db, exam_id)
     if exam is None:
         raise APIError(404, "not_found", "Exam not found.")
-    if not can_manage_exam(current_user, exam):
-        raise APIError(403, "forbidden", "Insufficient permissions.")
+    require_exam_read(db, current_user, exam)
     return ExamRead.model_validate(exam)
 
 
@@ -120,20 +112,20 @@ def update_exam(
     exam_id: str,
     payload: ExamUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(
-        require_role("administrator", "supervisor")
-    ),
+    current_user: User = Depends(require_role("administrator")),
 ):
     service = ExamService()
     exam = service.get_exam(db, exam_id)
     if exam is None:
         raise APIError(404, "not_found", "Exam not found.")
-    if not can_manage_exam(current_user, exam):
-        raise APIError(403, "forbidden", "Insufficient permissions.")
 
     fields = payload.model_dump(exclude_unset=True)
     try:
         updated = service.update_exam(db, exam, **fields)
+    except ExamArchivedError as exc:
+        raise APIError(409, "exam_archived", str(exc))
+    except ExamNotEditableError as exc:
+        raise APIError(409, "exam_not_editable", str(exc))
     except InvalidStatusTransitionError as exc:
         raise APIError(
             409, "invalid_status_transition", str(exc)
@@ -151,19 +143,17 @@ def update_exam(
 def delete_exam(
     exam_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(
-        require_role("administrator", "supervisor")
-    ),
+    current_user: User = Depends(require_role("administrator")),
 ):
     service = ExamService()
     exam = service.get_exam(db, exam_id)
     if exam is None:
         raise APIError(404, "not_found", "Exam not found.")
-    if not can_manage_exam(current_user, exam):
-        raise APIError(403, "forbidden", "Insufficient permissions.")
 
     try:
         service.delete_exam(db, exam)
+    except ExamNotDeletableError as exc:
+        raise APIError(409, "exam_not_deletable", str(exc))
     except ConflictError as exc:
         raise APIError(409, "conflict", str(exc))
     except (IntegrityError, ValueError) as exc:

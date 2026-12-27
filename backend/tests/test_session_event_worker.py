@@ -959,7 +959,7 @@ class Stage83M2ReliabilityTests(WorkerTestCase):
         self.assertEqual(report["dead_letter_failed"], 1)
         self.assertEqual(report["delivery_cancelled_batches"], 1)
         self.assertFalse(report["delivery_thread_alive"])
-        self.assertEqual(report["state"], "failed")
+        self.assertEqual(report["state"], "stopped")
 
     # -- F6 -----------------------------------------------------------
 

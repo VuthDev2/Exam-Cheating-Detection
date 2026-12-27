@@ -73,5 +73,6 @@ class SupervisorReview(Base):
 
     monitoring_session = relationship(
         "MonitoringSession", back_populates="reviews")
-    event = relationship("MonitoringEvent", back_populates="reviews")
+    event = relationship(
+        "MonitoringEvent", back_populates="reviews", viewonly=True)
     reviewer = relationship("User", back_populates="reviews")

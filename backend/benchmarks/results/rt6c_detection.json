@@ -1,0 +1,510 @@
+{
+  "generated_at": "2026-12-22T16:24:03.398984+00:00",
+  "fixture_root": "tests/fixtures/rt6c",
+  "fixture_notes": "Fixtures are deterministic offline images. No approved student-webcam fixture set exists in this repository; these images were synthesized for this phase from generated portraits plus deterministic compositing. Detection results below are measured, not accuracy claims for real webcam input.",
+  "detectors": {
+    "frontal_01": {
+      "file": "tests/fixtures/rt6c/frontal_01.png",
+      "size": {
+        "width": 640,
+        "height": 480
+      },
+      "expected_faces_by_fixture_design": 1,
+      "measured_face_counts": [
+        1
+      ],
+      "face_counts_stable": true,
+      "confidences": [
+        0.9429,
+        0.9429,
+        0.9429,
+        0.9429,
+        0.9429,
+        0.9429,
+        0.9429,
+        0.9429,
+        0.9429,
+        0.9429
+      ],
+      "head_pose_degrees": {
+        "pitch": 17.13,
+        "yaw": 0.003,
+        "roll": 0.567
+      },
+      "gaze_average": {
+        "horizontal": 0.4956,
+        "vertical": 0.3787,
+        "deviation_from_center": 0.0044
+      }
+    },
+    "two_faces_01": {
+      "file": "tests/fixtures/rt6c/two_faces_01.png",
+      "size": {
+        "width": 640,
+        "height": 480
+      },
+      "expected_faces_by_fixture_design": 2,
+      "measured_face_counts": [
+        2
+      ],
+      "face_counts_stable": true,
+      "confidences": [
+        0.9581,
+        0.9569,
+        0.9581,
+        0.9569,
+        0.9581,
+        0.9569,
+        0.9581,
+        0.9569,
+        0.9581,
+        0.9569,
+        0.9581,
+        0.9569,
+        0.9581,
+        0.9569,
+        0.9581,
+        0.9569,
+        0.9581,
+        0.9569,
+        0.9581,
+        0.9569
+      ],
+      "head_pose_degrees": {
+        "pitch": 24.575,
+        "yaw": 14.848,
+        "roll": 1.978
+      },
+      "gaze_average": {
+        "horizontal": 0.5031,
+        "vertical": 0.3716,
+        "deviation_from_center": 0.0031
+      }
+    },
+    "no_face_01": {
+      "file": "tests/fixtures/rt6c/no_face_01.png",
+      "size": {
+        "width": 640,
+        "height": 480
+      },
+      "expected_faces_by_fixture_design": 0,
+      "measured_face_counts": [
+        0
+      ],
+      "face_counts_stable": true,
+      "confidences": [],
+      "head_pose_degrees": null,
+      "gaze_average": null
+    },
+    "head_turned_01": {
+      "file": "tests/fixtures/rt6c/head_turned_01.png",
+      "size": {
+        "width": 640,
+        "height": 480
+      },
+      "expected_faces_by_fixture_design": 1,
+      "measured_face_counts": [
+        1
+      ],
+      "face_counts_stable": true,
+      "confidences": [
+        0.9014,
+        0.9014,
+        0.9014,
+        0.9014,
+        0.9014,
+        0.9014,
+        0.9014,
+        0.9014,
+        0.9014,
+        0.9014
+      ],
+      "head_pose_degrees": {
+        "pitch": 2.857,
+        "yaw": 50.626,
+        "roll": 178.581
+      },
+      "gaze_average": {
+        "horizontal": 0.434,
+        "vertical": 0.4553,
+        "deviation_from_center": 0.066
+      }
+    },
+    "head_turned_20_01": {
+      "file": "tests/fixtures/rt6c/head_turned_20_01.png",
+      "size": {
+        "width": 640,
+        "height": 480
+      },
+      "expected_faces_by_fixture_design": 1,
+      "measured_face_counts": [
+        1
+      ],
+      "face_counts_stable": true,
+      "confidences": [
+        0.9463,
+        0.9463,
+        0.9463,
+        0.9463,
+        0.9463,
+        0.9463,
+        0.9463,
+        0.9463,
+        0.9463,
+        0.9463
+      ],
+      "head_pose_degrees": {
+        "pitch": 4.419,
+        "yaw": -45.132,
+        "roll": -178.548
+      },
+      "gaze_average": {
+        "horizontal": 0.5926,
+        "vertical": 0.4209,
+        "deviation_from_center": 0.0926
+      }
+    },
+    "gaze_away_01": {
+      "file": "tests/fixtures/rt6c/gaze_away_01.png",
+      "size": {
+        "width": 640,
+        "height": 480
+      },
+      "expected_faces_by_fixture_design": 1,
+      "measured_face_counts": [
+        1
+      ],
+      "face_counts_stable": true,
+      "confidences": [
+        0.8934,
+        0.8934,
+        0.8934,
+        0.8934,
+        0.8934,
+        0.8934,
+        0.8934,
+        0.8934,
+        0.8934,
+        0.8934
+      ],
+      "head_pose_degrees": {
+        "pitch": 7.379,
+        "yaw": -40.81,
+        "roll": -178.442
+      },
+      "gaze_average": {
+        "horizontal": 0.6225,
+        "vertical": 0.4216,
+        "deviation_from_center": 0.1225
+      }
+    },
+    "gaze_side_01": {
+      "file": "tests/fixtures/rt6c/gaze_side_01.png",
+      "size": {
+        "width": 640,
+        "height": 480
+      },
+      "expected_faces_by_fixture_design": 1,
+      "measured_face_counts": [
+        1
+      ],
+      "face_counts_stable": true,
+      "confidences": [
+        0.9383,
+        0.9383,
+        0.9383,
+        0.9383,
+        0.9383,
+        0.9383,
+        0.9383,
+        0.9383,
+        0.9383,
+        0.9383
+      ],
+      "head_pose_degrees": {
+        "pitch": 16.369,
+        "yaw": 1.158,
+        "roll": 0.29
+      },
+      "gaze_average": {
+        "horizontal": 0.6339,
+        "vertical": 0.4111,
+        "deviation_from_center": 0.1339
+      }
+    },
+    "gaze_side_native": {
+      "file": "tests/fixtures/rt6c/gaze_side_01.jpg",
+      "size": {
+        "width": 1024,
+        "height": 1024
+      },
+      "expected_faces_by_fixture_design": 1,
+      "measured_face_counts": [
+        1
+      ],
+      "face_counts_stable": true,
+      "confidences": [
+        0.9523,
+        0.9523,
+        0.9523,
+        0.9523,
+        0.9523,
+        0.9523,
+        0.9523,
+        0.9523,
+        0.9523,
+        0.9523
+      ],
+      "head_pose_degrees": {
+        "pitch": 3.515,
+        "yaw": 2.161,
+        "roll": 0.131
+      },
+      "gaze_average": {
+        "horizontal": 0.6496,
+        "vertical": 0.4737,
+        "deviation_from_center": 0.1496
+      }
+    },
+    "frontal_native": {
+      "file": "tests/fixtures/rt6c/frontal_01.jpg",
+      "size": {
+        "width": 1024,
+        "height": 1024
+      },
+      "expected_faces_by_fixture_design": 1,
+      "measured_face_counts": [
+        1
+      ],
+      "face_counts_stable": true,
+      "confidences": [
+        0.963,
+        0.963,
+        0.963,
+        0.963,
+        0.963,
+        0.963,
+        0.963,
+        0.963,
+        0.963,
+        0.963
+      ],
+      "head_pose_degrees": {
+        "pitch": 8.871,
+        "yaw": -0.114,
+        "roll": 0.76
+      },
+      "gaze_average": {
+        "horizontal": 0.5018,
+        "vertical": 0.3803,
+        "deviation_from_center": 0.0018
+      }
+    }
+  },
+  "engine_scenarios": {
+    "calibration_completion": {
+      "frames_run": 35,
+      "samples_after_frame_10": 10,
+      "samples_after_frame_29": 29,
+      "samples_after_frame_30": 0,
+      "calibrated_after_frame_30": true,
+      "calibrated_at_end": true,
+      "state_at_end": "CALIBRATED",
+      "events": []
+    },
+    "no_face_dedup": {
+      "frames_run": 10,
+      "face_counts": [
+        0
+      ],
+      "events_per_frame": [
+        [
+          "NO_FACE_DETECTED"
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "event_count": 1
+    },
+    "multiple_faces_dedup": {
+      "frames_run": 10,
+      "face_counts": [
+        2
+      ],
+      "event_count": 1,
+      "samples_during_multiple_faces": 0
+    },
+    "head_turn_after_calibration": {
+      "calibrated_before_turn": true,
+      "relative_yaw_per_frame": [
+        17.0,
+        25.82,
+        31.1,
+        41.53,
+        50.96,
+        50.58,
+        50.6,
+        50.65,
+        50.64,
+        50.65,
+        50.66,
+        50.65,
+        50.64,
+        50.64,
+        50.65
+      ],
+      "threshold_degrees": 25.0,
+      "events": [
+        "HEAD_ORIENTATION_CHANGE"
+      ],
+      "event_count": 1
+    },
+    "head_turn_before_calibration": {
+      "events": [],
+      "calibrated": false,
+      "samples": 0
+    },
+    "gaze_after_consecutive_frames": {
+      "frame_size": {
+        "width": 1024,
+        "height": 1024
+      },
+      "threshold": 0.15,
+      "required_consecutive_frames": 5,
+      "repeats": [
+        {
+          "deviation_per_frame": [
+            0.1326,
+            0.1578,
+            0.162,
+            0.1604,
+            0.1594,
+            0.1553,
+            0.1525,
+            0.1521
+          ],
+          "events": [
+            "EYE_MOVEMENT"
+          ]
+        },
+        {
+          "deviation_per_frame": [
+            0.1326,
+            0.1578,
+            0.162,
+            0.1604,
+            0.1594,
+            0.1553,
+            0.1525,
+            0.1521
+          ],
+          "events": [
+            "EYE_MOVEMENT"
+          ]
+        },
+        {
+          "deviation_per_frame": [
+            0.1326,
+            0.1578,
+            0.162,
+            0.1604,
+            0.1594,
+            0.1553,
+            0.1525,
+            0.1521
+          ],
+          "events": [
+            "EYE_MOVEMENT"
+          ]
+        }
+      ],
+      "runs_with_event": 3
+    },
+    "gaze_at_640x480": {
+      "deviation_per_frame": [
+        0.1214,
+        0.1339,
+        0.1325,
+        0.1337,
+        0.1342,
+        0.1334,
+        0.1341,
+        0.1342
+      ],
+      "events": []
+    },
+    "dedup_cooldown": {
+      "cooldown_seconds": 5.0,
+      "step_1_no_face_events": [
+        "NO_FACE_DETECTED"
+      ],
+      "step_2_face_reset_events": [],
+      "step_3_no_face_inside_cooldown": [],
+      "step_4_no_face_after_cooldown": [
+        "NO_FACE_DETECTED"
+      ],
+      "total_event_count": 2
+    },
+    "calibration_failure": {
+      "insufficient_samples_error": "Calibration requires 30 valid samples; 1 collected.",
+      "state_after_failure": {
+        "state": "COLLECTING",
+        "samples": 1,
+        "required": 30,
+        "remaining": 29,
+        "calibrated": false
+      }
+    }
+  },
+  "isolation": {
+    "engine_a_calibrated": true,
+    "engine_b_calibrated": false,
+    "engine_b_samples": 0,
+    "engine_b_relative_yaw_after_turn": 0.0,
+    "engine_b_events": [],
+    "engine_a_baseline": {
+      "pitch": 17.170552087987133,
+      "yaw": 0.023900476834300247,
+      "roll": 0.5746133693188462
+    },
+    "engine_b_baseline": null,
+    "shared_detector_objects": false
+  },
+  "failure_handling": {
+    "pose_failure": {
+      "returns_observation": true,
+      "face_count": 1,
+      "head_pose": null,
+      "gaze_present": true,
+      "events": [],
+      "events_on_turned_frame": [],
+      "calibration": {
+        "state": "COLLECTING",
+        "samples": 0,
+        "required": 30,
+        "remaining": 30,
+        "calibrated": false
+      }
+    },
+    "face_failure": {
+      "face_count": null,
+      "head_pose": null,
+      "gaze": null,
+      "events": [],
+      "active_states": []
+    },
+    "gaze_failure": {
+      "face_count": 1,
+      "head_pose_present": true,
+      "gaze": null,
+      "events": []
+    }
+  }
+}

@@ -52,6 +52,7 @@ class MonitoringEngine:
         head_pose_detector=None,
         gaze_detector=None,
         mouth_detector=None,
+        object_detector=None,
         event_logger=None,
         event_sink=None,
         sink_failure_capacity=DEFAULT_SINK_FAILURE_CAPACITY,
@@ -60,7 +61,9 @@ class MonitoringEngine:
         gaze_deviation_threshold=0.15,
         gaze_consecutive_frames=5,
         mouth_openness_threshold=0.5,
-        mouth_consecutive_frames=5
+        mouth_consecutive_frames=5,
+        audio_threshold=0.08,
+        audio_consecutive_frames=3
     ):
         if isinstance(cooldown_seconds, bool) or not isinstance(
             cooldown_seconds, (int, float)
@@ -125,12 +128,35 @@ class MonitoringEngine:
             )
 
         if (
-            isinstance(sink_failure_capacity, bool)
-            or not isinstance(sink_failure_capacity, int)
+            isinstance(sink_failure_capacity, bool) or not isinstance(
+                sink_failure_capacity, int
+            )
             or sink_failure_capacity < 0
         ):
             raise ValueError(
                 "sink_failure_capacity must be a non-negative integer"
+            )
+
+        if (
+            isinstance(audio_threshold, bool)
+            or not isinstance(audio_threshold, numbers.Real)
+        ):
+            raise ValueError("audio_threshold must be a number")
+
+        audio_threshold_value = float(audio_threshold)
+
+        if not math.isfinite(audio_threshold_value) or audio_threshold_value < 0:
+            raise ValueError(
+                "audio_threshold must be zero or a finite number"
+            )
+
+        if (
+            isinstance(audio_consecutive_frames, bool)
+            or not isinstance(audio_consecutive_frames, int)
+            or audio_consecutive_frames < 1
+        ):
+            raise ValueError(
+                "audio_consecutive_frames must be a positive integer"
             )
 
         # Build detectors one by one. If a later constructor fails,
@@ -156,6 +182,9 @@ class MonitoringEngine:
                           "detector.close during engine construction")
             raise
 
+        # Object detection is optional. When no detector is given,
+        # the engine skips it. The online worker injects one.
+        self.object_detector = object_detector
         self.event_logger = event_logger or EventLogger()
         # Optional structured record sink (Stage 8.3-K). The
         # desktop path passes none and behaves as before.
@@ -185,6 +214,9 @@ class MonitoringEngine:
         self.mouth_openness_threshold = mouth_threshold
         self.mouth_consecutive_frames = mouth_consecutive_frames
         self._mouth_open_frames = 0
+        self.audio_threshold = audio_threshold_value
+        self.audio_consecutive_frames = audio_consecutive_frames
+        self._audio_loud_frames = 0
 
         # Calibration must finish before head movement is evaluated.
         self.start_calibration()
@@ -435,6 +467,99 @@ class MonitoringEngine:
         except DETECTOR_RECOVERABLE_ERRORS:
             return None
 
+    def _detect_objects(self, frame):
+        """Return raw object detections, or None if detection fails."""
+        if self.object_detector is None:
+            return None
+        try:
+            return self.object_detector.detect(frame)
+        except DETECTOR_RECOVERABLE_ERRORS:
+            return None
+
+    @staticmethod
+    def _normalize_objects(objects, frame):
+        """Return object boxes as normalized 0..1 rectangles."""
+        if not isinstance(objects, (list, tuple)):
+            return []
+        try:
+            height, width = frame.shape[:2]
+        except Exception:
+            return []
+        if not width or not height:
+            return []
+        result = []
+        for item in objects:
+            if not isinstance(item, dict):
+                continue
+            bbox = item.get("bbox")
+            if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
+                continue
+            x1, y1, x2, y2 = bbox
+            confidence = item.get("confidence")
+            result.append(
+                {
+                    "label": str(item.get("label") or ""),
+                    "prohibited": bool(item.get("prohibited")),
+                    "x": max(0.0, min(1.0, x1 / width)),
+                    "y": max(0.0, min(1.0, y1 / height)),
+                    "width": max(0.0, min(1.0, (x2 - x1) / width)),
+                    "height": max(0.0, min(1.0, (y2 - y1) / height)),
+                    "confidence": (
+                        float(confidence)
+                        if isinstance(confidence, numbers.Real)
+                        and not isinstance(confidence, bool)
+                        else None
+                    ),
+                }
+            )
+        return result
+
+    @staticmethod
+    def _prohibited_labels(objects):
+        labels = []
+        if not isinstance(objects, (list, tuple)):
+            return labels
+        for item in objects:
+            if not isinstance(item, dict) or not item.get("prohibited"):
+                continue
+            label = str(item.get("label") or "").strip()
+            if label and label not in labels:
+                labels.append(label)
+        return labels
+
+    def process_audio(self, level):
+        """Evaluate one microphone loudness sample (0..1).
+
+        A sustained loud signal creates a VOICE_DETECTED event through
+        the same sink and CSV logger as frame events. Returns the list
+        of recorded event types (empty when nothing was written).
+        """
+        if isinstance(level, bool) or not isinstance(level, numbers.Real):
+            return []
+        try:
+            value = float(level)
+        except (OverflowError, TypeError, ValueError):
+            return []
+        if not math.isfinite(value) or value < 0:
+            return []
+        if value > self.audio_threshold:
+            self._audio_loud_frames += 1
+        else:
+            self._audio_loud_frames = 0
+        sustained = (
+            self._audio_loud_frames >= self.audio_consecutive_frames
+        )
+        recorded = []
+        if self._log_if_changed(
+            "VOICE_DETECTED",
+            sustained,
+            "Voice or whispering detected in the student's environment.",
+            confidence=min(1.0, value),
+            face_count=None,
+        ):
+            recorded.append("VOICE_DETECTED")
+        return recorded
+
     @staticmethod
     def _mouth_openness(mouth):
         """Return the mouth openness value, or None if malformed."""
@@ -544,6 +669,40 @@ class MonitoringEngine:
             face_count=face_count
         )
 
+    @staticmethod
+    def _normalize_faces(faces, frame):
+        """Return face boxes as normalized 0..1 rectangles for display."""
+        try:
+            height, width = frame.shape[:2]
+        except Exception:
+            return []
+        if not width or not height:
+            return []
+        boxes = []
+        for face in faces:
+            if not isinstance(face, dict):
+                continue
+            bbox = face.get("bbox")
+            if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
+                continue
+            x1, y1, x2, y2 = bbox
+            confidence = face.get("confidence")
+            boxes.append(
+                {
+                    "x": max(0.0, min(1.0, x1 / width)),
+                    "y": max(0.0, min(1.0, y1 / height)),
+                    "width": max(0.0, min(1.0, (x2 - x1) / width)),
+                    "height": max(0.0, min(1.0, (y2 - y1) / height)),
+                    "confidence": (
+                        float(confidence)
+                        if isinstance(confidence, numbers.Real)
+                        and not isinstance(confidence, bool)
+                        else None
+                    ),
+                }
+            )
+        return boxes
+
     def _update_calibration(self, pose):
         """Collect one sample and finish at the required count."""
         if pose is None:
@@ -575,6 +734,8 @@ class MonitoringEngine:
             # calibration sample, and no change to episode state.
             return {
                 "face_count": None,
+                "faces": None,
+                "objects": None,
                 "head_pose": None,
                 "gaze": None,
                 "mouth": None,
@@ -589,6 +750,7 @@ class MonitoringEngine:
 
         observations = {
             "face_count": face_count,
+            "faces": self._normalize_faces(faces, frame),
             "head_pose": None,
             "gaze": None,
             "mouth": None
@@ -609,6 +771,37 @@ class MonitoringEngine:
             face_count
         ):
             recorded_events.append("MULTIPLE_FACES")
+
+        raw_objects = self._detect_objects(frame)
+        normalized_objects = self._normalize_objects(raw_objects, frame)
+        observations["objects"] = normalized_objects
+        prohibited_labels = self._prohibited_labels(raw_objects)
+        object_confidence = None
+        if prohibited_labels:
+            scores = [
+                float(item["confidence"])
+                for item in (raw_objects or [])
+                if isinstance(item, dict)
+                and item.get("prohibited")
+                and isinstance(item.get("confidence"), numbers.Real)
+                and not isinstance(item.get("confidence"), bool)
+            ]
+            if scores:
+                object_confidence = max(scores)
+        object_description = (
+            "Prohibited object detected: "
+            + ", ".join(prohibited_labels)
+            if prohibited_labels
+            else "No prohibited object detected."
+        )
+        if self._log_event_if_changed(
+            "PROHIBITED_OBJECT",
+            bool(prohibited_labels),
+            object_description,
+            face_count=face_count,
+            confidence=object_confidence,
+        ):
+            recorded_events.append("PROHIBITED_OBJECT")
 
         if face_count == 1:
             pose = self._estimate_head_pose(frame)
@@ -696,3 +889,10 @@ class MonitoringEngine:
         except Exception:
             print("[MONITOR] Cleanup step failed: "
                   "mouth_detector.close")
+
+        if self.object_detector is not None:
+            try:
+                self.object_detector.close()
+            except Exception:
+                print("[MONITOR] Cleanup step failed: "
+                      "object_detector.close")

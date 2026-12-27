@@ -76,6 +76,7 @@ import type {
   ReviewDecision,
   SupervisorReview,
 } from "@/types";
+import type { MonitoringEventReviewFilter } from "@/lib/api";
 
 const REVIEW_DECISION_HINTS: Record<ReviewDecision, string> = {
   no_issue: "The observation does not need follow-up.",
@@ -101,6 +102,8 @@ export function SupervisorEventReview({
   const [eventType, setEventType] = useState<
     MonitoringEventType | undefined
   >();
+  const [reviewFilter, setReviewFilter] =
+    useState<MonitoringEventReviewFilter>("all");
   const [detailEvent, setDetailEvent] = useState<MonitoringEvent | null>(null);
   const [reviewEvent, setReviewEvent] = useState<MonitoringEvent | null>(null);
   const [reviewDecision, setReviewDecision] = useState<
@@ -117,6 +120,8 @@ export function SupervisorEventReview({
   const eventsQuery = useMonitoringEvents(monitoringSessionId, {
     page,
     eventType,
+    reviewStatus: reviewFilter,
+    prioritizeUnreviewed: true,
   });
   const reviewsQuery = useMonitoringReviews(monitoringSessionId);
   const participantMap = useParticipantMap(examSessionId);
@@ -338,9 +343,14 @@ export function SupervisorEventReview({
     (item) => item.id === monitoringSessionId
   );
 
-  const eventEmptyDescription = eventType
-    ? "No events match the selected event type for this monitoring session."
-    : "The backend returned zero events for this monitoring session.";
+  const eventEmptyDescription =
+    reviewFilter === "unreviewed"
+      ? "All events match your filters or every event has a review."
+      : reviewFilter === "reviewed"
+        ? "No reviewed events match the selected filters."
+        : eventType
+          ? "No events match the selected event type for this monitoring session."
+          : "The backend returned zero events for this monitoring session.";
 
   const detailHref = examSessionId
     ? `/supervisor/monitoring/${monitoringSessionId}?exam_session_id=${examSessionId}`
@@ -402,6 +412,7 @@ export function SupervisorEventReview({
                   setMonitoringSessionId(undefined);
                   setPage(1);
                   setEventType(undefined);
+                  setReviewFilter("all");
                   setDetailEvent(null);
                 }}
                 disabled={examSessionOptions.isLoading}
@@ -441,6 +452,7 @@ export function SupervisorEventReview({
                   setMonitoringSessionId(value);
                   setPage(1);
                   setEventType(undefined);
+                  setReviewFilter("all");
                   setDetailEvent(null);
                 }}
                 disabled={!examSessionId || sessionOptions.isLoading}
@@ -579,42 +591,69 @@ export function SupervisorEventReview({
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <CardTitle>Persisted events</CardTitle>
-                                        <CardDescription>
-                  Automated observations in backend order (oldest first).
-                  Open an observation for full details, or choose Review to
-                  record your human assessment.
+                <CardDescription>
+                  Automated observations. Unreviewed events are listed first;
+                  otherwise events stay in backend order (oldest first). Open an
+                  observation for full details, or choose Review to record your
+                  human assessment.
                 </CardDescription>
               </div>
-              <div className="w-full sm:w-56">
-                <Label
-                  htmlFor="event-type-filter"
-                  className="mb-1.5 block text-xs"
-                >
-                  Event type
-                </Label>
-                <Select
-                  value={eventType ?? "all"}
-                  onValueChange={(value) => {
-                    setEventType(
-                      value === "all"
-                        ? undefined
-                        : (value as MonitoringEventType)
-                    );
-                    setPage(1);
-                  }}
-                >
-                  <SelectTrigger id="event-type-filter">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All event types</SelectItem>
-                    {EVENT_TYPES.map((type) => (
-                      <SelectItem key={type} value={type}>
-                        {eventTypeLabel(type)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-end">
+                <div className="w-full sm:w-48">
+                  <Label
+                    htmlFor="event-review-filter"
+                    className="mb-1.5 block text-xs"
+                  >
+                    Review status
+                  </Label>
+                  <Select
+                    value={reviewFilter}
+                    onValueChange={(value) => {
+                      setReviewFilter(value as MonitoringEventReviewFilter);
+                      setPage(1);
+                    }}
+                  >
+                    <SelectTrigger id="event-review-filter">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All events</SelectItem>
+                      <SelectItem value="unreviewed">Unreviewed only</SelectItem>
+                      <SelectItem value="reviewed">Reviewed only</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="w-full sm:w-48">
+                  <Label
+                    htmlFor="event-type-filter"
+                    className="mb-1.5 block text-xs"
+                  >
+                    Event type
+                  </Label>
+                  <Select
+                    value={eventType ?? "all"}
+                    onValueChange={(value) => {
+                      setEventType(
+                        value === "all"
+                          ? undefined
+                          : (value as MonitoringEventType)
+                      );
+                      setPage(1);
+                    }}
+                  >
+                    <SelectTrigger id="event-type-filter">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All event types</SelectItem>
+                      {EVENT_TYPES.map((type) => (
+                        <SelectItem key={type} value={type}>
+                          {eventTypeLabel(type)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </CardHeader>
             <CardContent className="px-0 pb-0">

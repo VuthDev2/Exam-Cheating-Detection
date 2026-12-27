@@ -1,12 +1,17 @@
 """Exam and exam-session service (Stage 8.4-F)."""
 
-from sqlalchemy import func, select
+from datetime import datetime, timezone
+
+from sqlalchemy import exists, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api.models.exam import Exam
+from api.models.exam_attempt import ExamAttempt
 from api.models.exam_session import ExamSession
+from api.models.exam_session_supervisor import ExamSessionSupervisor
 from api.models.participant import Participant
+from api.models.monitoring_session import MonitoringSession
 
 
 class ExamNotFoundError(ValueError):
@@ -23,6 +28,45 @@ class ConflictError(ValueError):
 
 class InvalidStatusTransitionError(ValueError):
     """Raised when a status change is not allowed."""
+
+
+class ExamNotPublishedError(ValueError):
+    """Raised when a draft exam is used for student participation or scheduling."""
+
+
+class ExamArchivedError(ValueError):
+    """Raised when an archived exam is modified or scheduled."""
+
+
+class ExamNotEditableError(ValueError):
+    """Raised when a published exam's details are edited."""
+
+
+class ExamNotDeletableError(ValueError):
+    """Raised when an exam is not in a deletable lifecycle state."""
+
+
+class SessionNotEditableError(ValueError):
+    """Raised when a non-scheduled session's schedule is edited."""
+
+
+class SessionNotRunningError(ValueError):
+    """Raised when a session is not running for a student action."""
+
+
+class SessionTerminalError(ValueError):
+    """Raised when a terminal session blocks a student action."""
+
+class SessionNotEditableError(ValueError):
+    """Raised when a non-scheduled session cannot be edited."""
+
+
+class SessionNotRunningError(ValueError):
+    """Raised when a session is not running for a student action."""
+
+
+class SessionTerminalError(ValueError):
+    """Raised when a terminal session blocks a student action."""
 
 
 # Explicit, conservative transition rules. Terminal states do not
@@ -43,6 +87,27 @@ EXAM_SESSION_STATUS_TRANSITIONS = {
 
 class ExamService:
     """Database operations for exams and exam sessions."""
+
+    def _expire_active_attempts(
+        self, session: Session, exam_session_id: str, now
+    ) -> None:
+        """Expire in-progress attempts when the session becomes terminal.
+
+        Expired attempts keep ``submitted_at = NULL`` and are never marked
+        submitted, so the submitted/expired distinction is preserved.
+        """
+        attempts = session.scalars(
+            select(ExamAttempt)
+            .where(
+                ExamAttempt.exam_session_id == exam_session_id,
+                ExamAttempt.status == "in_progress",
+            )
+            .with_for_update()
+        ).all()
+        for attempt in attempts:
+            attempt.status = "expired"
+            attempt.submitted_at = None
+        session.flush()
 
     def create_exam(
         self,
@@ -66,13 +131,15 @@ class ExamService:
             )
         if status not in ("draft", "published", "archived"):
             raise ValueError("status is invalid")
+        if status != "draft":
+            raise ValueError("Exams must be created as draft.")
         exam = Exam(
             title=title,
             description=description,
             scheduled_start=scheduled_start,
             scheduled_end=scheduled_end,
             duration_minutes=duration_minutes,
-            status=status,
+            status="draft",
             created_by=created_by,
         )
         session.add(exam)
@@ -89,7 +156,7 @@ class ExamService:
         limit: int,
         offset: int,
         status: str | None = None,
-        created_by: str | None = None,
+        assigned_supervisor_id: str | None = None,
     ) -> tuple[list[Exam], int]:
         statement = select(Exam)
         count_statement = select(func.count()).select_from(Exam)
@@ -98,11 +165,23 @@ class ExamService:
                 raise ValueError("status is invalid")
             statement = statement.where(Exam.status == status)
             count_statement = count_statement.where(Exam.status == status)
-        if created_by is not None:
-            statement = statement.where(Exam.created_by == created_by)
-            count_statement = count_statement.where(
-                Exam.created_by == created_by
+        if assigned_supervisor_id is not None:
+            scope = exists(
+                select(ExamSession.id)
+                .join(
+                    ExamSessionSupervisor,
+                    ExamSessionSupervisor.exam_session_id
+                    == ExamSession.id,
+                )
+                .where(
+                    ExamSession.exam_id == Exam.id,
+                    ExamSessionSupervisor.supervisor_id
+                    == assigned_supervisor_id,
+                    ExamSessionSupervisor.unassigned_at.is_(None),
+                )
             )
+            statement = statement.where(scope)
+            count_statement = count_statement.where(scope)
         total = int(session.scalar(count_statement) or 0)
         statement = (
             statement.order_by(Exam.created_at.asc(), Exam.id.asc())
@@ -114,6 +193,17 @@ class ExamService:
     def update_exam(
         self, session: Session, exam: Exam, **fields
     ) -> Exam:
+        # Re-read the row with a lock so concurrent publish/archive requests
+        # cannot overwrite a committed state using a stale exam object.
+        locked_exam = session.get(
+            Exam,
+            exam.id,
+            populate_existing=True,
+            with_for_update=True,
+        )
+        if locked_exam is None:
+            raise ExamNotFoundError("Exam not found.")
+        exam = locked_exam
         allowed = {
             "title",
             "description",
@@ -123,6 +213,25 @@ class ExamService:
             "status",
         }
         nullable = {"description", "scheduled_start", "scheduled_end"}
+        if exam.status == "archived":
+            mutation_keys = [key for key in fields if key != "status"]
+            requested_status = fields.get("status")
+            if mutation_keys or (
+                requested_status is not None
+                and requested_status != "archived"
+            ):
+                raise ExamArchivedError(
+                    "Archived exams are read-only and cannot be changed "
+                    "or moved to another status."
+                )
+            return exam
+        if exam.status == "published":
+            mutation_keys = [key for key in fields if key != "status"]
+            if mutation_keys:
+                raise ExamNotEditableError(
+                    "Published exams are read-only and cannot be changed. "
+                    "Archive the exam first."
+                )
         if "status" in fields and fields["status"] is not None:
             new_status = fields["status"]
             allowed_statuses = EXAM_STATUS_TRANSITIONS.get(
@@ -143,6 +252,17 @@ class ExamService:
             raise ValueError(
                 "scheduled_end must be after scheduled_start"
             )
+        if fields.get("status") == "published":
+            title = fields.get("title", exam.title)
+            duration = fields.get("duration_minutes", exam.duration_minutes)
+            if not isinstance(title, str) or not title.strip():
+                raise ValueError(
+                    "Exam title is required before publishing."
+                )
+            if duration is None or int(duration) <= 0:
+                raise ValueError(
+                    "Duration must be positive before publishing."
+                )
         for key, value in fields.items():
             if key not in allowed:
                 continue
@@ -153,6 +273,20 @@ class ExamService:
         return exam
 
     def delete_exam(self, session: Session, exam: Exam) -> None:
+        locked_exam = session.get(
+            Exam,
+            exam.id,
+            populate_existing=True,
+            with_for_update=True,
+        )
+        if locked_exam is None:
+            raise ExamNotFoundError("Exam not found.")
+        exam = locked_exam
+        if exam.status in ("published", "archived"):
+            raise ExamNotDeletableError(
+                "Only draft exams without sessions can be deleted. "
+                "Archive published exams instead."
+            )
         session_count = session.scalar(
             select(func.count())
             .select_from(ExamSession)
@@ -172,43 +306,32 @@ class ExamService:
         exam_id: str,
         scheduled_start,
         scheduled_end,
-        status: str,
-        started_at,
-        ended_at,
     ) -> ExamSession:
         if scheduled_end <= scheduled_start:
             raise ValueError(
                 "scheduled_end must be after scheduled_start"
             )
-        if status not in (
-            "scheduled",
-            "running",
-            "finished",
-            "cancelled",
-        ):
-            raise ValueError("status is invalid")
-        if (
-            started_at is not None
-            and ended_at is not None
-            and ended_at < started_at
-        ):
-            raise ValueError(
-                "ended_at must be after started_at"
-            )
-        exam = session.get(Exam, exam_id)
+        exam = session.get(
+            Exam,
+            exam_id,
+            populate_existing=True,
+            with_for_update=True,
+        )
         if exam is None:
             raise ExamNotFoundError("Exam not found.")
+        if exam.status == "draft":
+            raise ExamNotPublishedError(
+                "Cannot create sessions for a draft exam."
+            )
         if exam.status == "archived":
-            raise ConflictError(
+            raise ExamArchivedError(
                 "Cannot create sessions for an archived exam."
             )
         exam_session = ExamSession(
             exam_id=exam_id,
             scheduled_start=scheduled_start,
             scheduled_end=scheduled_end,
-            status=status,
-            started_at=started_at,
-            ended_at=ended_at,
+            status="scheduled",
         )
         session.add(exam_session)
         session.flush()
@@ -227,7 +350,7 @@ class ExamService:
         offset: int,
         exam_id: str | None = None,
         status: str | None = None,
-        created_by: str | None = None,
+        assigned_supervisor_id: str | None = None,
     ) -> tuple[list[ExamSession], int]:
         statement = select(ExamSession)
         count_statement = select(func.count()).select_from(
@@ -252,13 +375,18 @@ class ExamService:
             count_statement = count_statement.where(
                 ExamSession.status == status
             )
-        if created_by is not None:
-            statement = statement.join(Exam).where(
-                Exam.created_by == created_by
+        if assigned_supervisor_id is not None:
+            scope = exists(
+                select(ExamSessionSupervisor.id).where(
+                    ExamSessionSupervisor.exam_session_id
+                    == ExamSession.id,
+                    ExamSessionSupervisor.supervisor_id
+                    == assigned_supervisor_id,
+                    ExamSessionSupervisor.unassigned_at.is_(None),
+                )
             )
-            count_statement = count_statement.join(Exam).where(
-                Exam.created_by == created_by
-            )
+            statement = statement.where(scope)
+            count_statement = count_statement.where(scope)
         total = int(session.scalar(count_statement) or 0)
         statement = (
             statement.order_by(
@@ -273,17 +401,85 @@ class ExamService:
     def update_exam_session(
         self, session: Session, exam_session: ExamSession, **fields
     ) -> ExamSession:
-        nullable = {"started_at", "ended_at"}
+        locked = session.get(
+            ExamSession,
+            exam_session.id,
+            populate_existing=True,
+            with_for_update=True,
+        )
+        if locked is None:
+            raise ExamSessionNotFoundError("Exam session not found.")
+        exam_session = locked
+
+        # Status changes go through the same lifecycle rules as the
+        # explicit action endpoints, so PATCH cannot bypass validation.
         if "status" in fields and fields["status"] is not None:
             new_status = fields["status"]
-            allowed_statuses = EXAM_SESSION_STATUS_TRANSITIONS.get(
+            if new_status not in EXAM_SESSION_STATUS_TRANSITIONS.get(
                 exam_session.status, set()
-            )
-            if new_status not in allowed_statuses:
+            ):
                 raise InvalidStatusTransitionError(
                     f"Cannot change exam session status from "
                     f"{exam_session.status} to {new_status}."
                 )
+            if new_status != exam_session.status:
+                exam = session.get(Exam, exam_session.exam_id)
+                if (
+                    new_status == "running"
+                    and exam is not None
+                    and exam.status == "draft"
+                ):
+                    raise ExamNotPublishedError(
+                        "Cannot start a session for a draft exam."
+                    )
+                if new_status == "running":
+                    exam_session.status = "running"
+                    if exam_session.started_at is None:
+                        exam_session.started_at = datetime.now(timezone.utc)
+                elif new_status == "finished":
+                    if exam_session.status != "running":
+                        raise InvalidStatusTransitionError(
+                            f"Cannot change exam session status from "
+                            f"{exam_session.status} to finished."
+                        )
+                    now = datetime.now(timezone.utc)
+                    exam_session.status = "finished"
+                    if exam_session.ended_at is None:
+                        exam_session.ended_at = now
+                    self._expire_active_attempts(
+                        session, exam_session.id, now
+                    )
+                elif new_status == "cancelled":
+                    if exam_session.status == "finished":
+                        raise InvalidStatusTransitionError(
+                            f"Cannot change exam session status from "
+                            f"{exam_session.status} to cancelled."
+                        )
+                    now = datetime.now(timezone.utc)
+                    exam_session.status = "cancelled"
+                    if exam_session.ended_at is None:
+                        exam_session.ended_at = now
+                    self._expire_active_attempts(
+                        session, exam_session.id, now
+                    )
+                elif new_status == "scheduled":
+                    if exam_session.status != "scheduled":
+                        raise InvalidStatusTransitionError(
+                            f"Cannot change exam session status from "
+                            f"{exam_session.status} to scheduled."
+                        )
+                else:
+                    raise ValueError("status is invalid")
+
+        if exam_session.status != "scheduled":
+            if any(
+                fields.get(key) is not None
+                for key in ("scheduled_start", "scheduled_end")
+            ):
+                raise SessionNotEditableError(
+                    "Only scheduled sessions can be rescheduled."
+                )
+
         new_start = fields.get(
             "scheduled_start", exam_session.scheduled_start
         )
@@ -294,38 +490,167 @@ class ExamService:
             raise ValueError(
                 "scheduled_end must be after scheduled_start"
             )
-        new_started = fields.get("started_at", exam_session.started_at)
-        new_ended = fields.get("ended_at", exam_session.ended_at)
-        if (
-            new_started is not None
-            and new_ended is not None
-            and new_ended < new_started
-        ):
-            raise ValueError(
-                "ended_at must be after started_at"
-            )
         for key, value in fields.items():
-            if key in {
-                "scheduled_start",
-                "scheduled_end",
-                "status",
-                "started_at",
-                "ended_at",
-            }:
-                if value is None and key not in nullable and key not in (
-                    "scheduled_start",
-                    "scheduled_end",
-                ):
-                    # scheduled fields are required; None means no change.
-                    continue
-                if value is None and key in (
-                    "scheduled_start",
-                    "scheduled_end",
-                ):
+            if key in ("scheduled_start", "scheduled_end"):
+                if value is None:
                     continue
                 setattr(exam_session, key, value)
         session.flush()
         return exam_session
+
+    def start_exam_session(
+        self, session: Session, exam_session: ExamSession
+    ) -> tuple[ExamSession, bool]:
+        locked = session.get(
+            ExamSession,
+            exam_session.id,
+            populate_existing=True,
+            with_for_update=True,
+        )
+        if locked is None:
+            raise ExamSessionNotFoundError("Exam session not found.")
+        exam = session.get(Exam, locked.exam_id)
+        if exam is not None and exam.status == "draft":
+            raise ExamNotPublishedError(
+                "Cannot start a session for a draft exam."
+            )
+        if locked.status == "running":
+            return locked, False
+        if locked.status in ("finished", "cancelled"):
+            raise InvalidStatusTransitionError(
+                f"Cannot change exam session status from "
+                f"{locked.status} to running."
+            )
+        if locked.status != "scheduled":
+            raise InvalidStatusTransitionError(
+                f"Cannot change exam session status from "
+                f"{locked.status} to running."
+            )
+        locked.status = "running"
+        if locked.started_at is None:
+            locked.started_at = datetime.now(timezone.utc)
+        session.flush()
+        return locked, True
+
+    def finish_exam_session(
+        self, session: Session, exam_session: ExamSession
+    ) -> tuple[ExamSession, bool]:
+        locked = session.get(
+            ExamSession,
+            exam_session.id,
+            populate_existing=True,
+            with_for_update=True,
+        )
+        if locked is None:
+            raise ExamSessionNotFoundError("Exam session not found.")
+        if locked.status == "finished":
+            return locked, False
+        if locked.status != "running":
+            raise InvalidStatusTransitionError(
+                f"Cannot change exam session status from "
+                f"{locked.status} to finished."
+            )
+        now = datetime.now(timezone.utc)
+        locked.status = "finished"
+        if locked.ended_at is None:
+            locked.ended_at = now
+        self._expire_active_attempts(session, locked.id, now)
+        session.flush()
+        return locked, True
+
+    def finish_expired_exam_sessions(
+        self,
+        session: Session,
+        *,
+        now: datetime | None = None,
+    ) -> list[str]:
+        """Finish running sessions whose scheduled_end has passed.
+
+        Also submits joined participants and ends their monitoring
+        sessions. Returns the list of finished exam session ids.
+        """
+        if now is None:
+            now = datetime.now(timezone.utc)
+        statement = select(ExamSession).where(
+            ExamSession.status == "running",
+            ExamSession.scheduled_end.is_not(None),
+            ExamSession.scheduled_end <= now,
+        )
+        expired = list(session.scalars(statement).all())
+        finished_ids: list[str] = []
+        for exam_session in expired:
+            locked = session.get(
+                ExamSession,
+                exam_session.id,
+                populate_existing=True,
+                with_for_update=True,
+            )
+            if locked is None or locked.status != "running":
+                continue
+            if locked.scheduled_end is None or locked.scheduled_end > now:
+                continue
+            locked.status = "finished"
+            if locked.ended_at is None:
+                locked.ended_at = now
+
+            participants = session.scalars(
+                select(Participant).where(
+                    Participant.exam_session_id == locked.id
+                )
+            ).all()
+            for participant in participants:
+                if participant.join_status == "joined":
+                    participant.join_status = "submitted"
+                    participant.submitted_at = now
+
+            monitoring_sessions = session.scalars(
+                select(MonitoringSession).where(
+                    MonitoringSession.participant_id.in_(
+                        [p.id for p in participants]
+                    )
+                )
+            ).all()
+            for monitoring_session in monitoring_sessions:
+                if monitoring_session.status != "ended":
+                    monitoring_session.status = "ended"
+                    if monitoring_session.ended_at is None:
+                        monitoring_session.ended_at = now
+
+            self._expire_active_attempts(session, locked.id, now)
+            session.flush()
+            finished_ids.append(locked.id)
+        return finished_ids
+
+    def cancel_exam_session(
+        self, session: Session, exam_session: ExamSession
+    ) -> tuple[ExamSession, bool]:
+        locked = session.get(
+            ExamSession,
+            exam_session.id,
+            populate_existing=True,
+            with_for_update=True,
+        )
+        if locked is None:
+            raise ExamSessionNotFoundError("Exam session not found.")
+        if locked.status == "cancelled":
+            return locked, False
+        if locked.status == "finished":
+            raise InvalidStatusTransitionError(
+                f"Cannot change exam session status from "
+                f"{locked.status} to cancelled."
+            )
+        if locked.status not in ("scheduled", "running"):
+            raise InvalidStatusTransitionError(
+                f"Cannot change exam session status from "
+                f"{locked.status} to cancelled."
+            )
+        now = datetime.now(timezone.utc)
+        locked.status = "cancelled"
+        if locked.ended_at is None:
+            locked.ended_at = now
+        self._expire_active_attempts(session, locked.id, now)
+        session.flush()
+        return locked, True
 
     def delete_exam_session(
         self, session: Session, exam_session: ExamSession

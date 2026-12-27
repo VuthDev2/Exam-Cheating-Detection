@@ -29,16 +29,67 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+const SESSION_STORAGE_KEY = "kit-exam.auth-session";
+
+interface StoredSession {
+  token: string;
+  expiresAt: number;
+}
+
+function readStoredSession(): StoredSession | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredSession>;
+    if (typeof parsed.token !== "string" || !parsed.token) return null;
+    if (
+      typeof parsed.expiresAt !== "number" ||
+      parsed.expiresAt <= Date.now()
+    ) {
+      window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+    return { token: parsed.token, expiresAt: parsed.expiresAt };
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredSession(session: StoredSession) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify(session)
+    );
+  } catch {
+    // Storage can be unavailable; the session still lives in memory.
+  }
+}
+
+function clearStoredSession() {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore unavailable storage.
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useContext(QueryClientContext);
   const [user, setUser] = useState<User | null>(null);
-  const [status, setStatus] = useState<AuthStatus>("unauthenticated");
+  const [status, setStatus] = useState<AuthStatus>(() =>
+    readStoredSession() ? "authenticating" : "unauthenticated"
+  );
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const logoutPromiseRef = useRef<Promise<void> | null>(null);
 
   const clearSession = useCallback(
     (nextStatus: AuthStatus) => {
       setAccessToken(null);
+      clearStoredSession();
       setUser(null);
       setExpiresAt(null);
       setStatus(nextStatus);
@@ -47,6 +98,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
     [queryClient]
   );
+
+  // Restore a saved browser-tab session after a page reload.
+  useEffect(() => {
+    const stored = readStoredSession();
+    if (!stored) return;
+    let cancelled = false;
+    setAccessToken(stored.token);
+    void (async () => {
+      try {
+        const profile = await authApi.me();
+        if (cancelled) return;
+        setUser(profile);
+        setExpiresAt(stored.expiresAt);
+        setStatus("authenticated");
+      } catch {
+        if (cancelled) return;
+        setAccessToken(null);
+        clearStoredSession();
+        setUser(null);
+        setExpiresAt(null);
+        setStatus("unauthenticated");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Any authenticated request that receives HTTP 401 ends the session.
   useEffect(() => {
@@ -70,8 +148,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const result = await authApi.login(payload);
       setAccessToken(result.access_token);
       const profile = result.user ?? (await authApi.me());
+      const expiry = Date.now() + result.expires_in * 1000;
+      writeStoredSession({ token: result.access_token, expiresAt: expiry });
       setUser(profile);
-      setExpiresAt(Date.now() + result.expires_in * 1000);
+      setExpiresAt(expiry);
       setStatus("authenticated");
       return profile;
     } catch (error) {
@@ -121,6 +201,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useOptionalAuth() {
+  return useContext(AuthContext);
 }
 
 export function useAuth() {

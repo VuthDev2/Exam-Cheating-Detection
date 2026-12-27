@@ -5,10 +5,13 @@ register workers, start monitoring engines, or touch HTTP. Callers
 own transactions.
 """
 
+from datetime import datetime, timezone
+
 from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from api.models.exam import Exam
 from api.models.exam_session import ExamSession
 from api.models.monitoring_session import MonitoringSession
 from api.models.participant import Participant
@@ -43,8 +46,10 @@ MONITORING_STATUS_TRANSITIONS = {
         "disconnected"
     },
     "monitoring": {"monitoring", "disconnected", "failed", "ended"},
-    "disconnected": {"disconnected", "monitoring", "failed", "ended"},
-    "failed": {"failed", "ended"},
+    "disconnected": {
+        "disconnected", "connecting", "monitoring", "failed", "ended"
+    },
+    "failed": {"failed", "ended", "connecting"},
     "ended": {"ended"},
 }
 
@@ -130,7 +135,15 @@ class MonitoringSessionService:
         base = (
             select(MonitoringSession)
             .join(Participant)
-            .where(Participant.student_id == student_id)
+            .join(
+                ExamSession,
+                Participant.exam_session_id == ExamSession.id,
+            )
+            .join(Exam, ExamSession.exam_id == Exam.id)
+            .where(
+                Participant.student_id == student_id,
+                Exam.status != "draft",
+            )
         )
         total = session.scalar(
             select(func.count()).select_from(base.subquery())
@@ -243,13 +256,15 @@ class MonitoringSessionService:
         *,
         worker_instance_id: str,
     ) -> int:
-        """Bind a new worker to a pending monitoring session.
+        """Bind a new worker to a pending or disconnected session.
 
-        Returns the new worker generation. The status changes from
-        pending to connecting. Raises InvalidStatusTransitionError
-        when the session is not pending.
+        Returns the new worker generation. The status changes to
+        connecting. Raises InvalidStatusTransitionError when the
+        session cannot accept a new worker.
         """
-        if monitoring_session.status != "pending":
+        if monitoring_session.status not in (
+            "pending", "disconnected", "failed"
+        ):
             raise InvalidStatusTransitionError(
                 f"Cannot bind a worker while monitoring session "
                 f"status is {monitoring_session.status}."
@@ -259,6 +274,9 @@ class MonitoringSessionService:
             int(monitoring_session.worker_generation or 0) + 1
         )
         monitoring_session.status = "connecting"
+        monitoring_session.calibration_status = "not_started"
+        if monitoring_session.started_at is None:
+            monitoring_session.started_at = datetime.now(timezone.utc)
         session.flush()
         return int(monitoring_session.worker_generation)
 
@@ -302,6 +320,8 @@ class MonitoringSessionService:
             monitoring_session.started_at = started_at
         if ended_at is not None:
             monitoring_session.ended_at = ended_at
+        if status == "ended" and monitoring_session.ended_at is None:
+            monitoring_session.ended_at = datetime.now(timezone.utc)
         if connection_id is not None:
             monitoring_session.connection_id = connection_id
         session.flush()
@@ -315,10 +335,12 @@ class MonitoringSessionService:
 
 
 def reconcile_stale_monitoring_sessions(session_factory, registry=None):
-    """Mark active sessions without a live worker as disconnected.
+    """Mark active sessions without a live worker as disconnected or ended.
 
     This is intended for application startup after an unexpected
-    process termination. It does not reconstruct workers.
+    process termination. It does not reconstruct workers. Sessions
+    whose exam session is already terminal become ``ended``; other
+    stale sessions become ``disconnected`` so the student can retry.
     """
     stale_statuses = ("connecting", "calibrating", "monitoring")
     session = session_factory()
@@ -330,9 +352,21 @@ def reconcile_stale_monitoring_sessions(session_factory, registry=None):
         ).all()
         identified = len(rows)
         disconnected = 0
+        ended = 0
         for row in rows:
             if registry is not None and registry.get(row.id) is not None:
                 continue
+            participant = session.get(Participant, row.participant_id)
+            exam_session = (
+                session.get(ExamSession, participant.exam_session_id)
+                if participant is not None
+                else None
+            )
+            terminal = (
+                exam_session is not None
+                and exam_session.status in ("finished", "cancelled")
+            )
+            target_status = "ended" if terminal else "disconnected"
             result = session.execute(
                 update(MonitoringSession)
                 .where(MonitoringSession.id == row.id)
@@ -347,14 +381,18 @@ def reconcile_stale_monitoring_sessions(session_factory, registry=None):
                     MonitoringSession.worker_generation
                     == row.worker_generation
                 )
-                .values(status="disconnected")
+                .values(status=target_status)
             )
             if result.rowcount == 1:
-                disconnected += 1
+                if target_status == "ended":
+                    ended += 1
+                else:
+                    disconnected += 1
         session.commit()
         return {
             "identified": identified,
             "disconnected": disconnected,
+            "ended": ended,
         }
     except Exception:
         session.rollback()

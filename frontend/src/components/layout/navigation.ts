@@ -52,6 +52,7 @@ export const NAV_GROUPS: Record<Role, NavGroup[]> = {
           href: "/admin/exam-sessions",
           icon: CalendarClock,
         },
+        { label: "Results", href: "/admin/results", icon: ClipboardList },
       ],
     },
     {
@@ -120,6 +121,7 @@ export const NAV_GROUPS: Record<Role, NavGroup[]> = {
           icon: CalendarClock,
         },
         { label: "History", href: "/student/history", icon: History },
+        { label: "My results", href: "/student/results", icon: ClipboardList },
       ],
     },
     {
@@ -177,6 +179,14 @@ const ROUTE_BREADCRUMBS: Record<Role, RouteDefinition[]> = {
       ],
     },
     { pattern: "/admin/events", crumbs: [{ label: "Event review" }] },
+    { pattern: "/admin/results", crumbs: [{ label: "Results" }] },
+    {
+      pattern: "/admin/grading/:attemptId",
+      crumbs: [
+        { label: "Results", href: "/admin/results" },
+        { label: "Manual grading" },
+      ],
+    },
   ],
   supervisor: [
     { pattern: "/supervisor/dashboard", crumbs: [{ label: "Dashboard" }] },
@@ -228,6 +238,7 @@ const ROUTE_BREADCRUMBS: Record<Role, RouteDefinition[]> = {
   ],
   student: [
     { pattern: "/student/dashboard", crumbs: [{ label: "Dashboard" }] },
+    { pattern: "/student/results", crumbs: [{ label: "My results" }] },
     { pattern: "/student/exams", crumbs: [{ label: "My exams" }] },
     {
       pattern: "/student/exams/:sessionId",

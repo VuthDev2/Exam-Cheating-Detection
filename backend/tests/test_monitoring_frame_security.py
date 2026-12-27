@@ -9,6 +9,7 @@ from PIL import Image
 
 from tests.api_integration_support import (
     ApiIntegrationTestBase,
+    seed_supervisor_assignment,
     seed_user,
 )
 
@@ -31,6 +32,10 @@ class MonitoringFrameSecurityTests(ApiIntegrationTestBase, unittest.TestCase):
     def setUp(self):
         super().setUp()
         self.session = self.session_factory()
+        self.admin = seed_user(
+            self.session, email="admin@example.com", password="password123",
+            role="administrator",
+        )
         self.supervisor = seed_user(
             self.session, email="sup@example.com", password="password123",
             role="supervisor",
@@ -45,7 +50,7 @@ class MonitoringFrameSecurityTests(ApiIntegrationTestBase, unittest.TestCase):
         )
         self.session.close()
 
-        self.login("sup@example.com", "password123")
+        self.login("admin@example.com", "password123")
         response = self.client.post(
             "/api/v1/exams",
             json={
@@ -54,10 +59,16 @@ class MonitoringFrameSecurityTests(ApiIntegrationTestBase, unittest.TestCase):
                 "scheduled_start": None,
                 "scheduled_end": None,
                 "duration_minutes": 30,
-                "status": "published",
+                "status": "draft",
             },
         )
+        self.assertEqual(response.status_code, 201, response.text)
         self.exam_id = response.json()["id"]
+        publish = self.client.patch(
+            f"/api/v1/exams/{self.exam_id}",
+            json={"status": "published"},
+        )
+        self.assertEqual(publish.status_code, 200, publish.text)
 
         response = self.client.post(
             "/api/v1/exam-sessions",
@@ -65,15 +76,27 @@ class MonitoringFrameSecurityTests(ApiIntegrationTestBase, unittest.TestCase):
                 "exam_id": self.exam_id,
                 "scheduled_start": "2025-01-01T00:00:00Z",
                 "scheduled_end": "2027-12-31T23:59:59Z",
-                "status": "running",
             },
         )
         self.exam_session_id = response.json()["id"]
+        fixture = self.session_factory()
+        seed_supervisor_assignment(
+            fixture,
+            exam_session_id=self.exam_session_id,
+            supervisor_id=self.supervisor.id,
+        )
+        fixture.close()
 
         self.client.post(
             f"/api/v1/exam-sessions/{self.exam_session_id}/participants",
             json={"student_id": self.student.id},
         )
+
+        self.login("admin@example.com", "password123")
+        start = self.client.post(
+            f"/api/v1/exam-sessions/{self.exam_session_id}/start"
+        )
+        self.assertEqual(start.status_code, 200, start.text)
 
         self.login("stu@example.com", "password123")
         self.client.post(

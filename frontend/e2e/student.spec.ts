@@ -59,8 +59,12 @@ test.describe.serial("Student A authentication and access", () => {
   test("shows only Student A assigned sessions", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "studentA");
     await navTo(page, "My exams");
-    await expect(page.getByText(manifest.sessionAId.slice(0, 8)).first()).toBeVisible();
-    await expect(page.getByText(manifest.sessionBId.slice(0, 8))).not.toBeVisible();
+    await expect(
+      page.locator(`a[href="/student/exams/${manifest.sessionAId}"]`).first()
+    ).toBeVisible();
+    await expect(
+      page.locator(`a[href="/student/exams/${manifest.sessionBId}"]`)
+    ).not.toBeVisible();
   });
 
   test("opens Student A session detail", async ({ page, loginAsRole }) => {
@@ -68,7 +72,9 @@ test.describe.serial("Student A authentication and access", () => {
     await navTo(page, "My exams");
     await page.locator(`a[href="/student/exams/${manifest.sessionAId}"]`).first().click();
     await expect(page).toHaveURL(new RegExp(`/student/exams/${manifest.sessionAId}$`));
-    await expect(page.getByRole("heading", { name: new RegExp(manifest.sessionAId.slice(0, 8)) })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /E2E Exam A/ })
+    ).toBeVisible();
   });
 
   test("Student A cannot access Student B session directly", async ({ request, credentials }) => {
@@ -83,10 +89,11 @@ test.describe.serial("Student A authentication and access", () => {
 
 test.describe.serial("Student B disposable session setup", () => {
   test("creates an eligible session for Student B", async ({ request, credentials }) => {
-    const supervisorToken = await apiLogin(
+    // UX-2D: only administrators create, staff, and start exam sessions.
+    const adminToken = await apiLogin(
       request,
-      credentials.supervisorB.email,
-      credentials.supervisorB.password
+      credentials.admin.email,
+      credentials.admin.password
     );
     const studentToken = await apiLogin(
       request,
@@ -99,9 +106,8 @@ test.describe.serial("Student B disposable session setup", () => {
         exam_id: manifest.examBId,
         scheduled_start: new Date(now - 30 * 60 * 1000).toISOString(),
         scheduled_end: new Date(now + 2 * 60 * 60 * 1000).toISOString(),
-        status: "scheduled",
       },
-      headers: authHeaders(supervisorToken),
+      headers: authHeaders(adminToken),
     });
     if (!sessionRes.ok()) {
       throw new Error(`session create failed: ${sessionRes.status()} ${await sessionRes.text()}`);
@@ -114,11 +120,23 @@ test.describe.serial("Student B disposable session setup", () => {
       `http://127.0.0.1:8000/api/v1/exam-sessions/${disposableSessionId}/participants`,
       {
         data: { student_id: manifest.studentBUserId },
-        headers: authHeaders(supervisorToken),
+        headers: authHeaders(adminToken),
       }
     );
     if (!assignRes.ok()) {
       throw new Error(`assign failed: ${assignRes.status()} ${await assignRes.text()}`);
+    }
+    // Join is allowed only while the session is running.
+    const startRes = await request.post(
+      `http://127.0.0.1:8000/api/v1/exam-sessions/${disposableSessionId}/start`,
+      { headers: authHeaders(adminToken) }
+    );
+    if (!startRes.ok()) {
+      throw new Error(`start failed: ${startRes.status()} ${await startRes.text()}`);
+    }
+    const started = await startRes.json();
+    if (started.status !== "running") {
+      throw new Error(`session did not start: ${started.status}`);
     }
     // ensure student B can see it (sanity)
     const myRes = await request.get("http://127.0.0.1:8000/api/v1/me/exam-sessions", {
@@ -140,13 +158,17 @@ test.describe.serial("Student B authentication and session access", () => {
   test("shows the assigned disposable session", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "studentB");
     await navTo(page, "My exams");
-    await expect(page.getByText(disposableSessionId.slice(0, 8)).first()).toBeVisible();
+    await expect(
+      page.locator(`a[href="/student/exams/${disposableSessionId}"]`).first()
+    ).toBeVisible();
   });
 
   test("does not show Student A session", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "studentB");
     await navTo(page, "My exams");
-    await expect(page.getByText(manifest.sessionAId.slice(0, 8))).not.toBeVisible();
+    await expect(
+      page.locator(`a[href="/student/exams/${manifest.sessionAId}"]`)
+    ).not.toBeVisible();
   });
 
   test("opens session detail", async ({ page, loginAsRole }) => {
@@ -196,15 +218,26 @@ test.describe.serial("Student B monitoring workflow", () => {
     await loginAsRole(page, "studentB");
     await navTo(page, "My exams");
     await page.locator(`a[href="/student/exams/${disposableSessionId}"]`).first().click();
-    await expect(page.getByRole("checkbox", { name: /acknowledge/i })).toBeEnabled();
-    await page.getByRole("checkbox", { name: /acknowledge/i }).click();
-    await expect(page.getByRole("button", { name: /Start monitoring/i })).toBeEnabled();
-    await page.getByRole("button", { name: /Start monitoring/i }).click();
-    await expect(page.getByText("Monitoring session ready.").first()).toBeVisible();
-    await expect(page.getByText("Monitoring status")).toBeVisible();
-    await expect(page.getByText("Camera check")).toBeVisible();
-    await expect(page.getByText("Monitoring service")).toBeVisible();
-    await expect(page.getByText("Monitoring state")).toBeVisible();
+    const acknowledge = page.getByRole("checkbox", { name: /acknowledge/i });
+    if (!(await acknowledge.isChecked())) {
+      await expect(acknowledge).toBeEnabled();
+      await acknowledge.click();
+    }
+    const stopButton = page.getByRole("button", { name: /Stop monitoring/i });
+    let startedHere = false;
+    if (!(await stopButton.isVisible())) {
+      const startButton = page.getByRole("button", { name: /Start monitoring/i });
+      await expect(startButton).toBeEnabled();
+      await startButton.click();
+      startedHere = true;
+    }
+    if (startedHere) {
+      await expect(page.getByText("Monitoring session ready.").first()).toBeVisible();
+    }
+    await expect(page.getByText("Monitoring status", { exact: true })).toBeVisible();
+    await expect(page.getByText("Camera check", { exact: true })).toBeVisible();
+    await expect(page.getByText("Monitoring service", { exact: true })).toBeVisible();
+    await expect(page.getByText("Monitoring state", { exact: true })).toBeVisible();
   });
 
   test("captures monitoring session id", async ({ request, credentials }) => {
@@ -223,13 +256,29 @@ test.describe.serial("Student B monitoring workflow", () => {
 });
 
 test.describe.serial("Student B monitoring stop workflow", () => {
+  async function ensureMonitoringActive(page: Page) {
+    const stopButton = page.getByRole("button", { name: /Stop monitoring/i });
+    const startButton = page.getByRole("button", { name: /Start monitoring/i });
+    // Wait for the monitoring card and its state queries to finish loading.
+    await expect(
+      page
+        .getByRole("button", {
+          name: /Stop monitoring|Start monitoring|Refresh monitoring/i,
+        })
+        .first()
+    ).toBeVisible();
+    if (!(await stopButton.isVisible())) {
+      await expect(startButton).toBeEnabled();
+      await startButton.click();
+    }
+    await expect(stopButton).toBeVisible();
+  }
+
   test("cancels stop without changing state", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "studentB");
     await navTo(page, "My exams");
     await page.locator(`a[href="/student/exams/${disposableSessionId}"]`).first().click();
-    await expect(page.getByRole("button", { name: /Start monitoring/i })).toBeEnabled();
-    await page.getByRole("button", { name: /Start monitoring/i }).click();
-    await expect(page.getByRole("button", { name: /Stop monitoring/i })).toBeVisible();
+    await ensureMonitoringActive(page);
     await page.getByRole("button", { name: /Stop monitoring/i }).click();
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("button", { name: /Stop monitoring/i })).toBeVisible();
@@ -239,9 +288,7 @@ test.describe.serial("Student B monitoring stop workflow", () => {
     await loginAsRole(page, "studentB");
     await navTo(page, "My exams");
     await page.locator(`a[href="/student/exams/${disposableSessionId}"]`).first().click();
-    await expect(page.getByRole("button", { name: /Start monitoring/i })).toBeEnabled();
-    await page.getByRole("button", { name: /Start monitoring/i }).click();
-    await expect(page.getByRole("button", { name: /Stop monitoring/i })).toBeVisible();
+    await ensureMonitoringActive(page);
     await page.getByRole("button", { name: /Stop monitoring/i }).click();
     await page.getByRole("button", { name: "Stop monitoring" }).click();
     await expect(page.getByText("Monitoring stopped.").first()).toBeVisible();
@@ -255,7 +302,7 @@ test.describe.serial("Student B submit workflow", () => {
     await loginAsRole(page, "studentB");
     await navTo(page, "My exams");
     await page.locator(`a[href="/student/exams/${disposableSessionId}"]`).first().click();
-    await page.getByRole("button", { name: "Join exam session" }).click();
+    // The student already joined in the earlier workflow step.
     await expect(page.getByRole("button", { name: "Submit exam session" })).toBeVisible();
     await page.getByRole("button", { name: "Submit exam session" }).click();
     await expect(page.getByText("Exam session submitted.").first()).toBeVisible();
@@ -269,7 +316,9 @@ test.describe.serial("Student B history and profile", () => {
   test("history shows the submitted session", async ({ page, loginAsRole }) => {
     await loginAsRole(page, "studentB");
     await navTo(page, "History");
-    await expect(page.getByText(disposableSessionId.slice(0, 8)).first()).toBeVisible();
+    await expect(
+      page.locator(`a[href="/student/exams/${disposableSessionId}"]`).first()
+    ).toBeVisible();
   });
 
   test("profile shows read-only identity and no edit controls", async ({ page, loginAsRole, credentials }) => {

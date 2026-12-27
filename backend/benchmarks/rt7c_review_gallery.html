@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>RT-7C Synthetic Fixture Human-Review Gallery</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --ink: #1f2933;
+    --muted: #52606d;
+    --line: #d9dee3;
+    --accent: #2457c5;
+    --approved: #17693a;
+    --rejected: #a61b1b;
+    --correct: #8a5a00;
+    --uncertain: #5b3a8e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+  }
+  header.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: #ffffff;
+    border-bottom: 1px solid var(--line);
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    align-items: center;
+  }
+  header.topbar h1 { font-size: 18px; margin: 0; }
+  .banner {
+    background: #fff7dc;
+    border-bottom: 1px solid #ead9a2;
+    padding: 8px 20px;
+    font-size: 13px;
+    color: #5a4500;
+  }
+  .topbar label { font-size: 13px; color: var(--muted); }
+  .topbar input[type="text"] {
+    padding: 6px 8px;
+    border: 1px solid #b8c1ca;
+    border-radius: 4px;
+    font-size: 13px;
+    width: 220px;
+  }
+  .progress { font-size: 13px; color: var(--muted); }
+  main { padding: 16px 20px 60px; max-width: 1500px; margin: 0 auto; }
+  nav.toc {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-bottom: 18px;
+    font-size: 13px;
+  }
+  nav.toc a { color: var(--accent); margin-right: 14px; text-decoration: none; }
+  nav.toc a:hover { text-decoration: underline; }
+  section.group { margin-bottom: 32px; }
+  section.group > h2 {
+    font-size: 17px;
+    margin: 0 0 4px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--line);
+  }
+  .group-note { font-size: 13px; color: var(--muted); margin: 4px 0 12px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 16px;
+  }
+  article.card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .card-head code { font-size: 12px; word-break: break-all; }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #e8eefc;
+    color: #1c3f8f;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .badge.negative { background: #e6f4ea; color: #17693a; }
+  .badge.multi { background: #fdeeda; color: #8a5a00; }
+  .badge.person { background: #eef0f3; color: #3e4c59; }
+  .media { background: #e4e7eb; border-radius: 6px; overflow: hidden; text-align: center; }
+  .media img.thumb {
+    max-width: 100%;
+    max-height: 260px;
+    display: block;
+    margin: 0 auto;
+    cursor: zoom-in;
+  }
+  .media .media-links { padding: 6px; font-size: 12px; }
+  .media .media-links a { color: var(--accent); }
+  dl.meta {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 3px 10px;
+    margin: 0;
+    font-size: 12.5px;
+  }
+  dl.meta dt { color: var(--muted); font-weight: 600; }
+  dl.meta dd { margin: 0; word-break: break-word; }
+  .review-box {
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .status-line { font-size: 12px; color: var(--muted); }
+  .status-line strong { color: var(--ink); }
+  .decision-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .decision-row button {
+    border: 1px solid #b8c1ca;
+    background: #fff;
+    border-radius: 4px;
+    padding: 5px 9px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .decision-row button.selected[data-decision="approved"] { background: #e6f4ea; border-color: var(--approved); color: var(--approved); font-weight: 700; }
+  .decision-row button.selected[data-decision="rejected"] { background: #fbe9e9; border-color: var(--rejected); color: var(--rejected); font-weight: 700; }
+  .decision-row button.selected[data-decision="needs_correction"] { background: #fff3dd; border-color: var(--correct); color: var(--correct); font-weight: 700; }
+  .decision-row button.selected[data-decision="uncertain"] { background: #f0e9fb; border-color: var(--uncertain); color: var(--uncertain); font-weight: 700; }
+  .review-box label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 2px; }
+  .review-box input[type="text"], .review-box textarea {
+    width: 100%;
+    border: 1px solid #b8c1ca;
+    border-radius: 4px;
+    padding: 5px 7px;
+    font-size: 12.5px;
+    font-family: inherit;
+  }
+  .review-box textarea { min-height: 52px; resize: vertical; }
+  .checkline { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--ink); }
+  .checkline input { margin-top: 3px; }
+  .save-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .save-row button.primary {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    padding: 7px 12px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .save-row button.primary:disabled { opacity: 0.6; cursor: wait; }
+  .save-msg { font-size: 12px; color: var(--muted); }
+  .save-msg.error { color: var(--rejected); }
+  .save-msg.ok { color: var(--approved); }
+  .seq-frames {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+  .seq-frame { background: #e4e7eb; border-radius: 4px; padding: 4px; text-align: center; font-size: 11px; }
+  .seq-frame img { width: 100%; height: 70px; object-fit: contain; cursor: zoom-in; display: block; }
+  .seq-frame .frame-tag { display: inline-block; margin-top: 2px; padding: 1px 4px; border-radius: 3px; background: #fff; color: var(--muted); }
+  .seq-frame.expected-visible .frame-tag { background: #e6f4ea; color: var(--approved); font-weight: 600; }
+  .seq-frames-links { font-size: 12px; }
+  .seq-frames-links a { color: var(--accent); margin-right: 8px; }
+  details.limits { font-size: 12px; color: var(--muted); }
+  details.limits summary { cursor: pointer; }
+  #lightbox {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 32, 0.9);
+    z-index: 100;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  #lightbox.open { display: flex; }
+  #lightbox img { max-width: 96vw; max-height: 86vh; background: #fff; border-radius: 4px; }
+  #lightbox .lb-caption { color: #fff; font-size: 13px; margin-top: 10px; text-align: center; }
+  #lightbox .lb-close {
+    position: absolute;
+    top: 14px;
+    right: 18px;
+    background: #fff;
+    border: none;
+    border-radius: 4px;
+    padding: 6px 10px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <h1>RT-7C Synthetic Fixture Human-Review Gallery</h1>
+  <label for="reviewerRef">Reviewer reference (required for any decision):</label>
+  <input id="reviewerRef" type="text" placeholder="Name or reference (not invented)" autocomplete="off">
+  <span id="progress" class="progress">Loading...</span>
+</header>
+<div class="banner">
+  Human review only. This gallery shows expected labels from the synthetic
+  fixture manifest and does not show detector predictions, confidence scores,
+  or detection results. No fixture is approved automatically.
+</div>
+<main>
+  <nav class="toc" id="toc"></nav>
+  <div id="gallery">Loading fixtures...</div>
+</main>
+<div id="lightbox" role="dialog" aria-modal="true">
+  <button class="lb-close" id="lbClose">Close (Esc)</button>
+  <img id="lbImage" alt="">
+  <div class="lb-caption" id="lbCaption"></div>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  const CATEGORY_ORDER = [
+    "cell phone", "book", "remote", "scissors",
+    "knife", "handbag", "backpack", "teddy bear"
+  ];
+  const DECISIONS = [
+    ["approved", "Approved"],
+    ["rejected", "Rejected"],
+    ["needs_correction", "Needs correction"],
+    ["uncertain", "Uncertain"]
+  ];
+  const state = {
+    manifest: null,
+    recordsDoc: null,
+    records: {},
+    reviewerRef: localStorage.getItem("rt7c_reviewer_reference") || ""
+  };
+
+  const refInput = document.getElementById("reviewerRef");
+  refInput.value = state.reviewerRef;
+  refInput.addEventListener("input", function () {
+    state.reviewerRef = refInput.value;
+    localStorage.setItem("rt7c_reviewer_reference", refInput.value);
+  });
+
+  function esc(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function fixtureUrl(path) {
+    return "/fixtures/" + path.split("/").map(encodeURIComponent).join("/");
+  }
+
+  function frameName(seq, index) {
+    const pattern = seq.frame_pattern || "frame_%03d.png";
+    return pattern.replace(/%0?(\d*)d/, function (_, width) {
+      const pad = width ? parseInt(width, 10) : 3;
+      return String(index).padStart(pad, "0");
+    });
+  }
+
+  function classifySequence(seq) {
+    const all = Array.from({ length: seq.frames }, function (_, i) { return i; });
+    const visible = seq.visible_frames || [];
+    const persistent = JSON.stringify(visible) === JSON.stringify(all);
+    return persistent
+      ? "persistent (object in all " + seq.frames + " frames)"
+      : "short-lived (object in " + visible.length + " of " + seq.frames + " frames)";
+  }
+
+  function labelsToText(labels) {
+    return (labels || []).join(", ");
+  }
+
+  function countsToText(counts) {
+    return Object.keys(counts || {}).map(function (key) {
+      return key + ":" + counts[key];
+    }).join(", ");
+  }
+
+  function parseLabels(text) {
+    return text.split(",").map(function (item) { return item.trim(); })
+      .filter(function (item) { return item.length > 0; });
+  }
+
+  function parseCounts(text) {
+    const result = {};
+    text.split(",").forEach(function (part) {
+      const item = part.trim();
+      if (!item) return;
+      const idx = item.lastIndexOf(":");
+      if (idx <= 0) return;
+      const label = item.slice(0, idx).trim();
+      const count = parseInt(item.slice(idx + 1).trim(), 10);
+      if (label && !isNaN(count) && count >= 0) result[label] = count;
+    });
+    return result;
+  }
+
+  function parseFrameList(text) {
+    const seen = {};
+    const result = [];
+    text.split(",").forEach(function (part) {
+      const item = part.trim();
+      if (!item) return;
+      const num = parseInt(item, 10);
+      if (!isNaN(num) && !seen[num]) {
+        seen[num] = true;
+        result.push(num);
+      }
+    });
+    result.sort(function (a, b) { return a - b; });
+    return result;
+  }
+
+  function openLightbox(url, caption) {
+    const box = document.getElementById("lightbox");
+    document.getElementById("lbImage").src = url;
+    document.getElementById("lbImage").alt = caption;
+    document.getElementById("lbCaption").textContent = caption;
+    box.classList.add("open");
+  }
+
+  function closeLightbox() {
+    document.getElementById("lightbox").classList.remove("open");
+    document.getElementById("lbImage").src = "";
+  }
+
+  document.getElementById("lbClose").addEventListener("click", closeLightbox);
+  document.getElementById("lightbox").addEventListener("click", function (ev) {
+    if (ev.target.id === "lightbox") closeLightbox();
+  });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape") closeLightbox();
+  });
+
+  function decisionButtons(current) {
+    return DECISIONS.map(function (item) {
+      const value = item[0];
+      const label = item[1];
+      const selected = current === value ? " selected" : "";
+      return '<button type="button" class="' + selected.trim() +
+        '" data-decision="' + value + '">' + label + "</button>";
+    }).join("");
+  }
+
+  function decisionStatus(record) {
+    const decision = record.decision || "pending_review";
+    const labels = {
+      pending_review: "Pending human review",
+      approved: "Approved (explicit human decision)",
+      rejected: "Rejected",
+      needs_correction: "Needs correction",
+      uncertain: "Uncertain"
+    };
+    let text = "<strong>" + esc(labels[decision] || decision) + "</strong>";
+    if (record.reviewer_reference) {
+      text += " — reviewer: " + esc(record.reviewer_reference);
+    }
+    if (record.reviewed_at) {
+      text += " — " + esc(record.reviewed_at);
+    }
+    return text;
+  }
+
+  function updateProgress() {
+    const entries = Object.values(state.records);
+    const counts = { pending_review: 0, approved: 0, rejected: 0,
+      needs_correction: 0, uncertain: 0 };
+    entries.forEach(function (record) {
+      const decision = record.decision || "pending_review";
+      counts[decision] = (counts[decision] || 0) + 1;
+    });
+    document.getElementById("progress").textContent =
+      "Total " + entries.length +
+      " | reviewed " + (entries.length - counts.pending_review) +
+      " | approved " + counts.approved +
+      " | rejected " + counts.rejected +
+      " | needs correction " + counts.needs_correction +
+      " | uncertain " + counts.uncertain;
+  }
+
+  function metaRows(fixture) {
+    const conditions = fixture.conditions || {};
+    const occ = conditions.occlusion;
+    let occText = "none";
+    if (occ && typeof occ === "object") {
+      occText = occ.type + " — " + occ.visible_portion +
+        " (visible fraction " + occ.visible_fraction +
+        ", expected label: " + occ.expected_label + ")";
+    }
+    const category = (fixture.expected_prohibited_labels || []).join(", ");
+    const res = fixture.dimensions
+      ? fixture.dimensions.width + " x " + fixture.dimensions.height
+      : "";
+    return (
+      '<dt>Filename</dt><dd>' + esc(fixture.file) + "</dd>" +
+      '<dt>Category</dt><dd>' + esc(category || "none (negative)") + "</dd>" +
+      '<dt>Expected labels</dt><dd>' + esc(labelsToText(fixture.expected_labels)) + "</dd>" +
+      '<dt>Expected object count</dt><dd>' + esc(countsToText(fixture.expected_counts) || "none") + "</dd>" +
+      '<dt>Resolution</dt><dd>' + esc(res) + "</dd>" +
+      '<dt>Scene</dt><dd>' + esc(conditions.scene || "") + "</dd>" +
+      '<dt>Scale</dt><dd>' + esc(conditions.scale || "") + "</dd>" +
+      '<dt>Position</dt><dd>' + esc(conditions.position || "") + "</dd>" +
+      '<dt>Lighting</dt><dd>' + esc(conditions.lighting || "") + "</dd>" +
+      '<dt>Occlusion</dt><dd>' + esc(occText) + "</dd>"
+    );
+  }
+
+  function reviewInputs(fixture, record, isSequence) {
+    const hasVerifiedLabels = (record.verified_labels || []).length > 0;
+    const labelsText = hasVerifiedLabels
+      ? labelsToText(record.verified_labels)
+      : labelsToText(
+          isSequence ? fixture.expected_prohibited_labels
+                     : fixture.expected_labels
+        );
+    const hasVerifiedCounts = Object.keys(record.verified_object_count || {}).length > 0;
+    const countText = hasVerifiedCounts
+      ? countsToText(record.verified_object_count)
+      : isSequence
+        ? (fixture.object + ":1")
+        : countsToText(fixture.expected_counts);
+    const checks = record.sequence_checks || {};
+    const observedFrames = Array.isArray(checks.observed_visible_frames)
+      && checks.observed_visible_frames.length > 0
+      ? checks.observed_visible_frames.join(", ")
+      : (fixture.visible_frames || []).join(", ");
+    let seqHtml = "";
+    if (isSequence) {
+      seqHtml =
+        '<div class="seq-checks">' +
+          '<label>Sequence checks</label>' +
+          '<div class="checkline"><input type="checkbox" data-check="frame_order_verified"' +
+            (checks.frame_order_verified ? " checked" : "") +
+            '><span>Frame ordering verified (frame_000 onward in chronological order)</span></div>' +
+          '<div class="checkline"><input type="checkbox" data-check="visible_frames_verified"' +
+            (checks.visible_frames_verified ? " checked" : "") +
+            '><span>Visible frames match expected: [' + esc((fixture.visible_frames || []).join(", ")) + ']</span></div>' +
+          '<div class="checkline"><input type="checkbox" data-check="classification_verified"' +
+            (checks.classification_verified ? " checked" : "") +
+            '><span>Classification verified: ' + esc(classifySequence(fixture)) + '</span></div>' +
+          '<label for="observed-' + esc(fixture.id) + '">Frames where object is visible (observed, comma separated)</label>' +
+          '<input id="observed-' + esc(fixture.id) + '" type="text" data-field="observed_visible_frames" value="' + esc(observedFrames) + '">' +
+          '<label for="mismatch-' + esc(fixture.id) + '">Sequence mismatch notes</label>' +
+          '<input id="mismatch-' + esc(fixture.id) + '" type="text" data-field="mismatch_notes" value="' + esc(checks.mismatch_notes || "") + '">' +
+        '</div>';
+    }
+    return (
+      '<div class="review-box" data-id="' + esc(fixture.id) + '">' +
+        '<div class="status-line" data-role="status">' + decisionStatus(record) + '</div>' +
+        '<div><label>Reviewer decision</label><div class="decision-row">' +
+          decisionButtons(record.decision || "pending_review") +
+        '</div></div>' +
+        '<div><label for="notes-' + esc(fixture.id) + '">Reviewer notes</label>' +
+          '<textarea id="notes-' + esc(fixture.id) + '" data-field="notes">' + esc(record.notes || "") + '</textarea></div>' +
+        '<div><label for="labels-' + esc(fixture.id) + '">Verified labels (comma separated)</label>' +
+          '<input id="labels-' + esc(fixture.id) + '" type="text" data-field="verified_labels" value="' + esc(labelsText) + '"></div>' +
+        '<div><label for="counts-' + esc(fixture.id) + '">Verified object count (label:count, comma separated)</label>' +
+          '<input id="counts-' + esc(fixture.id) + '" type="text" data-field="verified_object_count" value="' + esc(countText) + '"></div>' +
+        seqHtml +
+        '<div class="checkline"><input type="checkbox" data-field="approve_correction">' +
+          '<span>I explicitly confirm any proposed correction above (original expected labels stay in review history; manifest is not edited here)</span></div>' +
+        '<div class="save-row">' +
+          '<button type="button" class="primary" data-role="save">Save review</button>' +
+          '<span class="save-msg" data-role="msg"></span>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function imageCardHtml(fixture, record, extraBadges, extraClass) {
+    const url = fixtureUrl(fixture.file);
+    const caption = fixture.id + " — " + fixture.file;
+    const badges = [];
+    if (extraClass === "negative") badges.push('<span class="badge negative">Negative</span>');
+    if (extraClass === "multi") badges.push('<span class="badge multi">Multi-object</span>');
+    if ((fixture.expected_labels || []).indexOf("person") >= 0) {
+      badges.push('<span class="badge person">Person present</span>');
+    }
+    return (
+      '<article class="card" data-id="' + esc(fixture.id) + '" data-kind="image">' +
+        '<div class="card-head"><code>' + esc(fixture.id) + '</code>' + badges.join("") + '</div>' +
+        '<div class="media">' +
+          '<img class="thumb" loading="lazy" src="' + esc(url) + '" data-caption="' + esc(caption) + '" alt="' + esc(caption) + '">' +
+          '<div class="media-links"><a href="' + esc(url) + '" target="_blank" rel="noopener">Open full resolution</a></div>' +
+        '</div>' +
+        '<dl class="meta">' + metaRows(fixture) + '</dl>' +
+        '<details class="limits"><summary>Known limitations</summary>' + esc(fixture.limitations || "") + '</details>' +
+        reviewInputs(fixture, record, false) +
+      '</article>'
+    );
+  }
+
+  function sequenceCardHtml(seq, record) {
+    const frames = Array.from({ length: seq.frames }, function (_, i) {
+      const name = frameName(seq, i);
+      const url = fixtureUrl(seq.directory + "/" + name);
+      const visible = (seq.visible_frames || []).indexOf(i) >= 0;
+      return (
+        '<div class="seq-frame' + (visible ? " expected-visible" : "") + '">' +
+          '<img loading="lazy" src="' + esc(url) + '" data-caption="' + esc(seq.id + " — frame " + i + (visible ? " (expected visible)" : " (expected absent)")) + '" alt="frame ' + i + '">' +
+          '<span class="frame-tag">frame ' + i + (visible ? " · expected visible" : " · expected absent") + '</span>' +
+        '</div>'
+      );
+    }).join("");
+    const links = Array.from({ length: seq.frames }, function (_, i) {
+      const url = fixtureUrl(seq.directory + "/" + frameName(seq, i));
+      return '<a href="' + esc(url) + '" target="_blank" rel="noopener">frame ' + i + '</a>';
+    }).join("");
+    const conditions = seq.conditions || {};
+    return (
+      '<article class="card" data-id="' + esc(seq.id) + '" data-kind="sequence">' +
+        '<div class="card-head"><code>' + esc(seq.id) + '</code>' +
+          '<span class="badge">Sequence</span>' +
+          '<span class="badge multi">' + esc(classifySequence(seq)) + '</span>' +
+        '</div>' +
+        '<div class="seq-frames">' + frames + '</div>' +
+        '<div class="seq-frames-links">Full resolution: ' + links + '</div>' +
+        '<dl class="meta">' +
+          '<dt>Directory</dt><dd>' + esc(seq.directory) + '</dd>' +
+          '<dt>Category</dt><dd>' + esc(seq.object) + '</dd>' +
+          '<dt>Expected prohibited</dt><dd>' + esc(labelsToText(seq.expected_prohibited_labels)) + '</dd>' +
+          '<dt>Expected count</dt><dd>' + esc(seq.object) + ':1 per visible frame</dd>' +
+          '<dt>Resolution</dt><dd>' + esc(seq.resolution) + '</dd>' +
+          '<dt>Frames</dt><dd>' + esc(seq.frames) + ' (frame 0 to ' + esc(seq.frames - 1) + ')</dd>' +
+          '<dt>visible_frames</dt><dd>[' + esc((seq.visible_frames || []).join(", ")) + ']</dd>' +
+          '<dt>Classification</dt><dd>' + esc(classifySequence(seq)) + '</dd>' +
+          '<dt>Description</dt><dd>' + esc(seq.description || "") + '</dd>' +
+          '<dt>Scene</dt><dd>' + esc(conditions.scene || "") + '</dd>' +
+          '<dt>Scale</dt><dd>' + esc(conditions.scale || "") + '</dd>' +
+          '<dt>Position</dt><dd>' + esc(conditions.position || "") + '</dd>' +
+          '<dt>Lighting</dt><dd>' + esc(conditions.lighting || "") + '</dd>' +
+          '<dt>Occlusion</dt><dd>' + esc(typeof conditions.occlusion === "object" ? conditions.occlusion.type : (conditions.occlusion || "none")) + '</dd>' +
+        '</dl>' +
+        reviewInputs(seq, record, true) +
+      '</article>'
+    );
+  }
+
+  function buildGallery() {
+    const manifest = state.manifest;
+    const fixtures = manifest.fixtures || [];
+    const sequences = manifest.sequences || [];
+    const groups = {};
+    CATEGORY_ORDER.forEach(function (cat) { groups[cat] = []; });
+    const negative = [];
+    const multi = [];
+    fixtures.forEach(function (fixture) {
+      const prohibited = fixture.expected_prohibited_labels || [];
+      if (prohibited.length === 0) negative.push(fixture);
+      else if (prohibited.length > 1) multi.push(fixture);
+      else if (groups[prohibited[0]]) groups[prohibited[0]].push(fixture);
+      else multi.push(fixture);
+    });
+
+    const parts = [];
+    const toc = [];
+    function addSection(anchor, title, note, cardsHtml) {
+      toc.push('<a href="#' + anchor + '">' + esc(title) + '</a>');
+      parts.push(
+        '<section class="group" id="' + anchor + '">' +
+          '<h2>' + esc(title) + ' (' + cardsHtml.length + ')</h2>' +
+          (note ? '<p class="group-note">' + esc(note) + '</p>' : '') +
+          '<div class="grid">' + cardsHtml.join("") + '</div>' +
+        '</section>'
+      );
+    }
+
+    CATEGORY_ORDER.forEach(function (cat) {
+      const list = groups[cat];
+      const cards = list.map(function (fixture) {
+        return imageCardHtml(fixture, state.records[fixture.id], [], "");
+      });
+      addSection(
+        "cat-" + cat.replace(/\s+/g, "-"),
+        "Category: " + cat,
+        "Single prohibited category fixtures. Person-present fixtures stay in their prohibited category and are marked Person present.",
+        cards
+      );
+    });
+
+    const negCards = negative.map(function (fixture) {
+      return imageCardHtml(fixture, state.records[fixture.id], [], "negative");
+    });
+    addSection(
+      "negative-fixtures",
+      "Negative fixtures (no prohibited object)",
+      "These fixtures must not contain a prohibited object. Person-only presence is not prohibited.",
+      negCards
+    );
+
+    const multiCards = multi.map(function (fixture) {
+      return imageCardHtml(fixture, state.records[fixture.id], [], "multi");
+    });
+    addSection(
+      "multi-object-fixtures",
+      "Multi-object fixtures",
+      "These fixtures contain more than one prohibited object. Verify every object and the count for each label.",
+      multiCards
+    );
+
+    const seqCards = sequences.map(function (seq) {
+      return sequenceCardHtml(seq, state.records[seq.id]);
+    });
+    toc.push('<a href="#temporal-sequences">Temporal sequences (' + sequences.length + ')</a>');
+    parts.push(
+      '<section class="group" id="temporal-sequences">' +
+        '<h2>Temporal sequences (' + sequences.length + ')</h2>' +
+        '<p class="group-note">Frames are shown in chronological order 0 to 4. Expected labels come from the manifest. Verify frame ordering, visible frames, and persistent or short-lived classification.</p>' +
+        '<div class="grid">' + seqCards.join("") + '</div>' +
+      '</section>'
+    );
+
+    document.getElementById("toc").innerHTML = toc.join("");
+    document.getElementById("gallery").innerHTML = parts.join("");
+    attachHandlers();
+    updateProgress();
+  }
+
+  function decisionLabel(decision) {
+    const map = {
+      pending_review: "pending_review",
+      approved: "approved",
+      rejected: "rejected",
+      needs_correction: "needs_correction",
+      uncertain: "uncertain"
+    };
+    return map[decision] || decision;
+  }
+
+  function attachHandlers() {
+    document.querySelectorAll(".media img.thumb, .seq-frame img").forEach(function (img) {
+      img.addEventListener("click", function () {
+        const src = img.getAttribute("src");
+        openLightbox(src, img.getAttribute("data-caption") || "");
+      });
+    });
+
+    document.querySelectorAll("article.card").forEach(function (card) {
+      const id = card.getAttribute("data-id");
+      const kind = card.getAttribute("data-kind");
+      card.querySelectorAll(".decision-row button").forEach(function (button) {
+        button.addEventListener("click", function () {
+          card.querySelectorAll(".decision-row button").forEach(function (b) {
+            b.classList.remove("selected");
+          });
+          button.classList.add("selected");
+          card.dataset.selectedDecision = button.getAttribute("data-decision");
+        });
+      });
+
+      const saveBtn = card.querySelector('[data-role="save"]');
+      saveBtn.addEventListener("click", function () {
+        saveRecord(card, id, kind, saveBtn);
+      });
+    });
+  }
+
+  async function saveRecord(card, id, kind, saveBtn) {
+    const msg = card.querySelector('[data-role="msg"]');
+    msg.className = "save-msg";
+    msg.textContent = "";
+
+    const existing = state.records[id] || {};
+    const decision = card.dataset.selectedDecision || existing.decision || "pending_review";
+    const reviewerRef = (document.getElementById("reviewerRef").value || "").trim();
+
+    if (decision !== "pending_review" && !reviewerRef) {
+      msg.className = "save-msg error";
+      msg.textContent = "Enter a reviewer reference before saving a decision.";
+      return;
+    }
+
+    const notes = card.querySelector('[data-field="notes"]').value;
+    const verifiedLabels = parseLabels(
+      card.querySelector('[data-field="verified_labels"]').value
+    );
+    const verifiedCounts = parseCounts(
+      card.querySelector('[data-field="verified_object_count"]').value
+    );
+
+    const payload = {
+      decision: decision,
+      reviewer_reference: reviewerRef,
+      notes: notes,
+      verified_labels: verifiedLabels,
+      verified_object_count: verifiedCounts
+    };
+
+    if (kind === "sequence") {
+      const checks = {};
+      ["frame_order_verified", "visible_frames_verified", "classification_verified"].forEach(function (key) {
+        const box = card.querySelector('[data-check="' + key + '"]');
+        checks[key] = !!(box && box.checked);
+      });
+      checks.observed_visible_frames = parseFrameList(
+        card.querySelector('[data-field="observed_visible_frames"]').value
+      );
+      checks.mismatch_notes = card.querySelector('[data-field="mismatch_notes"]').value;
+      payload.sequence_checks = checks;
+    }
+
+    const correctionBox = card.querySelector('[data-field="approve_correction"]');
+    payload.approve_correction = !!(correctionBox && correctionBox.checked);
+
+    if (decision === "approved") {
+      const ok = window.confirm(
+        "Record explicit human approval for " + id +
+        " under reviewer reference '" + reviewerRef + "'?\n\n" +
+        "This is a human decision. It does not run detection and is not automatic."
+      );
+      if (!ok) return;
+      payload.confirm_approval = true;
+    } else {
+      payload.confirm_approval = false;
+    }
+
+    saveBtn.disabled = true;
+    try {
+      const response = await fetch("/api/reviews/" + encodeURIComponent(id), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        throw new Error(body.error || "save failed");
+      }
+      const updated = body.record;
+      state.records[id] = updated;
+      const statusEl = card.querySelector('[data-role="status"]');
+      if (statusEl) statusEl.innerHTML = decisionStatus(updated);
+      msg.className = "save-msg ok";
+      msg.textContent = "Saved: " + decisionLabel(updated.decision) +
+        (updated.reviewed_at ? " at " + updated.reviewed_at : "");
+      updateProgress();
+    } catch (error) {
+      msg.className = "save-msg error";
+      msg.textContent = "Save failed: " + error.message;
+    } finally {
+      saveBtn.disabled = false;
+    }
+  }
+
+  async function load() {
+    try {
+      const results = await Promise.all([
+        fetch("/api/manifest").then(function (r) { return r.json(); }),
+        fetch("/api/reviews").then(function (r) { return r.json(); })
+      ]);
+      state.manifest = results[0];
+      state.recordsDoc = results[1];
+      state.records = state.recordsDoc.records || {};
+      buildGallery();
+    } catch (error) {
+      document.getElementById("gallery").innerHTML =
+        '<p>Could not load review gallery: ' + esc(error.message) + '</p>';
+    }
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>

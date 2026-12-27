@@ -39,6 +39,7 @@ import {
 } from "@/features/exams/constants";
 import { examsQueryKeys, useExam } from "@/features/exams/queries";
 import { ExamFormDialog } from "@/features/exams/exam-form-dialog";
+import { ExamQuestions } from "@/features/exams/exam-questions";
 import {
   examSessionsQueryKeys,
   useExamSessionsForExam,
@@ -142,12 +143,17 @@ export function ExamDetail({ examId }: ExamDetailProps) {
   }
 
   const exam = query.data;
+  const archived = exam.status === "archived";
   const canPublish = exam.status === "draft";
   const canArchive =
     exam.status === "draft" || exam.status === "published";
   const pending = statusMutation.isPending || deleteMutation.isPending;
   const relatedSessions = sessionsQuery.data?.items ?? [];
   const relatedTotal = sessionsQuery.data?.total ?? relatedSessions.length;
+  const activeSessionCount = relatedSessions.filter(
+    (session) =>
+      session.status === "scheduled" || session.status === "running"
+  ).length;
 
   const confirmCopy = {
     publish: {
@@ -157,7 +163,11 @@ export function ExamDetail({ examId }: ExamDetailProps) {
     },
     archive: {
       title: "Archive exam",
-      description: `Archive "${exam.title}"? Archived exams cannot be moved to another status.`,
+      description:
+        `Archive "${exam.title}"? Archived exams are read-only, cannot return to another status, and cannot receive new sessions.` +
+        (activeSessionCount > 0
+          ? ` Existing scheduled or running sessions (${activeSessionCount}) remain available and are not cancelled.`
+          : ""),
       label: "Archive",
     },
     delete: {
@@ -169,10 +179,10 @@ export function ExamDetail({ examId }: ExamDetailProps) {
 
   const lifecycleNote =
     exam.status === "draft"
-      ? "This exam is a draft. Publish it when it is ready for scheduling, or archive it to retire it."
+      ? "This exam is a draft. It cannot be scheduled or used by students until it is published."
       : exam.status === "published"
-        ? "This exam is published. It can be archived, but it cannot return to draft."
-        : "This exam is archived. No further status changes are available.";
+        ? "This exam is published. Its details are read-only. It can receive new sessions and can be archived, but it cannot return to draft."
+        : "This exam is archived and read-only. No further edits or status changes are allowed. Existing sessions remain accessible.";
 
   return (
     <div className="space-y-6">
@@ -182,10 +192,12 @@ export function ExamDetail({ examId }: ExamDetailProps) {
         description="Examination record, schedule, lifecycle state, and related sessions."
         actions={
           <>
-            <Button variant="secondary" onClick={() => setEditOpen(true)}>
-              <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
-              Edit
-            </Button>
+            {exam.status === "draft" && (
+              <Button variant="secondary" onClick={() => setEditOpen(true)}>
+                <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
+                Edit
+              </Button>
+            )}
             {canPublish && (
               <Button
                 onClick={() => setConfirmAction("publish")}
@@ -278,8 +290,9 @@ export function ExamDetail({ examId }: ExamDetailProps) {
               {lifecycleNote}
             </AlertMessage>
             <p className="text-xs leading-5 text-secondary">
-              Deleting is only allowed when no exam sessions reference this
-              exam. Unpublishing is not supported.
+              Only draft exams without sessions can be deleted. Published and
+              archived exams are kept as history. Unpublishing is not
+              supported.
             </p>
           </CardContent>
         </Card>
@@ -357,13 +370,19 @@ export function ExamDetail({ examId }: ExamDetailProps) {
         </CardContent>
       </Card>
 
+      <ExamQuestions exam={exam} />
+
       <DangerZone
-        description="Delete this exam. Deletion is only allowed when no exam sessions reference the exam."
+        description={
+          exam.status === "draft"
+            ? "Delete this draft exam. Deletion is only allowed when no exam sessions reference the exam."
+            : "Published and archived exams cannot be deleted because they are retained as history. Archive published exams instead."
+        }
         action={
           <Button
             variant="destructive"
             onClick={() => setConfirmAction("delete")}
-            disabled={pending}
+            disabled={pending || exam.status !== "draft"}
           >
             <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
             Delete
@@ -371,11 +390,13 @@ export function ExamDetail({ examId }: ExamDetailProps) {
         }
       />
 
-      <ExamFormDialog
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        exam={exam}
-      />
+      {!archived && (
+        <ExamFormDialog
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          exam={exam}
+        />
+      )}
 
       <ConfirmDialog
         open={confirmAction !== null}

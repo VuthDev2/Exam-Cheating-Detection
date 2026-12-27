@@ -38,3 +38,8 @@ class User(Base):
     participations = relationship(
         "Participant", back_populates="student")
     reviews = relationship("SupervisorReview", back_populates="reviewer")
+    session_assignments = relationship(
+        "ExamSessionSupervisor",
+        foreign_keys="ExamSessionSupervisor.supervisor_id",
+        back_populates="supervisor",
+    )

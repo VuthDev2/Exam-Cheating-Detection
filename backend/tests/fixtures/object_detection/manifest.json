@@ -1,0 +1,2313 @@
+{
+  "dataset_id": "rt7c-synthetic-object-detection",
+  "phase": "RT-7C.1",
+  "description": "Synthetic (AI-generated) object images composited/resized for EfficientDet-Lite0 coverage evaluation. No real student webcam data.",
+  "model": "backend/models/efficientdet_lite0.tflite",
+  "prohibited_labels": [
+    "cell phone",
+    "book",
+    "remote",
+    "scissors",
+    "knife",
+    "handbag",
+    "backpack",
+    "teddy bear"
+  ],
+  "note": "Synthetic (AI-generated) fixtures prepared for RT-7C/RT-7C.1 coverage. All fixtures are pending_human_review. No real student data is used.",
+  "fixtures": [
+    {
+      "id": "cell_phone-full-640x480",
+      "file": "cell_phone_full_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source image resized to target resolution",
+      "source_assets": [
+        "src_phone.jpg"
+      ],
+      "expected_labels": [
+        "cell phone"
+      ],
+      "expected_prohibited_labels": [
+        "cell phone"
+      ],
+      "expected_counts": {
+        "cell phone": 1
+      },
+      "limitations": "AI-generated image; detector recognition not guaranteed. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "full frame",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "cell_phone-full-1024x1024",
+      "file": "cell_phone_full_1024x1024.png",
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "generation_method": "AI-generated source image resized to target resolution",
+      "source_assets": [
+        "src_phone.jpg"
+      ],
+      "expected_labels": [
+        "cell phone"
+      ],
+      "expected_prohibited_labels": [
+        "cell phone"
+      ],
+      "expected_counts": {
+        "cell phone": 1
+      },
+      "limitations": "AI-generated image; detector recognition not guaranteed. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "full frame",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "scissors-full-640x480",
+      "file": "scissors_full_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source image resized to target resolution",
+      "source_assets": [
+        "src_scissors.jpg"
+      ],
+      "expected_labels": [
+        "scissors"
+      ],
+      "expected_prohibited_labels": [
+        "scissors"
+      ],
+      "expected_counts": {
+        "scissors": 1
+      },
+      "limitations": "AI-generated image; detector recognition not guaranteed. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "full frame",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "scissors-full-1024x1024",
+      "file": "scissors_full_1024x1024.png",
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "generation_method": "AI-generated source image resized to target resolution",
+      "source_assets": [
+        "src_scissors.jpg"
+      ],
+      "expected_labels": [
+        "scissors"
+      ],
+      "expected_prohibited_labels": [
+        "scissors"
+      ],
+      "expected_counts": {
+        "scissors": 1
+      },
+      "limitations": "AI-generated image; detector recognition not guaranteed. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "full frame",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "teddy_bear-full-640x480",
+      "file": "teddy_bear_full_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source image resized to target resolution",
+      "source_assets": [
+        "src_teddy.jpg"
+      ],
+      "expected_labels": [
+        "teddy bear"
+      ],
+      "expected_prohibited_labels": [
+        "teddy bear"
+      ],
+      "expected_counts": {
+        "teddy bear": 1
+      },
+      "limitations": "AI-generated image; detector recognition not guaranteed. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "full frame",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "teddy_bear-full-1024x1024",
+      "file": "teddy_bear_full_1024x1024.png",
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "generation_method": "AI-generated source image resized to target resolution",
+      "source_assets": [
+        "src_teddy.jpg"
+      ],
+      "expected_labels": [
+        "teddy bear"
+      ],
+      "expected_prohibited_labels": [
+        "teddy bear"
+      ],
+      "expected_counts": {
+        "teddy bear": 1
+      },
+      "limitations": "AI-generated image; detector recognition not guaranteed. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "full frame",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "book-full-640x480",
+      "file": "book_full_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source image resized to target resolution",
+      "source_assets": [
+        "src_book.jpg"
+      ],
+      "expected_labels": [
+        "book"
+      ],
+      "expected_prohibited_labels": [
+        "book"
+      ],
+      "expected_counts": {
+        "book": 1
+      },
+      "limitations": "AI-generated image; detector recognition not guaranteed. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "full frame",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "book-full-1024x1024",
+      "file": "book_full_1024x1024.png",
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "generation_method": "AI-generated source image resized to target resolution",
+      "source_assets": [
+        "src_book.jpg"
+      ],
+      "expected_labels": [
+        "book"
+      ],
+      "expected_prohibited_labels": [
+        "book"
+      ],
+      "expected_counts": {
+        "book": 1
+      },
+      "limitations": "AI-generated image; detector recognition not guaranteed. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "full frame",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "backpack-full-640x480",
+      "file": "backpack_full_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source image resized to target resolution",
+      "source_assets": [
+        "src_backpack.jpg"
+      ],
+      "expected_labels": [
+        "backpack"
+      ],
+      "expected_prohibited_labels": [
+        "backpack"
+      ],
+      "expected_counts": {
+        "backpack": 1
+      },
+      "limitations": "AI-generated image; detector recognition not guaranteed. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "full frame",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "backpack-full-1024x1024",
+      "file": "backpack_full_1024x1024.png",
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "generation_method": "AI-generated source image resized to target resolution",
+      "source_assets": [
+        "src_backpack.jpg"
+      ],
+      "expected_labels": [
+        "backpack"
+      ],
+      "expected_prohibited_labels": [
+        "backpack"
+      ],
+      "expected_counts": {
+        "backpack": 1
+      },
+      "limitations": "AI-generated image; detector recognition not guaranteed. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "full frame",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "knife-full-640x480",
+      "file": "knife_full_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source image resized to target resolution",
+      "source_assets": [
+        "src_knife.jpg"
+      ],
+      "expected_labels": [
+        "knife"
+      ],
+      "expected_prohibited_labels": [
+        "knife"
+      ],
+      "expected_counts": {
+        "knife": 1
+      },
+      "limitations": "AI-generated image; detector recognition not guaranteed. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "full frame",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "knife-full-1024x1024",
+      "file": "knife_full_1024x1024.png",
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "generation_method": "AI-generated source image resized to target resolution",
+      "source_assets": [
+        "src_knife.jpg"
+      ],
+      "expected_labels": [
+        "knife"
+      ],
+      "expected_prohibited_labels": [
+        "knife"
+      ],
+      "expected_counts": {
+        "knife": 1
+      },
+      "limitations": "AI-generated image; detector recognition not guaranteed. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "full frame",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "remote-full-640x480",
+      "file": "remote_full_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source image resized to target resolution",
+      "source_assets": [
+        "src_remote.jpg"
+      ],
+      "expected_labels": [
+        "remote"
+      ],
+      "expected_prohibited_labels": [
+        "remote"
+      ],
+      "expected_counts": {
+        "remote": 1
+      },
+      "limitations": "AI-generated image; detector recognition not guaranteed. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "full frame",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "remote-full-1024x1024",
+      "file": "remote_full_1024x1024.png",
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "generation_method": "AI-generated source image resized to target resolution",
+      "source_assets": [
+        "src_remote.jpg"
+      ],
+      "expected_labels": [
+        "remote"
+      ],
+      "expected_prohibited_labels": [
+        "remote"
+      ],
+      "expected_counts": {
+        "remote": 1
+      },
+      "limitations": "AI-generated image; detector recognition not guaranteed. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "full frame",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "cell_phone-small-640x480",
+      "file": "cell_phone_small_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source resized to ~20% and pasted on neutral background",
+      "source_assets": [
+        "src_phone.jpg"
+      ],
+      "expected_labels": [
+        "cell phone"
+      ],
+      "expected_prohibited_labels": [
+        "cell phone"
+      ],
+      "expected_counts": {
+        "cell phone": 1
+      },
+      "limitations": "Small object; may be missed by detector. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "small (~20% of frame width)",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "cell_phone-small-1024x1024",
+      "file": "cell_phone_small_1024x1024.png",
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "generation_method": "AI-generated source resized to ~20% and pasted on neutral background",
+      "source_assets": [
+        "src_phone.jpg"
+      ],
+      "expected_labels": [
+        "cell phone"
+      ],
+      "expected_prohibited_labels": [
+        "cell phone"
+      ],
+      "expected_counts": {
+        "cell phone": 1
+      },
+      "limitations": "Small object; may be missed by detector. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "small (~20% of frame width)",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "scissors-small-640x480",
+      "file": "scissors_small_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source resized to ~20% and pasted on neutral background",
+      "source_assets": [
+        "src_scissors.jpg"
+      ],
+      "expected_labels": [
+        "scissors"
+      ],
+      "expected_prohibited_labels": [
+        "scissors"
+      ],
+      "expected_counts": {
+        "scissors": 1
+      },
+      "limitations": "Small object; may be missed by detector. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "small (~20% of frame width)",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "scissors-small-1024x1024",
+      "file": "scissors_small_1024x1024.png",
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "generation_method": "AI-generated source resized to ~20% and pasted on neutral background",
+      "source_assets": [
+        "src_scissors.jpg"
+      ],
+      "expected_labels": [
+        "scissors"
+      ],
+      "expected_prohibited_labels": [
+        "scissors"
+      ],
+      "expected_counts": {
+        "scissors": 1
+      },
+      "limitations": "Small object; may be missed by detector. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "small (~20% of frame width)",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "cell_phone-occluded-640x480",
+      "file": "cell_phone_occluded_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source resized and partially placed off-frame",
+      "source_assets": [
+        "src_phone.jpg"
+      ],
+      "expected_labels": [
+        "cell phone"
+      ],
+      "expected_prohibited_labels": [
+        "cell phone"
+      ],
+      "expected_counts": {
+        "cell phone": 1
+      },
+      "limitations": "Partial visibility; may be missed. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "large",
+        "position": "bottom-right, partially outside frame",
+        "lighting": "normal",
+        "occlusion": {
+          "type": "partial_off_frame",
+          "visible_portion": "bottom-right corner of frame; only the edge of the cell phone is visible (~25%)",
+          "visible_fraction": 0.25,
+          "expected_label": "cell phone"
+        }
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "cell_phone-occluded-1024x1024",
+      "file": "cell_phone_occluded_1024x1024.png",
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "generation_method": "AI-generated source resized and partially placed off-frame",
+      "source_assets": [
+        "src_phone.jpg"
+      ],
+      "expected_labels": [
+        "cell phone"
+      ],
+      "expected_prohibited_labels": [
+        "cell phone"
+      ],
+      "expected_counts": {
+        "cell phone": 1
+      },
+      "limitations": "Partial visibility; may be missed. Pending human review.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "large",
+        "position": "bottom-right, partially outside frame",
+        "lighting": "normal",
+        "occlusion": {
+          "type": "partial_off_frame",
+          "visible_portion": "bottom-right corner of frame; only the edge of the cell phone is visible (~25%)",
+          "visible_fraction": 0.25,
+          "expected_label": "cell phone"
+        }
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "empty-scene-640x480",
+      "file": "empty_scene_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "Solid neutral background, no objects",
+      "source_assets": [],
+      "expected_labels": [],
+      "expected_prohibited_labels": [],
+      "expected_counts": {},
+      "limitations": "Negative fixture. No prohibited object.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background (empty)",
+        "scale": "none",
+        "position": "none",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "empty-scene-1024x1024",
+      "file": "empty_scene_1024x1024.png",
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "generation_method": "Solid neutral background, no objects",
+      "source_assets": [],
+      "expected_labels": [],
+      "expected_prohibited_labels": [],
+      "expected_counts": {},
+      "limitations": "Negative fixture. No prohibited object.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background (empty)",
+        "scale": "none",
+        "position": "none",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "person-only-640x480",
+      "file": "person_only_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "Copied from rt6c frontal_01 and resized",
+      "source_assets": [
+        "backend/tests/fixtures/rt6c/frontal_01.png"
+      ],
+      "expected_labels": [
+        "person"
+      ],
+      "expected_prohibited_labels": [],
+      "expected_counts": {
+        "person": 1
+      },
+      "limitations": "Negative for prohibited labels; person is not prohibited.",
+      "kind": "image",
+      "conditions": {
+        "scene": "person present",
+        "scale": "full frame portrait",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "person-only-1024x1024",
+      "file": "person_only_1024x1024.png",
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "generation_method": "Copied from rt6c frontal_01 and resized",
+      "source_assets": [
+        "backend/tests/fixtures/rt6c/frontal_01.jpg"
+      ],
+      "expected_labels": [
+        "person"
+      ],
+      "expected_prohibited_labels": [],
+      "expected_counts": {
+        "person": 1
+      },
+      "limitations": "Negative for prohibited labels; person is not prohibited.",
+      "kind": "image",
+      "conditions": {
+        "scene": "person present",
+        "scale": "full frame portrait",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "multi-object-640x480",
+      "file": "multi_object_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "Composite of two AI-generated prohibited objects on neutral background",
+      "source_assets": [
+        "src_phone.jpg",
+        "src_scissors.jpg"
+      ],
+      "expected_labels": [
+        "cell phone",
+        "scissors"
+      ],
+      "expected_prohibited_labels": [
+        "cell phone",
+        "scissors"
+      ],
+      "expected_counts": {
+        "cell phone": 1,
+        "scissors": 1
+      },
+      "limitations": "Multiple prohibited objects; tests counting and event behavior.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "medium",
+        "position": "two-object composite (left and right)",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "multi-object-1024x1024",
+      "file": "multi_object_1024x1024.png",
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "generation_method": "Composite of two AI-generated prohibited objects on neutral background",
+      "source_assets": [
+        "src_phone.jpg",
+        "src_scissors.jpg"
+      ],
+      "expected_labels": [
+        "cell phone",
+        "scissors"
+      ],
+      "expected_prohibited_labels": [
+        "cell phone",
+        "scissors"
+      ],
+      "expected_counts": {
+        "cell phone": 1,
+        "scissors": 1
+      },
+      "limitations": "Multiple prohibited objects; tests counting and event behavior.",
+      "kind": "image",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "medium",
+        "position": "two-object composite (left and right)",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "handbag-full-640x480",
+      "file": "handbag_full_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated handbag source resized to target resolution",
+      "source_assets": [
+        "src_handbag.jpg"
+      ],
+      "expected_labels": [
+        "handbag"
+      ],
+      "expected_prohibited_labels": [
+        "handbag"
+      ],
+      "expected_counts": {
+        "handbag": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "full frame"
+      },
+      "limitations": "AI-generated image; detector recognition not guaranteed. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "handbag-full-1024x1024",
+      "file": "handbag_full_1024x1024.png",
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "generation_method": "AI-generated handbag source resized to target resolution",
+      "source_assets": [
+        "src_handbag.jpg"
+      ],
+      "expected_labels": [
+        "handbag"
+      ],
+      "expected_prohibited_labels": [
+        "handbag"
+      ],
+      "expected_counts": {
+        "handbag": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "full frame"
+      },
+      "limitations": "AI-generated image; detector recognition not guaranteed. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "handbag-left-640x480",
+      "file": "handbag_left_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated handbag resized and composited on neutral background",
+      "source_assets": [
+        "src_handbag.jpg"
+      ],
+      "expected_labels": [
+        "handbag"
+      ],
+      "expected_prohibited_labels": [
+        "handbag"
+      ],
+      "expected_counts": {
+        "handbag": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "left",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "medium (~30% of frame width)"
+      },
+      "limitations": "Off-center object; may be harder to detect. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "handbag-right-640x480",
+      "file": "handbag_right_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated handbag resized and composited on neutral background",
+      "source_assets": [
+        "src_handbag.jpg"
+      ],
+      "expected_labels": [
+        "handbag"
+      ],
+      "expected_prohibited_labels": [
+        "handbag"
+      ],
+      "expected_counts": {
+        "handbag": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "right",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "medium (~30% of frame width)"
+      },
+      "limitations": "Off-center object; may be harder to detect. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "handbag-dim-640x480",
+      "file": "handbag_dim_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated handbag composited then brightness x0.55",
+      "source_assets": [
+        "src_handbag.jpg"
+      ],
+      "expected_labels": [
+        "handbag"
+      ],
+      "expected_prohibited_labels": [
+        "handbag"
+      ],
+      "expected_counts": {
+        "handbag": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "dim",
+        "occlusion": "none",
+        "scale": "medium (~30% of frame width)"
+      },
+      "limitations": "Dim lighting; may reduce detection. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "handbag-bright-640x480",
+      "file": "handbag_bright_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated handbag composited then brightness x1.3",
+      "source_assets": [
+        "src_handbag.jpg"
+      ],
+      "expected_labels": [
+        "handbag"
+      ],
+      "expected_prohibited_labels": [
+        "handbag"
+      ],
+      "expected_counts": {
+        "handbag": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "bright",
+        "occlusion": "none",
+        "scale": "medium (~30% of frame width)"
+      },
+      "limitations": "Bright lighting; may reduce detection. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "handbag-occluded-offframe-640x480",
+      "file": "handbag_occluded_offframe_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated handbag scaled and placed partly outside the frame",
+      "source_assets": [
+        "src_handbag.jpg"
+      ],
+      "expected_labels": [
+        "handbag"
+      ],
+      "expected_prohibited_labels": [
+        "handbag"
+      ],
+      "expected_counts": {
+        "handbag": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "bottom-right, partially outside frame",
+        "lighting": "normal",
+        "occlusion": {
+          "type": "partial_off_frame",
+          "visible_portion": "upper-left portion of the handbag inside the bottom-right frame corner; roughly 50% visible",
+          "visible_fraction": 0.5,
+          "expected_label": "handbag"
+        },
+        "scale": "large"
+      },
+      "limitations": "Partially off-frame object; expected label remains handbag. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "handbag-occluded-covered-640x480",
+      "file": "handbag_occluded_covered_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated handbag composited then partially covered by a neutral card",
+      "source_assets": [
+        "src_handbag.jpg"
+      ],
+      "expected_labels": [
+        "handbag"
+      ],
+      "expected_prohibited_labels": [
+        "handbag"
+      ],
+      "expected_counts": {
+        "handbag": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": {
+          "type": "covered_by_neutral_rectangle",
+          "visible_portion": "left ~60% of the handbag is visible; right ~40% is covered by a flat neutral card",
+          "visible_fraction": 0.6,
+          "expected_label": "handbag"
+        },
+        "scale": "large"
+      },
+      "limitations": "Partially covered object; expected label remains handbag. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "cell_phone-left-640x480",
+      "file": "cell_phone_left_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source resized and composited on neutral background",
+      "source_assets": [
+        "src_phone.jpg"
+      ],
+      "expected_labels": [
+        "cell phone"
+      ],
+      "expected_prohibited_labels": [
+        "cell phone"
+      ],
+      "expected_counts": {
+        "cell phone": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "left",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "medium (~30% of frame width)"
+      },
+      "limitations": "Off-center cell phone; may be harder to detect. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "cell_phone-right-640x480",
+      "file": "cell_phone_right_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source resized and composited on neutral background",
+      "source_assets": [
+        "src_phone.jpg"
+      ],
+      "expected_labels": [
+        "cell phone"
+      ],
+      "expected_prohibited_labels": [
+        "cell phone"
+      ],
+      "expected_counts": {
+        "cell phone": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "right",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "medium (~30% of frame width)"
+      },
+      "limitations": "Off-center cell phone; may be harder to detect. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "scissors-left-640x480",
+      "file": "scissors_left_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source resized and composited on neutral background",
+      "source_assets": [
+        "src_scissors.jpg"
+      ],
+      "expected_labels": [
+        "scissors"
+      ],
+      "expected_prohibited_labels": [
+        "scissors"
+      ],
+      "expected_counts": {
+        "scissors": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "left",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "medium (~30% of frame width)"
+      },
+      "limitations": "Off-center scissors; may be harder to detect. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "scissors-right-640x480",
+      "file": "scissors_right_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source resized and composited on neutral background",
+      "source_assets": [
+        "src_scissors.jpg"
+      ],
+      "expected_labels": [
+        "scissors"
+      ],
+      "expected_prohibited_labels": [
+        "scissors"
+      ],
+      "expected_counts": {
+        "scissors": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "right",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "medium (~30% of frame width)"
+      },
+      "limitations": "Off-center scissors; may be harder to detect. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "cell_phone-dim-640x480",
+      "file": "cell_phone_dim_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source composited then brightness x0.55",
+      "source_assets": [
+        "src_phone.jpg"
+      ],
+      "expected_labels": [
+        "cell phone"
+      ],
+      "expected_prohibited_labels": [
+        "cell phone"
+      ],
+      "expected_counts": {
+        "cell phone": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "dim",
+        "occlusion": "none",
+        "scale": "medium (~30% of frame width)"
+      },
+      "limitations": "Dim lighting; may reduce detection. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "cell_phone-bright-640x480",
+      "file": "cell_phone_bright_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source composited then brightness x1.3",
+      "source_assets": [
+        "src_phone.jpg"
+      ],
+      "expected_labels": [
+        "cell phone"
+      ],
+      "expected_prohibited_labels": [
+        "cell phone"
+      ],
+      "expected_counts": {
+        "cell phone": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "bright",
+        "occlusion": "none",
+        "scale": "medium (~30% of frame width)"
+      },
+      "limitations": "Bright lighting; may reduce detection. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "scissors-dim-640x480",
+      "file": "scissors_dim_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source composited then brightness x0.55",
+      "source_assets": [
+        "src_scissors.jpg"
+      ],
+      "expected_labels": [
+        "scissors"
+      ],
+      "expected_prohibited_labels": [
+        "scissors"
+      ],
+      "expected_counts": {
+        "scissors": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "dim",
+        "occlusion": "none",
+        "scale": "medium (~30% of frame width)"
+      },
+      "limitations": "Dim lighting; may reduce detection. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "scissors-bright-640x480",
+      "file": "scissors_bright_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source composited then brightness x1.3",
+      "source_assets": [
+        "src_scissors.jpg"
+      ],
+      "expected_labels": [
+        "scissors"
+      ],
+      "expected_prohibited_labels": [
+        "scissors"
+      ],
+      "expected_counts": {
+        "scissors": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "bright",
+        "occlusion": "none",
+        "scale": "medium (~30% of frame width)"
+      },
+      "limitations": "Bright lighting; may reduce detection. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "cell_phone-occluded-covered-640x480",
+      "file": "cell_phone_occluded_covered_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated cell phone composited then partially covered by a neutral card",
+      "source_assets": [
+        "src_phone.jpg"
+      ],
+      "expected_labels": [
+        "cell phone"
+      ],
+      "expected_prohibited_labels": [
+        "cell phone"
+      ],
+      "expected_counts": {
+        "cell phone": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": {
+          "type": "covered_by_neutral_rectangle",
+          "visible_portion": "left ~60% of the cell phone is visible; right ~40% is covered by a flat neutral card",
+          "visible_fraction": 0.6,
+          "expected_label": "cell phone"
+        },
+        "scale": "large"
+      },
+      "limitations": "Partially covered object; expected label remains cell phone. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "scissors-occluded-offframe-640x480",
+      "file": "scissors_occluded_offframe_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated scissors scaled and placed partly outside the frame",
+      "source_assets": [
+        "src_scissors.jpg"
+      ],
+      "expected_labels": [
+        "scissors"
+      ],
+      "expected_prohibited_labels": [
+        "scissors"
+      ],
+      "expected_counts": {
+        "scissors": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "bottom-right, partially outside frame",
+        "lighting": "normal",
+        "occlusion": {
+          "type": "partial_off_frame",
+          "visible_portion": "upper-left portion of the scissors inside the bottom-right frame corner; roughly 50% visible",
+          "visible_fraction": 0.5,
+          "expected_label": "scissors"
+        },
+        "scale": "large"
+      },
+      "limitations": "Partially off-frame object; expected label remains scissors. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "scissors-occluded-covered-640x480",
+      "file": "scissors_occluded_covered_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated scissors composited then partially covered by a neutral card",
+      "source_assets": [
+        "src_scissors.jpg"
+      ],
+      "expected_labels": [
+        "scissors"
+      ],
+      "expected_prohibited_labels": [
+        "scissors"
+      ],
+      "expected_counts": {
+        "scissors": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": {
+          "type": "covered_by_neutral_rectangle",
+          "visible_portion": "left ~60% of the scissors is visible; right ~40% is covered by a flat neutral card",
+          "visible_fraction": 0.6,
+          "expected_label": "scissors"
+        },
+        "scale": "large"
+      },
+      "limitations": "Partially covered object; expected label remains scissors. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "person-cell_phone-640x480",
+      "file": "person_cell_phone_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "Existing synthetic rt6c frontal portrait with AI-generated cell phone composited at lower right",
+      "source_assets": [
+        "src_phone.jpg",
+        "backend/tests/fixtures/rt6c/frontal_01.png"
+      ],
+      "expected_labels": [
+        "person",
+        "cell phone"
+      ],
+      "expected_prohibited_labels": [
+        "cell phone"
+      ],
+      "expected_counts": {
+        "person": 1,
+        "cell phone": 1
+      },
+      "conditions": {
+        "scene": "person present",
+        "position": "lower-right foreground",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "small (~26% of frame width)"
+      },
+      "limitations": "Person is present and not prohibited; expected prohibited label is cell phone. Person count may vary if the composited object hides part of the torso. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "person-book-640x480",
+      "file": "person_book_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "Existing synthetic rt6c frontal portrait with AI-generated book composited at lower right",
+      "source_assets": [
+        "src_book.jpg",
+        "backend/tests/fixtures/rt6c/frontal_01.png"
+      ],
+      "expected_labels": [
+        "person",
+        "book"
+      ],
+      "expected_prohibited_labels": [
+        "book"
+      ],
+      "expected_counts": {
+        "person": 1,
+        "book": 1
+      },
+      "conditions": {
+        "scene": "person present",
+        "position": "lower-right foreground",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "small (~26% of frame width)"
+      },
+      "limitations": "Person is present and not prohibited; expected prohibited label is book. Person count may vary if the composited object hides part of the torso. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "person-remote-640x480",
+      "file": "person_remote_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "Existing synthetic rt6c frontal portrait with AI-generated remote composited at lower right",
+      "source_assets": [
+        "src_remote.jpg",
+        "backend/tests/fixtures/rt6c/frontal_01.png"
+      ],
+      "expected_labels": [
+        "person",
+        "remote"
+      ],
+      "expected_prohibited_labels": [
+        "remote"
+      ],
+      "expected_counts": {
+        "person": 1,
+        "remote": 1
+      },
+      "conditions": {
+        "scene": "person present",
+        "position": "lower-right foreground",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "small (~26% of frame width)"
+      },
+      "limitations": "Person is present and not prohibited; expected prohibited label is remote. Person count may vary if the composited object hides part of the torso. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "person-scissors-640x480",
+      "file": "person_scissors_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "Existing synthetic rt6c frontal portrait with AI-generated scissors composited at lower right",
+      "source_assets": [
+        "src_scissors.jpg",
+        "backend/tests/fixtures/rt6c/frontal_01.png"
+      ],
+      "expected_labels": [
+        "person",
+        "scissors"
+      ],
+      "expected_prohibited_labels": [
+        "scissors"
+      ],
+      "expected_counts": {
+        "person": 1,
+        "scissors": 1
+      },
+      "conditions": {
+        "scene": "person present",
+        "position": "lower-right foreground",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "small (~26% of frame width)"
+      },
+      "limitations": "Person is present and not prohibited; expected prohibited label is scissors. Person count may vary if the composited object hides part of the torso. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "person-knife-640x480",
+      "file": "person_knife_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "Existing synthetic rt6c frontal portrait with AI-generated knife composited at lower right",
+      "source_assets": [
+        "src_knife.jpg",
+        "backend/tests/fixtures/rt6c/frontal_01.png"
+      ],
+      "expected_labels": [
+        "person",
+        "knife"
+      ],
+      "expected_prohibited_labels": [
+        "knife"
+      ],
+      "expected_counts": {
+        "person": 1,
+        "knife": 1
+      },
+      "conditions": {
+        "scene": "person present",
+        "position": "lower-right foreground",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "small (~26% of frame width)"
+      },
+      "limitations": "Person is present and not prohibited; expected prohibited label is knife. Person count may vary if the composited object hides part of the torso. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "person-handbag-640x480",
+      "file": "person_handbag_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "Existing synthetic rt6c frontal portrait with AI-generated handbag composited at lower right",
+      "source_assets": [
+        "src_handbag.jpg",
+        "backend/tests/fixtures/rt6c/frontal_01.png"
+      ],
+      "expected_labels": [
+        "person",
+        "handbag"
+      ],
+      "expected_prohibited_labels": [
+        "handbag"
+      ],
+      "expected_counts": {
+        "person": 1,
+        "handbag": 1
+      },
+      "conditions": {
+        "scene": "person present",
+        "position": "lower-right foreground",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "small (~26% of frame width)"
+      },
+      "limitations": "Person is present and not prohibited; expected prohibited label is handbag. Person count may vary if the composited object hides part of the torso. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "person-backpack-640x480",
+      "file": "person_backpack_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "Existing synthetic rt6c frontal portrait with AI-generated backpack composited at lower right",
+      "source_assets": [
+        "src_backpack.jpg",
+        "backend/tests/fixtures/rt6c/frontal_01.png"
+      ],
+      "expected_labels": [
+        "person",
+        "backpack"
+      ],
+      "expected_prohibited_labels": [
+        "backpack"
+      ],
+      "expected_counts": {
+        "person": 1,
+        "backpack": 1
+      },
+      "conditions": {
+        "scene": "person present",
+        "position": "lower-right foreground",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "small (~26% of frame width)"
+      },
+      "limitations": "Person is present and not prohibited; expected prohibited label is backpack. Person count may vary if the composited object hides part of the torso. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "person-teddy_bear-640x480",
+      "file": "person_teddy_bear_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "Existing synthetic rt6c frontal portrait with AI-generated teddy bear composited at lower right",
+      "source_assets": [
+        "src_teddy.jpg",
+        "backend/tests/fixtures/rt6c/frontal_01.png"
+      ],
+      "expected_labels": [
+        "person",
+        "teddy bear"
+      ],
+      "expected_prohibited_labels": [
+        "teddy bear"
+      ],
+      "expected_counts": {
+        "person": 1,
+        "teddy bear": 1
+      },
+      "conditions": {
+        "scene": "person present",
+        "position": "lower-right foreground",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "small (~26% of frame width)"
+      },
+      "limitations": "Person is present and not prohibited; expected prohibited label is teddy bear. Person count may vary if the composited object hides part of the torso. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "book-small-640x480",
+      "file": "book_small_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source resized to ~20% width and composited on neutral background",
+      "source_assets": [
+        "src_book.jpg"
+      ],
+      "expected_labels": [
+        "book"
+      ],
+      "expected_prohibited_labels": [
+        "book"
+      ],
+      "expected_counts": {
+        "book": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "small (~20% of frame width)"
+      },
+      "limitations": "Small book; may be missed by detector. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "remote-small-640x480",
+      "file": "remote_small_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source resized to ~20% width and composited on neutral background",
+      "source_assets": [
+        "src_remote.jpg"
+      ],
+      "expected_labels": [
+        "remote"
+      ],
+      "expected_prohibited_labels": [
+        "remote"
+      ],
+      "expected_counts": {
+        "remote": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "small (~20% of frame width)"
+      },
+      "limitations": "Small remote; may be missed by detector. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "knife-small-640x480",
+      "file": "knife_small_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source resized to ~20% width and composited on neutral background",
+      "source_assets": [
+        "src_knife.jpg"
+      ],
+      "expected_labels": [
+        "knife"
+      ],
+      "expected_prohibited_labels": [
+        "knife"
+      ],
+      "expected_counts": {
+        "knife": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "small (~20% of frame width)"
+      },
+      "limitations": "Small knife; may be missed by detector. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "handbag-small-640x480",
+      "file": "handbag_small_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source resized to ~20% width and composited on neutral background",
+      "source_assets": [
+        "src_handbag.jpg"
+      ],
+      "expected_labels": [
+        "handbag"
+      ],
+      "expected_prohibited_labels": [
+        "handbag"
+      ],
+      "expected_counts": {
+        "handbag": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "small (~20% of frame width)"
+      },
+      "limitations": "Small handbag; may be missed by detector. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "handbag-small-1024x1024",
+      "file": "handbag_small_1024x1024.png",
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "generation_method": "AI-generated source resized to ~20% width and composited on neutral background",
+      "source_assets": [
+        "src_handbag.jpg"
+      ],
+      "expected_labels": [
+        "handbag"
+      ],
+      "expected_prohibited_labels": [
+        "handbag"
+      ],
+      "expected_counts": {
+        "handbag": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "small (~20% of frame width)"
+      },
+      "limitations": "Small handbag; may be missed by detector. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "backpack-small-640x480",
+      "file": "backpack_small_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source resized to ~20% width and composited on neutral background",
+      "source_assets": [
+        "src_backpack.jpg"
+      ],
+      "expected_labels": [
+        "backpack"
+      ],
+      "expected_prohibited_labels": [
+        "backpack"
+      ],
+      "expected_counts": {
+        "backpack": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "small (~20% of frame width)"
+      },
+      "limitations": "Small backpack; may be missed by detector. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "teddy_bear-small-640x480",
+      "file": "teddy_bear_small_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "AI-generated source resized to ~20% width and composited on neutral background",
+      "source_assets": [
+        "src_teddy.jpg"
+      ],
+      "expected_labels": [
+        "teddy bear"
+      ],
+      "expected_prohibited_labels": [
+        "teddy bear"
+      ],
+      "expected_counts": {
+        "teddy bear": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none",
+        "scale": "small (~20% of frame width)"
+      },
+      "limitations": "Small teddy bear; may be missed by detector. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "multi-object-phone-handbag-640x480",
+      "file": "multi_object_phone_handbag_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "Composite of two AI-generated prohibited objects on neutral background",
+      "source_assets": [
+        "src_phone.jpg",
+        "src_handbag.jpg"
+      ],
+      "expected_labels": [
+        "cell phone",
+        "handbag"
+      ],
+      "expected_prohibited_labels": [
+        "cell phone",
+        "handbag"
+      ],
+      "expected_counts": {
+        "cell phone": 1,
+        "handbag": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "medium (~26% of frame width each)",
+        "position": "two-object composite (left and right)",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "limitations": "Multiple prohibited objects; tests counting and event behavior. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "multi-object-book-remote-640x480",
+      "file": "multi_object_book_remote_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "Composite of two AI-generated prohibited objects on neutral background",
+      "source_assets": [
+        "src_book.jpg",
+        "src_remote.jpg"
+      ],
+      "expected_labels": [
+        "book",
+        "remote"
+      ],
+      "expected_prohibited_labels": [
+        "book",
+        "remote"
+      ],
+      "expected_counts": {
+        "book": 1,
+        "remote": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "medium (~26% of frame width each)",
+        "position": "two-object composite (left and right)",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "limitations": "Multiple prohibited objects; tests counting and event behavior. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "multi-object-knife-teddy_bear-640x480",
+      "file": "multi_object_knife_teddy_bear_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "Composite of two AI-generated prohibited objects on neutral background",
+      "source_assets": [
+        "src_knife.jpg",
+        "src_teddy.jpg"
+      ],
+      "expected_labels": [
+        "knife",
+        "teddy bear"
+      ],
+      "expected_prohibited_labels": [
+        "knife",
+        "teddy bear"
+      ],
+      "expected_counts": {
+        "knife": 1,
+        "teddy bear": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "medium (~26% of frame width each)",
+        "position": "two-object composite (left and right)",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "limitations": "Multiple prohibited objects; tests counting and event behavior. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "multi-object-backpack-scissors-640x480",
+      "file": "multi_object_backpack_scissors_640x480.png",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "generation_method": "Composite of two AI-generated prohibited objects on neutral background",
+      "source_assets": [
+        "src_backpack.jpg",
+        "src_scissors.jpg"
+      ],
+      "expected_labels": [
+        "backpack",
+        "scissors"
+      ],
+      "expected_prohibited_labels": [
+        "backpack",
+        "scissors"
+      ],
+      "expected_counts": {
+        "backpack": 1,
+        "scissors": 1
+      },
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "medium (~26% of frame width each)",
+        "position": "two-object composite (left and right)",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "limitations": "Multiple prohibited objects; tests counting and event behavior. Pending human review.",
+      "kind": "image",
+      "negative": false,
+      "human_review_status": "pending_human_review"
+    }
+  ],
+  "sequences": [
+    {
+      "id": "seq-persistent",
+      "directory": "sequences/persistent",
+      "frames": 5,
+      "resolution": "640x480",
+      "object": "cell phone",
+      "expected_prohibited_labels": [
+        "cell phone"
+      ],
+      "visible_frames": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "description": "Object visible in all 5 frames",
+      "limitations": "Uses AI-generated phone image; detector recognition not guaranteed.",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "medium (~30% of frame width)",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "seq-single_frame",
+      "directory": "sequences/single_frame",
+      "frames": 5,
+      "resolution": "640x480",
+      "object": "cell phone",
+      "expected_prohibited_labels": [
+        "cell phone"
+      ],
+      "visible_frames": [
+        2
+      ],
+      "description": "Object visible in frame 2 only",
+      "limitations": "Uses AI-generated phone image; detector recognition not guaranteed.",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "medium (~30% of frame width)",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "seq-skipped_frame",
+      "directory": "sequences/skipped_frame",
+      "frames": 5,
+      "resolution": "640x480",
+      "object": "cell phone",
+      "expected_prohibited_labels": [
+        "cell phone"
+      ],
+      "visible_frames": [
+        1
+      ],
+      "description": "Object visible in frame 1 only (skipped by every-2nd schedule)",
+      "limitations": "Uses AI-generated phone image; detector recognition not guaranteed.",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "medium (~30% of frame width)",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "seq-scissors-persistent",
+      "directory": "sequences/seq-scissors-persistent",
+      "frames": 5,
+      "frame_pattern": "frame_%03d.png",
+      "resolution": "640x480",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "object": "scissors",
+      "source_assets": [
+        "src_scissors.jpg"
+      ],
+      "expected_prohibited_labels": [
+        "scissors"
+      ],
+      "visible_frames": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "description": "Object visible in all 5 frames",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "medium (~30% of frame width)",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "limitations": "Uses AI-generated scissors image; detector recognition not guaranteed. Pending human review.",
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "seq-handbag-persistent",
+      "directory": "sequences/seq-handbag-persistent",
+      "frames": 5,
+      "frame_pattern": "frame_%03d.png",
+      "resolution": "640x480",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "object": "handbag",
+      "source_assets": [
+        "src_handbag.jpg"
+      ],
+      "expected_prohibited_labels": [
+        "handbag"
+      ],
+      "visible_frames": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "description": "Object visible in all 5 frames",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "medium (~30% of frame width)",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "limitations": "Uses AI-generated handbag image; detector recognition not guaranteed. Pending human review.",
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "seq-scissors-short-lived",
+      "directory": "sequences/seq-scissors-short-lived",
+      "frames": 5,
+      "frame_pattern": "frame_%03d.png",
+      "resolution": "640x480",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "object": "scissors",
+      "source_assets": [
+        "src_scissors.jpg"
+      ],
+      "expected_prohibited_labels": [
+        "scissors"
+      ],
+      "visible_frames": [
+        1
+      ],
+      "description": "Object visible in frame 1 only (short-lived; skipped by every-2nd schedule)",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "medium (~30% of frame width)",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "limitations": "Uses AI-generated scissors image; detector recognition not guaranteed. Pending human review.",
+      "human_review_status": "pending_human_review"
+    },
+    {
+      "id": "seq-handbag-short-lived",
+      "directory": "sequences/seq-handbag-short-lived",
+      "frames": 5,
+      "frame_pattern": "frame_%03d.png",
+      "resolution": "640x480",
+      "dimensions": {
+        "width": 640,
+        "height": 480
+      },
+      "object": "handbag",
+      "source_assets": [
+        "src_handbag.jpg"
+      ],
+      "expected_prohibited_labels": [
+        "handbag"
+      ],
+      "visible_frames": [
+        1,
+        2
+      ],
+      "description": "Object visible in frames 1 and 2 only (short-lived, two frames)",
+      "conditions": {
+        "scene": "neutral background",
+        "scale": "medium (~30% of frame width)",
+        "position": "center",
+        "lighting": "normal",
+        "occlusion": "none"
+      },
+      "limitations": "Uses AI-generated handbag image; detector recognition not guaranteed. Pending human review.",
+      "human_review_status": "pending_human_review"
+    }
+  ],
+  "human_review_status": "pending_human_review"
+}

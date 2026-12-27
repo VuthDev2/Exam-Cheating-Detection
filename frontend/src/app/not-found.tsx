@@ -1,12 +1,14 @@
-import type { Metadata } from "next";
+"use client";
+
 import Link from "next/link";
 import { ArrowLeft, FileQuestion } from "lucide-react";
-
-export const metadata: Metadata = {
-  title: "Page not found",
-};
+import { useAuth } from "@/features/auth/auth-context";
+import { ROLE_HOME } from "@/lib/permissions";
 
 export default function NotFound() {
+  const { user } = useAuth();
+  const homeHref = user ? ROLE_HOME[user.role] : "/login";
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10 sm:px-6">
       <div className="w-full max-w-md rounded-xl border border-border bg-surface p-6 text-center shadow-card sm:p-8">
@@ -24,11 +26,11 @@ export default function NotFound() {
         </p>
         <div className="mt-6">
           <Link
-            href="/"
+            href={homeHref}
             className="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
           >
             <ArrowLeft className="h-4 w-4" />
-            Return to home
+            {user ? "Go to my workspace" : "Return to sign in"}
           </Link>
         </div>
       </div>

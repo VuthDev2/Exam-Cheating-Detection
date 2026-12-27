@@ -11,13 +11,19 @@ export default defineConfig({
   },
   fullyParallel: false,
   workers: 1,
-  retries: 1,
-  reporter: [["html", { outputFolder: "playwright-report", open: "never" }]],
+  // Retries are disabled so a flaky failure fails the run and stays visible.
+  // CI must use retries: 0 for the acceptance run; fix flakes in the tests.
+  retries: 0,
+  reporter: [
+    ["html", { outputFolder: "playwright-report", open: "never" }],
+    ["line"],
+  ],
   globalSetup: "./e2e/global-setup.ts",
   globalTeardown: "./e2e/global-teardown.ts",
   use: {
     baseURL: process.env.E2E_BASE_URL || `http://127.0.0.1:${frontendPort}`,
-    trace: "on-first-retry",
+    // Keep a trace for every failed test since retries do not run.
+    trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
   projects: [

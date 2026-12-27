@@ -40,7 +40,8 @@ export function canManageUsers(user: User | null) {
 }
 
 export function canManageExams(user: User | null) {
-  return hasRole(user, ["administrator", "supervisor"]);
+  // Exam and exam-session management is administrator-only (UX-2B).
+  return isRole(user, "administrator");
 }
 
 export function canMonitorSessions(user: User | null) {

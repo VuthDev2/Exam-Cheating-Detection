@@ -18,7 +18,6 @@ export const examFormSchema = z
       .refine((value) => Number.isFinite(value), "Duration is required.")
       .refine((value) => Number.isInteger(value), "Duration must be a whole number.")
       .refine((value) => value > 0, "Duration must be greater than 0."),
-    status: z.enum(["draft", "published", "archived"]),
   })
   .superRefine((values, ctx) => {
     if (values.scheduled_start && values.scheduled_end) {

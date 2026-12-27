@@ -4,7 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, RefreshCw, Square } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  FileText,
+  RefreshCw,
+  Square,
+  Video,
+} from "lucide-react";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +28,7 @@ import { ErrorState } from "@/components/feedback/error-state";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { AlertMessage } from "@/components/feedback/alert-message";
-import { monitoringApi } from "@/lib/api";
+import { monitoringApi, saveDownloadedBlob } from "@/lib/api";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { formatDateTime, shortId } from "@/lib/format";
 import {
@@ -45,6 +52,9 @@ import {
   useMonitoringSession,
   useRecentMonitoringEvents,
 } from "@/features/monitoring/queries";
+import { useMonitoringSocket } from "@/hooks/use-monitoring-socket";
+import { LiveCameraFeed } from "@/features/monitoring/live-camera-feed";
+import { SessionChatPanel } from "@/features/monitoring/session-chat-panel";
 
 export function MonitoringDetail({
   monitoringSessionId,
@@ -61,6 +71,9 @@ export function MonitoringDetail({
   const participantMap = useParticipantMap(examSessionId);
   const [confirmStop, setConfirmStop] = useState(false);
   const [actionResult, setActionResult] = useState<string | null>(null);
+  const [downloadBusy, setDownloadBusy] = useState<
+    "html" | "pdf" | "recording" | null
+  >(null);
 
   const session = query.data;
   const participant = session
@@ -69,6 +82,21 @@ export function MonitoringDetail({
   const student = useStudentDetail(participant?.student_id);
   const exam = useExam(examSessionQuery.data?.exam_id);
   const recentEvents = useRecentMonitoringEvents(session?.id);
+
+  useMonitoringSocket(
+    monitoringSessionId ? [`monitoring:${monitoringSessionId}`] : [],
+    (message) => {
+      if (
+        message.type === "frame_observed" ||
+        message.type === "monitoring_stopped" ||
+        message.type === "monitoring_started"
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: monitoringQueryKeys.all,
+        });
+      }
+    }
+  );
 
   const stopMutation = useMutation({
     mutationFn: () => monitoringApi.stop(monitoringSessionId),
@@ -94,6 +122,41 @@ export function MonitoringDetail({
       setActionResult(message);
       toast.error(message);
       setConfirmStop(false);
+    }
+  };
+
+  const handleDownloadReport = async (format: "html" | "pdf") => {
+    setDownloadBusy(format);
+    try {
+      const blob = await monitoringApi.downloadReport(
+        monitoringSessionId,
+        format
+      );
+      saveDownloadedBlob(
+        blob,
+        `monitoring-report-${monitoringSessionId}.${format}`
+      );
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    } finally {
+      setDownloadBusy(null);
+    }
+  };
+
+  const handleDownloadRecording = async () => {
+    setDownloadBusy("recording");
+    try {
+      const blob = await monitoringApi.downloadScreenRecording(
+        monitoringSessionId
+      );
+      saveDownloadedBlob(
+        blob,
+        `screen-recording-${monitoringSessionId}.webm`
+      );
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    } finally {
+      setDownloadBusy(null);
     }
   };
 
@@ -152,10 +215,41 @@ export function MonitoringDetail({
         title="Monitoring session"
         description={`Saved monitoring state for ${shortId(session.id)}.`}
         actions={
-          <Button variant="secondary" onClick={invalidate}>
-            <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
-            Refresh
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleDownloadReport("html")}
+              disabled={downloadBusy !== null}
+            >
+              <FileText className="mr-2 h-4 w-4" aria-hidden="true" />
+              {downloadBusy === "html" ? "Preparing…" : "HTML report"}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleDownloadReport("pdf")}
+              disabled={downloadBusy !== null}
+            >
+              <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+              {downloadBusy === "pdf" ? "Preparing…" : "PDF report"}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleDownloadRecording()}
+              disabled={downloadBusy !== null}
+            >
+              <Video className="mr-2 h-4 w-4" aria-hidden="true" />
+              {downloadBusy === "recording"
+                ? "Preparing…"
+                : "Screen recording"}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={invalidate}>
+              <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
+              Refresh
+            </Button>
+          </div>
         }
       />
 
@@ -165,102 +259,44 @@ export function MonitoringDetail({
         </AlertMessage>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
         <Card>
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <CardTitle>Lifecycle state</CardTitle>
-              <CardDescription>Saved monitoring session state.</CardDescription>
+              <CardTitle>Live student camera</CardTitle>
+              <CardDescription>
+                Real-time camera feed from the student&apos;s browser while
+                monitoring is active.
+              </CardDescription>
             </div>
-            {session.status !== "ended" && (
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={() => setConfirmStop(true)}
-                disabled={stopMutation.isPending}
+            <div className="flex items-center gap-2">
+              <StatusBadge tone={monitoringStatusBadgeVariant(session.status)}>
+                {monitoringStatusLabel(session.status)}
+              </StatusBadge>
+              <StatusBadge
+                tone={calibrationStatusBadgeVariant(session.calibration_status)}
               >
-                <Square className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
-                Stop session
-              </Button>
-            )}
+                {calibrationStatusLabel(session.calibration_status)}
+              </StatusBadge>
+            </div>
           </CardHeader>
           <CardContent>
-            <DetailList>
-              <DetailItem label="Monitoring status">
-                <StatusBadge
-                  tone={monitoringStatusBadgeVariant(session.status)}
-                >
-                  {monitoringStatusLabel(session.status)}
-                </StatusBadge>
-              </DetailItem>
-              <DetailItem label="Calibration status">
-                <StatusBadge
-                  tone={calibrationStatusBadgeVariant(
-                    session.calibration_status
-                  )}
-                >
-                  {calibrationStatusLabel(session.calibration_status)}
-                </StatusBadge>
-              </DetailItem>
-              <DetailItem label="Started at">
-                {session.started_at
-                  ? formatDateTime(session.started_at)
-                  : "Not started"}
-              </DetailItem>
-              <DetailItem label="Ended at">
-                {session.ended_at
-                  ? formatDateTime(session.ended_at)
-                  : "Not ended"}
-              </DetailItem>
-              <DetailItem label="Created">
-                {formatDateTime(session.created_at)}
-              </DetailItem>
-              <DetailItem label="Last updated">
-                {formatDateTime(session.updated_at)}
-              </DetailItem>
-              <DetailItem label="Monitoring session ID" mono wide>
-                {session.id}
-              </DetailItem>
-              <DetailItem label="Participant ID" mono wide>
-                {session.participant_id}
-              </DetailItem>
-            </DetailList>
+            <LiveCameraFeed
+              monitoringSessionId={monitoringSessionId}
+              isActive={
+                session.status === "connecting" ||
+                session.status === "calibrating" ||
+                session.status === "monitoring"
+              }
+            />
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Worker state</CardTitle>
-            <CardDescription>
-              Worker availability from the server process. This is separate
-              from the session lifecycle status.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <DetailList>
-              <DetailItem label="Worker availability">
-                <StatusBadge tone={workerRunning ? "success" : "neutral"}>
-                  {workerRunning ? "Running" : "Unavailable"}
-                </StatusBadge>
-              </DetailItem>
-              <DetailItem label="Worker state" mono>
-                {session.worker_state || "unavailable"}
-              </DetailItem>
-              <DetailItem label="Worker available flag">
-                {session.worker_available ? "true" : "false"}
-              </DetailItem>
-              <DetailItem label="Worker instance ID">
-                <span className="text-secondary">
-                  Not exposed by the backend API.
-                </span>
-              </DetailItem>
-            </DetailList>
-            <p className="text-xs leading-5 text-secondary">
-              A running worker does not confirm camera readiness, calibration
-              completion, frame reception, or an active video connection.
-            </p>
-          </CardContent>
-        </Card>
+        <SessionChatPanel
+          channel={`monitoring:${monitoringSessionId}`}
+          title="Student chat"
+          subtitle="Send a private real-time message to this student during the session."
+        />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -356,10 +392,153 @@ export function MonitoringDetail({
         </Card>
 
         <Card>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Recent saved events</CardTitle>
+              <CardDescription>
+                The newest automated observations for this monitoring session.
+              </CardDescription>
+            </div>
+            <Button asChild variant="secondary" size="sm">
+              <Link href={eventReviewHref}>Open event review</Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {recentEvents.isLoading ? (
+              <LoadingState label="Loading recent events…" />
+            ) : recentEvents.isError ? (
+              <ErrorState
+                message={getApiErrorMessage(recentEvents.error)}
+                onRetry={() => void recentEvents.refetch()}
+              />
+            ) : !recentEvents.data || recentEvents.data.length === 0 ? (
+              <EmptyState
+                title="No persisted events"
+                description="No saved events were returned for this monitoring session."
+              />
+            ) : (
+              <div className="divide-y divide-border">
+                {recentEvents.data.map((event) => (
+                  <div
+                    key={event.id}
+                    className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex rounded-md border border-border bg-background px-2 py-0.5 text-xs font-medium text-secondary">
+                          {eventTypeLabel(event.event_type)}
+                        </span>
+                        <span className="text-xs text-secondary">
+                          {formatDateTime(event.occurred_at)}
+                        </span>
+                      </div>
+                      <p className="text-sm text-foreground">
+                        {event.description}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 gap-4 text-xs text-secondary">
+                      <span>
+                        Confidence:{" "}
+                        {event.confidence === null
+                          ? "Not provided"
+                          : event.confidence}
+                      </span>
+                      <span>
+                        Face count:{" "}
+                        {event.face_count === null
+                          ? "Not available"
+                          : event.face_count}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Card>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <CardTitle>Lifecycle state</CardTitle>
+              <CardDescription>Saved monitoring session state.</CardDescription>
+            </div>
+            {session.status !== "ended" && (
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setConfirmStop(true)}
+                disabled={stopMutation.isPending}
+              >
+                <Square className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+                Stop session
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent>
+            <DetailList>
+              <DetailItem label="Started at">
+                {session.started_at
+                  ? formatDateTime(session.started_at)
+                  : "Not started"}
+              </DetailItem>
+              <DetailItem label="Ended at">
+                {session.ended_at
+                  ? formatDateTime(session.ended_at)
+                  : "Not ended"}
+              </DetailItem>
+              <DetailItem label="Created">
+                {formatDateTime(session.created_at)}
+              </DetailItem>
+              <DetailItem label="Last updated">
+                {formatDateTime(session.updated_at)}
+              </DetailItem>
+              <DetailItem label="Monitoring session ID" mono wide>
+                {session.id}
+              </DetailItem>
+              <DetailItem label="Participant ID" mono wide>
+                {session.participant_id}
+              </DetailItem>
+            </DetailList>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Worker state</CardTitle>
+            <CardDescription>
+              Worker availability from the server process.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <DetailList>
+              <DetailItem label="Worker availability">
+                <StatusBadge tone={workerRunning ? "success" : "neutral"}>
+                  {workerRunning ? "Running" : "Unavailable"}
+                </StatusBadge>
+              </DetailItem>
+              <DetailItem label="Worker state" mono>
+                {session.worker_state || "unavailable"}
+              </DetailItem>
+              <DetailItem label="Worker available flag">
+                {session.worker_available ? "true" : "false"}
+              </DetailItem>
+              <DetailItem label="Worker instance ID">
+                <span className="text-secondary">
+                  Not exposed by the backend API.
+                </span>
+              </DetailItem>
+            </DetailList>
+          </CardContent>
+        </Card>
+
+        <Card>
           <CardHeader>
             <CardTitle>Camera and video</CardTitle>
             <CardDescription>
-              Capabilities that are not available in the current backend.
+              Transport diagnostics.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -372,82 +551,12 @@ export function MonitoringDetail({
               </DetailItem>
               <DetailItem label="Video transport">Not connected</DetailItem>
               <DetailItem label="Real-time updates">
-                Not available (no WebSocket)
+                Available (WebSocket)
               </DetailItem>
             </DetailList>
-            <p className="text-xs leading-5 text-secondary">
-              Unknown values are shown as not reported. They are not zero
-              values.
-            </p>
           </CardContent>
         </Card>
       </div>
-
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle>Recent saved events</CardTitle>
-            <CardDescription>
-              The newest automated observations for this monitoring session.
-            </CardDescription>
-          </div>
-          <Button asChild variant="secondary" size="sm">
-            <Link href={eventReviewHref}>Open event review</Link>
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {recentEvents.isLoading ? (
-            <LoadingState label="Loading recent events…" />
-          ) : recentEvents.isError ? (
-            <ErrorState
-              message={getApiErrorMessage(recentEvents.error)}
-              onRetry={() => void recentEvents.refetch()}
-            />
-          ) : !recentEvents.data || recentEvents.data.length === 0 ? (
-            <EmptyState
-              title="No persisted events"
-              description="No saved events were returned for this monitoring session."
-            />
-          ) : (
-            <div className="divide-y divide-border">
-              {recentEvents.data.map((event) => (
-                <div
-                  key={event.id}
-                  className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex rounded-md border border-border bg-background px-2 py-0.5 text-xs font-medium text-secondary">
-                        {eventTypeLabel(event.event_type)}
-                      </span>
-                      <span className="text-xs text-secondary">
-                        {formatDateTime(event.occurred_at)}
-                      </span>
-                    </div>
-                    <p className="text-sm text-foreground">
-                      {event.description}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 gap-4 text-xs text-secondary">
-                    <span>
-                      Confidence:{" "}
-                      {event.confidence === null
-                        ? "Not provided"
-                        : event.confidence}
-                    </span>
-                    <span>
-                      Face count:{" "}
-                      {event.face_count === null
-                        ? "Not available"
-                        : event.face_count}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
 
       <ConfirmDialog
         open={confirmStop}

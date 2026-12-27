@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { AuthProvider, useAuth } from "@/features/auth/auth-context";
 import { apiRequest, getAccessToken } from "@/lib/api";
 import type { AuthStatus, User } from "@/types";
@@ -76,7 +76,7 @@ describe("AuthProvider", () => {
     expect(sessionStorage.length).toBe(0);
   });
 
-  it("authenticates, keeps the token in memory, and clears it on logout", async () => {
+  it("authenticates, keeps the token in memory and tab storage, and clears it on logout", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(makeLoginResponse()));
     const holder = renderConsumer();
 
@@ -91,7 +91,7 @@ describe("AuthProvider", () => {
     expect(holder.current!.user?.email).toBe("admin@example.com");
     expect(getAccessToken()).toBe("token-123");
     expect(localStorage.length).toBe(0);
-    expect(sessionStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(1);
 
     await act(async () => {
       await holder.current!.logout();
@@ -100,6 +100,51 @@ describe("AuthProvider", () => {
     expect(holder.current!.status).toBe("unauthenticated");
     expect(holder.current!.user).toBeNull();
     expect(getAccessToken()).toBeNull();
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("restores a saved tab session after reload", async () => {
+    sessionStorage.setItem(
+      "kit-exam.auth-session",
+      JSON.stringify({ token: "token-123", expiresAt: Date.now() + 60_000 })
+    );
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(adminUser));
+    vi.stubGlobal("fetch", fetchMock);
+    const holder = renderConsumer();
+
+    await waitFor(() => {
+      expect(holder.current!.status).toBe("authenticated");
+    });
+    expect(holder.current!.user?.email).toBe("admin@example.com");
+    expect(getAccessToken()).toBe("token-123");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/auth/me",
+      expect.any(Object)
+    );
+  });
+
+  it("clears a saved tab session when the token is rejected", async () => {
+    sessionStorage.setItem(
+      "kit-exam.auth-session",
+      JSON.stringify({ token: "token-123", expiresAt: Date.now() + 60_000 })
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse(
+          { error: { code: "unauthorized", message: "Invalid or expired token." } },
+          401
+        )
+      )
+    );
+    const holder = renderConsumer();
+
+    await waitFor(() => {
+      expect(holder.current!.status).toBe("unauthenticated");
+    });
+    expect(holder.current!.user).toBeNull();
+    expect(getAccessToken()).toBeNull();
+    expect(sessionStorage.length).toBe(0);
   });
 
   it("marks the session expired when the access token expires", async () => {

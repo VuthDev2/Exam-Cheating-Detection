@@ -3,6 +3,16 @@ import type { LucideIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
+type MetricTone = "neutral" | "primary" | "success" | "warning" | "danger";
+
+const ICON_TONE: Record<MetricTone, string> = {
+  neutral: "bg-accent text-secondary",
+  primary: "bg-primary-soft text-primary",
+  success: "bg-success/10 text-success",
+  warning: "bg-warning/10 text-warning",
+  danger: "bg-danger/10 text-danger",
+};
+
 interface MetricCardProps {
   label: string;
   value: number | string | null;
@@ -10,6 +20,7 @@ interface MetricCardProps {
   error?: boolean;
   hint?: string;
   icon?: LucideIcon;
+  tone?: MetricTone;
   href?: string;
   className?: string;
 }
@@ -21,6 +32,7 @@ export function MetricCard({
   error = false,
   hint,
   icon: Icon,
+  tone = "neutral",
   href,
   className,
 }: MetricCardProps) {
@@ -35,7 +47,7 @@ export function MetricCard({
       {Icon && (
         <span
           aria-hidden="true"
-          className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-md bg-accent text-secondary"
+          className={`absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-lg ${ICON_TONE[tone]}`}
         >
           <Icon className="h-4 w-4" />
         </span>

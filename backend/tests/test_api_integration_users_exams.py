@@ -93,8 +93,23 @@ class UsersExamsIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "disabled")
 
-    def test_supervisor_can_create_exam(self):
+    def test_supervisor_cannot_create_exam(self):
         self._login("supervisor@example.com")
+        response = self.client.post(
+            "/api/v1/exams",
+            json={
+                "title": "Exam One",
+                "description": "desc",
+                "scheduled_start": None,
+                "scheduled_end": None,
+                "duration_minutes": 30,
+                "status": "draft",
+            },
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_can_create_exam(self):
+        self._login("admin@example.com")
         response = self.client.post(
             "/api/v1/exams",
             json={
@@ -144,7 +159,7 @@ class UsersExamsIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
         self.assertEqual(response.status_code, 403)
 
     def test_exam_status_transition(self):
-        self._login("supervisor@example.com")
+        self._login("admin@example.com")
         response = self.client.post(
             "/api/v1/exams",
             json={
@@ -172,7 +187,7 @@ class UsersExamsIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
         self.assertEqual(response.status_code, 409)
 
     def test_delete_exam_with_session_conflict(self):
-        self._login("supervisor@example.com")
+        self._login("admin@example.com")
         response = self.client.post(
             "/api/v1/exams",
             json={
@@ -185,6 +200,11 @@ class UsersExamsIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
             },
         )
         exam_id = response.json()["id"]
+        response = self.client.patch(
+            f"/api/v1/exams/{exam_id}",
+            json={"status": "published"},
+        )
+        self.assertEqual(response.status_code, 200)
 
         response = self.client.post(
             "/api/v1/exam-sessions",
@@ -192,10 +212,10 @@ class UsersExamsIntegrationTests(ApiIntegrationTestBase, unittest.TestCase):
                 "exam_id": exam_id,
                 "scheduled_start": "2026-01-01T10:00:00Z",
                 "scheduled_end": "2026-01-01T11:00:00Z",
-                "status": "scheduled",
             },
         )
         self.assertEqual(response.status_code, 201)
 
         response = self.client.delete(f"/api/v1/exams/{exam_id}")
         self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["error"]["code"], "exam_not_deletable")

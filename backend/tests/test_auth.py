@@ -6,6 +6,7 @@ Camera-free and database-server-free. Uses in-memory SQLite.
 import threading
 import unittest
 import uuid
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 
 import jwt as pyjwt
@@ -428,3 +429,57 @@ class LoginRateLimitTests(unittest.TestCase):
         # Other account is not blocked.
         self.assertEqual(
             self._login("other@example.com", "wrong").status_code, 401)
+
+
+class LoginRateLimitStorageFailureTests(unittest.TestCase):
+
+    def setUp(self):
+        self.engine = make_engine()
+        self.Session = sessionmaker(
+            bind=self.engine, expire_on_commit=False)
+        self.session = self.Session()
+        self.user_id = str(uuid.uuid4())
+        self.session.add(User(
+            id=self.user_id, email="student@example.com",
+            full_name="Student", password_hash=hash_password("password123"),
+            role="student", status="active"))
+        self.session.commit()
+        self.session.close()
+
+        self._orig_engine = dependencies._engine
+        self._orig_factory = dependencies._session_factory
+        dependencies._engine = None
+        dependencies._session_factory = self.Session
+
+        self.app = create_app(Settings(
+            app_name="Rate Limit Failure Test API", api_prefix="/api/v1",
+            jwt_secret=SECRET,
+            login_rate_limit_window_seconds=60,
+            login_rate_limit_max_attempts_per_ip=100,
+            login_rate_limit_max_attempts_per_account=2))
+
+    def tearDown(self):
+        dependencies._engine = self._orig_engine
+        dependencies._session_factory = self._orig_factory
+        self.engine.dispose()
+
+    def _login(self, email, password):
+        return asgi_request(
+            self.app, "POST", "/api/v1/auth/login",
+            json_body={"email": email, "password": password})
+
+    def test_rate_limit_read_failure_returns_503(self):
+        with patch("api.routers.auth._count_attempts", side_effect=RuntimeError("db down")):
+            response = self._login("student@example.com", "password123")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(
+            response.json()["error"]["code"],
+            "authentication_unavailable")
+
+    def test_rate_limit_storage_recovery_allows_login(self):
+        with patch("api.routers.auth._count_attempts", side_effect=RuntimeError("db down")):
+            self.assertEqual(
+                self._login("student@example.com", "password123").status_code, 503)
+        # Storage available again.
+        response = self._login("student@example.com", "password123")
+        self.assertEqual(response.status_code, 200)

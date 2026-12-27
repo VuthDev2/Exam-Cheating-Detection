@@ -28,6 +28,11 @@ def create_monitoring_worker(
     if session_factory is None:
         session_factory = get_session_factory()
 
+    if "object_detector" not in worker_options:
+        from monitoring.object_detector import ObjectDetector
+
+        worker_options["object_detector"] = ObjectDetector()
+
     adapter = SqlAlchemyPersistenceAdapter(session_factory)
     return build_session_worker(
         monitoring_session_id=monitoring_session_id,
