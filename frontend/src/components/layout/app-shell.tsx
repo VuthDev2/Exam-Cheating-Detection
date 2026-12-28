@@ -146,14 +146,20 @@ export function AppShell({
         onClick={onNavigate}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+          "group flex items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-all duration-150",
           active
-            ? "bg-primary/10 text-primary-hover"
-            : "text-secondary hover:bg-accent hover:text-foreground",
+            ? "bg-primary-soft text-primary font-semibold ring-1 ring-inset ring-primary/15"
+            : "text-secondary hover:bg-accent/80 hover:text-foreground",
           compact && "w-full justify-start"
         )}
       >
-        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <Icon
+          className={cn(
+            "h-4 w-4 shrink-0 transition-colors",
+            active ? "text-primary" : "text-secondary group-hover:text-foreground"
+          )}
+          aria-hidden="true"
+        />
         <span className="truncate">{item.label}</span>
       </Link>
     );
@@ -298,118 +304,91 @@ export function AppShell({
       >
         Skip to main content
       </a>
-      <div className="min-h-screen bg-background">
-        {/* Mobile top bar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border bg-surface px-4 sm:px-6 lg:hidden">
-          <div className="flex items-center gap-2">
-            <Button
-              ref={menuButtonRef}
-              variant="ghost"
-              size="icon"
-              className="-ml-2"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Open navigation"
-              aria-expanded={mobileOpen}
-              aria-controls={MOBILE_NAV_ID}
-            >
-              <Menu className="h-5 w-5" aria-hidden="true" />
-            </Button>
-            <Link href={homeHref} className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <span className="text-[15px] font-semibold tracking-tight text-foreground">
-                KIT Exam
-              </span>
-            </Link>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">{profileMenu}</div>
-        </header>
-
-        {/* Desktop horizontal navigation */}
-        <header
-          id="app-desktop-navigation"
-          className="hidden border-b border-border bg-surface/95 backdrop-blur lg:block"
+      <div className="flex min-h-screen bg-background">
+        {/* Desktop left sidebar */}
+        <aside
+          aria-label="Workspace sidebar"
+          className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-border/90 lg:bg-surface/95 lg:backdrop-blur-md"
           inert={mobileOpen || undefined}
         >
-          <div className="mx-auto flex h-16 max-w-[1360px] items-center gap-6 px-4 sm:px-6 lg:px-page">
-            <Link
-              href={homeHref}
-              className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-subtle">
-                <ShieldCheck className="h-[18px] w-[18px]" aria-hidden="true" />
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-[15px] font-semibold leading-5 tracking-tight text-foreground">
+          {sidebarContent()}
+        </aside>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Mobile top bar */}
+          <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border/90 bg-surface/90 px-4 backdrop-blur-md sm:px-6 lg:hidden">
+            <div className="flex items-center gap-2">
+              <Button
+                ref={menuButtonRef}
+                variant="ghost"
+                size="icon"
+                className="-ml-2"
+                onClick={() => setMobileOpen(true)}
+                aria-label="Open navigation"
+                aria-expanded={mobileOpen}
+                aria-controls={MOBILE_NAV_ID}
+              >
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              </Button>
+              <Link href={homeHref} className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-subtle">
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="text-[15px] font-semibold tracking-tight text-foreground">
                   KIT Exam
                 </span>
-                <span className="block truncate text-meta text-secondary">
-                  {workspaceLabel}
-                </span>
-              </span>
-            </Link>
-
-            <nav
-              aria-label="Primary navigation"
-              className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
-              {navGroups.map((group) => (
-                <div
-                  key={group.label}
-                  role="group"
-                  aria-label={group.label}
-                  className="flex shrink-0 items-center gap-1"
-                >
-                  <span className="sr-only">{group.label}</span>
-                  {group.items.map((item) => renderNavItem(item))}
-                </div>
-              ))}
-            </nav>
-
-            <div className="flex shrink-0 items-center gap-2">{profileMenu}</div>
-          </div>
-        </header>
-
-        {/* Breadcrumbs bar */}
-        <div className="border-b border-border bg-background px-4 py-2 sm:px-6 lg:px-page">
-          <div className="mx-auto max-w-[1360px]">
-            <Breadcrumbs items={getBreadcrumbsSafe(pathname, role, workspaceLabel)} />
-          </div>
-        </div>
-
-        {mobileOpen && (
-          <div className="fixed inset-0 z-40 lg:hidden">
-            <div
-              data-testid="navigation-backdrop"
-              className="absolute inset-0 bg-foreground/40 backdrop-blur-[2px]"
-              onClick={() => setMobileOpen(false)}
-              aria-hidden="true"
-            />
-            <aside
-              id={MOBILE_NAV_ID}
-              ref={drawerRef}
-              role="dialog"
-              aria-modal="true"
-              aria-label="Navigation menu"
-              tabIndex={-1}
-              className="absolute bottom-3 left-3 top-3 w-[272px] max-w-[85vw] overflow-hidden rounded-2xl border border-rail-border bg-rail shadow-pop outline-none"
-            >
-              {sidebarContent(() => setMobileOpen(false))}
-            </aside>
-          </div>
-        )}
-
-        <div inert={mobileOpen || undefined}>
-          <main
-            id="main-content"
-            className="min-w-0 flex-1 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-page lg:py-page"
-            tabIndex={-1}
-          >
-            <div className="mx-auto min-w-0 w-full max-w-[1360px]">
-              {children}
+              </Link>
             </div>
-          </main>
+            <div className="flex shrink-0 items-center gap-2">{profileMenu}</div>
+          </header>
+
+          {/* Desktop sticky top bar with breadcrumbs & user menu */}
+          <header
+            id="app-desktop-navigation"
+            className="sticky top-0 z-20 hidden h-16 items-center justify-between gap-4 border-b border-border/80 bg-surface/85 px-6 backdrop-blur-md lg:flex lg:px-8"
+            inert={mobileOpen || undefined}
+          >
+            <div className="min-w-0 flex-1">
+              <Breadcrumbs
+                items={getBreadcrumbsSafe(pathname, role, workspaceLabel)}
+              />
+            </div>
+            <div className="flex shrink-0 items-center gap-3">{profileMenu}</div>
+          </header>
+
+          {mobileOpen && (
+            <div className="fixed inset-0 z-40 lg:hidden">
+              <div
+                data-testid="navigation-backdrop"
+                className="absolute inset-0 bg-foreground/40 backdrop-blur-[2px]"
+                onClick={() => setMobileOpen(false)}
+                aria-hidden="true"
+              />
+              <aside
+                id={MOBILE_NAV_ID}
+                ref={drawerRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Navigation menu"
+                tabIndex={-1}
+                className="absolute bottom-3 left-3 top-3 w-[272px] max-w-[85vw] overflow-hidden rounded-2xl border border-border bg-surface shadow-pop outline-none"
+              >
+                {sidebarContent(() => setMobileOpen(false))}
+              </aside>
+            </div>
+          )}
+
+          <div className="flex-1" inert={mobileOpen || undefined}>
+            <main
+              id="main-content"
+              className="min-w-0 flex-1 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+              tabIndex={-1}
+            >
+              <div className="mx-auto w-full min-w-0 max-w-[1280px]">
+                {children}
+              </div>
+            </main>
+          </div>
         </div>
       </div>
     </TooltipProviderWrapper>

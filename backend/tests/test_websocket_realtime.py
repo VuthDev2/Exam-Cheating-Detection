@@ -157,6 +157,111 @@ class MonitoringWebSocketTests(ApiIntegrationTestBase, unittest.TestCase):
                 self.monitoring_session_id,
             )
 
+    def test_first_message_auth_and_channel_authorization(self):
+        session = self.session_factory()
+        other_student = seed_user(
+            session, email="other_student@example.com", password="password123",
+            role="student",
+        )
+        unassigned_supervisor = seed_user(
+            session, email="other_sup@example.com", password="password123",
+            role="supervisor",
+        )
+        session.close()
+
+        other_student_token = self.login(
+            "other_student@example.com", "password123"
+        )
+        unassigned_sup_token = self.login(
+            "other_sup@example.com", "password123"
+        )
+        owner_student_token = self.login(
+            "student@example.com", "password123"
+        )
+
+        # First-message auth succeeds and forbids subscribing to another student's channel
+        with self.client.websocket_connect("/api/v1/ws") as websocket:
+            websocket.send_json({"action": "auth", "token": other_student_token})
+            self.assertEqual(websocket.receive_json(), {"type": "authenticated"})
+
+            websocket.send_json(
+                {
+                    "action": "subscribe",
+                    "channel": f"monitoring:{self.monitoring_session_id}",
+                }
+            )
+            self.assertEqual(
+                websocket.receive_json(),
+                {"type": "error", "detail": "forbidden"},
+            )
+
+            websocket.send_json(
+                {
+                    "action": "subscribe",
+                    "channel": f"exam-session:{self.exam_session_id}",
+                }
+            )
+            self.assertEqual(
+                websocket.receive_json(),
+                {"type": "error", "detail": "forbidden"},
+            )
+
+        # Unassigned supervisor cannot subscribe to unassigned session channels
+        with self.client.websocket_connect(
+            f"/api/v1/ws?token={unassigned_sup_token}"
+        ) as websocket:
+            websocket.send_json(
+                {
+                    "action": "subscribe",
+                    "channel": f"monitoring:{self.monitoring_session_id}",
+                }
+            )
+            self.assertEqual(
+                websocket.receive_json(),
+                {"type": "error", "detail": "forbidden"},
+            )
+
+        # Supervisor cannot inject live_frame on student's monitoring channel
+        with self.client.websocket_connect(
+            f"/api/v1/ws?token={self.supervisor_token}"
+        ) as websocket:
+            websocket.send_json(
+                {
+                    "action": "live_frame",
+                    "channel": f"monitoring:{self.monitoring_session_id}",
+                    "frame": "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+                }
+            )
+            self.assertEqual(
+                websocket.receive_json(),
+                {"type": "error", "detail": "forbidden"},
+            )
+
+        # Owner student can subscribe to own monitoring channel
+        with self.client.websocket_connect("/api/v1/ws") as websocket:
+            websocket.send_json({"action": "auth", "token": owner_student_token})
+            self.assertEqual(websocket.receive_json(), {"type": "authenticated"})
+            websocket.send_json(
+                {
+                    "action": "subscribe",
+                    "channel": f"monitoring:{self.monitoring_session_id}",
+                }
+            )
+            self.assertEqual(
+                websocket.receive_json(),
+                {
+                    "type": "subscribed",
+                    "channel": f"monitoring:{self.monitoring_session_id}",
+                },
+            )
+
+    def test_rejects_missing_query_auth_handshake(self):
+        with self.assertRaises(WebSocketDisconnect) as context:
+            with self.client.websocket_connect("/api/v1/ws") as websocket:
+                websocket.send_json({"action": "subscribe", "channel": "monitoring:abc"})
+                websocket.receive_json()
+        self.assertEqual(context.exception.code, 4401)
+
 
 if __name__ == "__main__":
     unittest.main()

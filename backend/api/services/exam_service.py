@@ -306,6 +306,8 @@ class ExamService:
         exam_id: str,
         scheduled_start,
         scheduled_end,
+        allow_link_join: bool = False,
+        join_code: str | None = None,
     ) -> ExamSession:
         if scheduled_end <= scheduled_start:
             raise ValueError(
@@ -327,11 +329,16 @@ class ExamService:
             raise ExamArchivedError(
                 "Cannot create sessions for an archived exam."
             )
+        normalized_code = (
+            join_code.strip() if isinstance(join_code, str) and join_code.strip() else None
+        )
         exam_session = ExamSession(
             exam_id=exam_id,
             scheduled_start=scheduled_start,
             scheduled_end=scheduled_end,
             status="scheduled",
+            allow_link_join=bool(allow_link_join),
+            join_code=normalized_code,
         )
         session.add(exam_session)
         session.flush()
@@ -495,6 +502,14 @@ class ExamService:
                 if value is None:
                     continue
                 setattr(exam_session, key, value)
+            elif key == "allow_link_join" and value is not None:
+                exam_session.allow_link_join = bool(value)
+            elif key == "join_code":
+                exam_session.join_code = (
+                    value.strip()
+                    if isinstance(value, str) and value.strip()
+                    else None
+                )
         session.flush()
         return exam_session
 

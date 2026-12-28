@@ -225,6 +225,8 @@ export interface ExamSession {
   status: ExamSessionStatus;
   started_at: string | null;
   ended_at: string | null;
+  allow_link_join?: boolean;
+  join_code?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -308,6 +310,8 @@ export interface StudentExamSessionContext {
     scheduled_end: string;
     started_at: string | null;
     ended_at: string | null;
+    allow_link_join?: boolean;
+    requires_join_code?: boolean;
   };
   exam: {
     title: string;

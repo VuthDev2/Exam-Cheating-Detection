@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -125,7 +125,18 @@ function CreateSessionForm({
 }) {
   const form = useForm<CreateExamSessionValues>({
     resolver: zodResolver(createExamSessionSchema),
-    defaultValues: { exam_id: "", scheduled_start: "", scheduled_end: "" },
+    defaultValues: {
+      exam_id: "",
+      scheduled_start: "",
+      scheduled_end: "",
+      allow_link_join: false,
+      join_code: "",
+    },
+  });
+
+  const allowLinkJoin = useWatch({
+    control: form.control,
+    name: "allow_link_join",
   });
 
   const mutation = useMutation({
@@ -146,6 +157,14 @@ function CreateSessionForm({
         exam_id: values.exam_id,
         scheduled_start: start,
         scheduled_end: end,
+        ...(values.allow_link_join
+          ? {
+              allow_link_join: true,
+              ...(values.join_code?.trim()
+                ? { join_code: values.join_code.trim() }
+                : {}),
+            }
+          : {}),
       });
       toast.success("Exam session created.");
       invalidate();
@@ -267,6 +286,39 @@ function CreateSessionForm({
               {...form.register("scheduled_end")}
             />
           </FormField>
+        </div>
+
+        <div className="space-y-3 rounded-lg border border-border bg-surface-subtle p-3.5">
+          <label className="flex items-start gap-2.5 text-sm text-foreground">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 rounded border-border accent-primary"
+              {...form.register("allow_link_join")}
+            />
+            <span>
+              <span className="font-medium">
+                Allow students to join via shared exam link
+              </span>
+              <span className="block text-xs text-secondary">
+                Students who open the exam link are enrolled automatically when
+                they join.
+              </span>
+            </span>
+          </label>
+          {allowLinkJoin && (
+            <FormField
+              id="session-join-code"
+              label="Class join code (optional)"
+              helper="Leave blank for open link join, or set a short code like CS101."
+            >
+              <Input
+                id="session-join-code"
+                type="text"
+                placeholder="e.g. CS101-MIDTERM"
+                {...form.register("join_code")}
+              />
+            </FormField>
+          )}
         </div>
 
         {formError && <FormErrorBox>{formError}</FormErrorBox>}

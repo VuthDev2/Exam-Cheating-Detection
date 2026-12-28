@@ -39,6 +39,10 @@ class JoinWindowClosedError(ValueError):
 
 class ParticipantNotJoinedError(ValueError):
     """Raised when a participant has not joined before submitting."""
+
+
+class InvalidJoinCodeError(PermissionError):
+    """Raised when a student supplies an invalid exam join code."""
 from api.services.monitoring_notice_acknowledgement_service import (
     MonitoringNoticeAcknowledgementService,
     CURRENT_MONITORING_NOTICE_VERSION,
@@ -241,6 +245,72 @@ class ParticipantService:
         session.flush()
         return participant
 
+    def join_via_link(
+        self,
+        session: Session,
+        *,
+        exam_session: ExamSession,
+        student_id: str,
+        join_code: str | None = None,
+        now: datetime | None = None,
+    ) -> Participant:
+        """Auto-enroll and join a student for a link-join-enabled session."""
+        if now is None:
+            now = datetime.now(timezone.utc)
+        self._ensure_exam_not_draft(session, exam_session)
+        if exam_session.status in ("cancelled", "finished"):
+            raise SessionTerminalError(
+                "Cannot join a finished or cancelled session."
+            )
+        if exam_session.status != "running":
+            raise SessionNotRunningError(
+                "Cannot join a session that is not running."
+            )
+        start = _as_utc(exam_session.scheduled_start)
+        end = _as_utc(exam_session.scheduled_end)
+        if now < start or now > end:
+            raise JoinWindowClosedError(
+                "Join is outside the permitted window."
+            )
+        if not exam_session.allow_link_join:
+            raise PermissionError("Insufficient permissions.")
+        expected = (exam_session.join_code or "").strip()
+        if expected:
+            supplied = (join_code or "").strip()
+            if supplied.upper() != expected.upper():
+                raise InvalidJoinCodeError(
+                    "Invalid or missing exam join code."
+                )
+
+        existing = self.find_assignment(
+            session,
+            exam_session_id=exam_session.id,
+            student_id=student_id,
+        )
+        if existing is not None:
+            return self.join(session, participant=existing, now=now)
+
+        participant = Participant(
+            exam_session_id=exam_session.id,
+            student_id=student_id,
+            join_status="joined",
+            joined_at=now,
+        )
+        session.add(participant)
+        try:
+            session.flush()
+        except IntegrityError:
+            session.rollback()
+            existing = self.find_assignment(
+                session,
+                exam_session_id=exam_session.id,
+                student_id=student_id,
+            )
+            if existing is None:
+                raise
+            return self.join(session, participant=existing, now=now)
+        return participant
+
     def submit(
         self,
         session: Session,
@@ -296,7 +366,7 @@ class ParticipantService:
             exam_session_id=exam_session_id,
             student_id=student_id,
         )
-        if participant is None:
+        if participant is None and not exam_session.allow_link_join:
             raise PermissionError("Insufficient permissions.")
         exam = session.get(Exam, exam_session.exam_id)
         if exam is not None and exam.status == "draft":
@@ -315,14 +385,20 @@ class ParticipantService:
         )
 
         monitoring_service = MonitoringSessionService()
-        monitoring_session = monitoring_service.get_by_participant(
-            session, participant.id
+        monitoring_session = (
+            monitoring_service.get_by_participant(session, participant.id)
+            if participant is not None
+            else None
         )
-        attempt = session.scalar(
-            select(ExamAttempt).where(
-                ExamAttempt.exam_session_id == exam_session_id,
-                ExamAttempt.participant_id == participant.id,
+        attempt = (
+            session.scalar(
+                select(ExamAttempt).where(
+                    ExamAttempt.exam_session_id == exam_session_id,
+                    ExamAttempt.participant_id == participant.id,
+                )
             )
+            if participant is not None
+            else None
         )
         monitoring_active = (
             monitoring_session is not None
@@ -333,7 +409,8 @@ class ParticipantService:
         now = datetime.now(timezone.utc)
         terminal = exam_session.status in ("finished", "cancelled")
         running = exam_session.status == "running"
-        joined = participant.join_status in ("joined", "submitted")
+        join_status = participant.join_status if participant is not None else "invited"
+        joined = join_status in ("joined", "submitted")
 
         blocking_reasons = []
         if exam is not None and exam.status == "draft":
@@ -355,7 +432,7 @@ class ParticipantService:
         # readiness
         if terminal:
             readiness = "completed"
-        elif participant.join_status == "submitted":
+        elif join_status == "submitted":
             readiness = "completed"
         elif not running:
             readiness = "not_running"
@@ -381,7 +458,7 @@ class ParticipantService:
         can_join = (
             running
             and not terminal
-            and participant.join_status == "invited"
+            and join_status == "invited"
             and now >= _as_utc(exam_session.scheduled_start)
             and now <= _as_utc(exam_session.scheduled_end)
         )
@@ -389,7 +466,7 @@ class ParticipantService:
             exam is not None
             and exam.status != "draft"
             and exam_session.status in ("scheduled", "running")
-            and participant.join_status not in ("absent", "submitted")
+            and join_status not in ("absent", "submitted")
             and not acknowledged
         )
         can_start_monitoring = (
@@ -413,15 +490,15 @@ class ParticipantService:
         can_submit = (
             running
             and not terminal
-            and participant.join_status == "joined"
+            and join_status == "joined"
         )
         can_start_attempt = (
             running
             and not terminal
-            and participant.join_status == "joined"
+            and join_status == "joined"
             and acknowledged
             and monitoring_active
-            and participant.submitted_at is None
+            and (participant is None or participant.submitted_at is None)
             and (attempt is None or attempt.status == "in_progress")
         )
 
@@ -433,6 +510,8 @@ class ParticipantService:
                 "scheduled_end": exam_session.scheduled_end,
                 "started_at": exam_session.started_at,
                 "ended_at": exam_session.ended_at,
+                "allow_link_join": bool(exam_session.allow_link_join),
+                "requires_join_code": bool(exam_session.join_code),
             },
             "exam": {
                 "title": exam.title if exam is not None else "",
@@ -445,9 +524,9 @@ class ParticipantService:
                 "external_exam_url": None,
             },
             "participation": {
-                "join_status": participant.join_status,
-                "joined_at": participant.joined_at,
-                "submitted_at": participant.submitted_at,
+                "join_status": join_status,
+                "joined_at": participant.joined_at if participant is not None else None,
+                "submitted_at": participant.submitted_at if participant is not None else None,
             },
             "monitoring_notice": {
                 "notice_version": CURRENT_MONITORING_NOTICE_VERSION,

@@ -441,6 +441,38 @@ export function StudentExamAttempt({ sessionId }: { sessionId: string }) {
     }
   };
 
+  const autoStartedRef = useRef(false);
+  useEffect(() => {
+    if (autoStartedRef.current) return;
+    if (typeof window === "undefined") return;
+    let autoStart = false;
+    try {
+      const key = `kit-exam:autostart:${sessionId}`;
+      autoStart = window.sessionStorage.getItem(key) === "1";
+      if (autoStart) {
+        window.sessionStorage.removeItem(key);
+      }
+    } catch {
+      autoStart = false;
+    }
+    if (!autoStart) return;
+    if (
+      !attempt &&
+      !attemptQuery.isLoading &&
+      !createAttempt.isPending &&
+      contextQuery.data?.actions.can_start_attempt
+    ) {
+      autoStartedRef.current = true;
+      void createAttempt.mutateAsync().catch(() => {});
+    }
+  }, [
+    attempt,
+    attemptQuery.isLoading,
+    contextQuery.data?.actions.can_start_attempt,
+    createAttempt,
+    sessionId,
+  ]);
+
   const handleSubmit = async () => {
     setSubmitError(null);
     setSubmitting(true);
@@ -453,6 +485,8 @@ export function StudentExamAttempt({ sessionId }: { sessionId: string }) {
         return;
       }
       await submitAttempt.mutateAsync();
+      proctoringCtx?.stopCamera(true);
+      proctoringCtx?.stopScreenRecording();
       setConfirmOpen(false);
     } catch (error) {
       setSubmitError(getApiErrorMessage(error));
@@ -563,9 +597,16 @@ export function StudentExamAttempt({ sessionId }: { sessionId: string }) {
           <h1 className="text-section-title text-foreground">
             {context.exam.title}
           </h1>
-          {attempt && attempt.status === "in_progress" && (
-            <ExamCountdownTimer deadline={attempt.deadline} />
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {attempt &&
+              attempt.status === "in_progress" &&
+              proctoringCtx?.capturing && (
+                <StatusBadge tone="success">Proctoring active</StatusBadge>
+              )}
+            {attempt && attempt.status === "in_progress" && (
+              <ExamCountdownTimer deadline={attempt.deadline} />
+            )}
+          </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-2">

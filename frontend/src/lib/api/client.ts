@@ -475,11 +475,15 @@ export interface ExamSessionCreateInput {
   exam_id: string;
   scheduled_start: string;
   scheduled_end: string;
+  allow_link_join?: boolean;
+  join_code?: string | null;
 }
 
 export interface ExamSessionUpdateInput {
   scheduled_start?: string;
   scheduled_end?: string;
+  allow_link_join?: boolean;
+  join_code?: string | null;
 }
 
 export interface ExamSessionLifecycleAction {
@@ -535,9 +539,12 @@ export const examSessionsApi = {
     apiRequest<StudentExamSessionContext>(
       `/exam-sessions/${sessionId}/student-context`
     ),
-  join: (sessionId: string) =>
+  join: (sessionId: string, joinCode?: string) =>
     apiRequest<Participant>(`/exam-sessions/${sessionId}/join`, {
       method: "POST",
+      ...(joinCode !== undefined && joinCode.trim()
+        ? { body: { join_code: joinCode.trim() } }
+        : {}),
     }),
   submit: (sessionId: string) =>
     apiRequest<Participant>(`/exam-sessions/${sessionId}/submit`, {

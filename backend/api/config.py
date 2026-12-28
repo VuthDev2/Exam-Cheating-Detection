@@ -43,6 +43,8 @@ class Settings:
     # Empty means "not configured". Database access must not
     # start until a real value is supplied via the environment.
     database_url: str = ""
+    # Optional Redis URL for multi-worker WebSocket pub/sub and live frames.
+    redis_url: str = ""
     # Empty means no cross-origin browser access by default.
     cors_allowed_origins: tuple[str, ...] = ()
     # Trusted proxy addresses allowed to set forwarded IP headers.
@@ -132,6 +134,7 @@ class Settings:
             api_prefix=os.getenv("API_PREFIX", "/api/v1"),
             debug=_env_bool("APP_DEBUG", default=False),
             database_url=os.getenv("DATABASE_URL", ""),
+            redis_url=os.getenv("REDIS_URL", ""),
             cors_allowed_origins=_env_list("CORS_ALLOWED_ORIGINS"),
             trusted_proxy_ips=_env_list("TRUSTED_PROXY_IPS"),
             jwt_secret=os.getenv("JWT_SECRET", ""),

@@ -207,7 +207,7 @@ export function StudentShell({ children }: { children: React.ReactNode }) {
       <div className="min-h-screen bg-background">
         <header
           inert={mobileOpen || undefined}
-          className="sticky top-0 z-30 border-b border-border bg-surface"
+          className="sticky top-0 z-30 border-b border-border/80 bg-surface/85 backdrop-blur-md"
         >
           <div className="mx-auto flex h-16 w-full max-w-[1120px] items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:gap-6 lg:px-8">
             {!isAttemptMode && (

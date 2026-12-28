@@ -25,7 +25,7 @@ import {
 
 /** Shared flat surface used by student sections. Subtle border, soft shadow. */
 export const studentSurfaceClass =
-  "min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-subtle";
+  "min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-subtle transition-shadow duration-200 hover:shadow-card";
 
 const SESSION_PRIORITY: Record<ExamSessionStatus, number> = {
   running: 0,
@@ -394,9 +394,9 @@ export function WorkflowProgress({
               className={cn(
                 "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
                 item.done
-                  ? "bg-primary text-white"
+                  ? "bg-primary text-white shadow-sm"
                   : isCurrent
-                    ? "border-2 border-primary bg-surface text-primary"
+                    ? "border-2 border-primary bg-surface text-primary ring-4 ring-primary/15"
                     : "border border-border bg-background text-secondary"
               )}
             >

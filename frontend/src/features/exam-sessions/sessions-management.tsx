@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Plus, X } from "lucide-react";
+import { Copy, Plus, X } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import {
   FilterGroup,
@@ -142,9 +142,28 @@ export function SessionsManagement() {
         header: "",
         meta: { className: "whitespace-nowrap text-right" },
         cell: ({ row }) => (
-          <Button asChild variant="secondary" size="sm">
-            <Link href={`/admin/exam-sessions/${row.original.id}`}>View</Link>
-          </Button>
+          <div className="inline-flex items-center justify-end gap-1.5">
+            {row.original.allow_link_join && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const link = `${window.location.origin}/student/exams/${row.original.id}`;
+                  void navigator.clipboard?.writeText(link).then(
+                    () => toast.success("Exam link copied to clipboard."),
+                    () => toast.error("Could not copy exam link.")
+                  );
+                }}
+              >
+                <Copy className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                Copy link
+              </Button>
+            )}
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`/admin/exam-sessions/${row.original.id}`}>View</Link>
+            </Button>
+          </div>
         ),
       },
     ],

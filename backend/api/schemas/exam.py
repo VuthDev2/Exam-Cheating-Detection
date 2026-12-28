@@ -131,6 +131,9 @@ class ExamSessionBase(BaseModel):
 class ExamSessionCreate(ExamSessionBase):
     model_config = ConfigDict(extra="forbid")
 
+    allow_link_join: bool = False
+    join_code: str | None = None
+
 
 class ExamSessionUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -138,6 +141,8 @@ class ExamSessionUpdate(BaseModel):
     scheduled_start: datetime | None = None
     scheduled_end: datetime | None = None
     status: str | None = None
+    allow_link_join: bool | None = None
+    join_code: str | None = None
 
     @model_validator(mode="after")
     def validate_schedule(self):
@@ -182,8 +187,16 @@ class ExamSessionRead(BaseModel):
     status: str
     started_at: datetime | None
     ended_at: datetime | None
+    allow_link_join: bool = False
+    join_code: str | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class StudentJoinRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    join_code: str | None = None
 
 
 class StudentExamSessionSummary(BaseModel):
@@ -195,6 +208,8 @@ class StudentExamSessionSummary(BaseModel):
     scheduled_end: datetime
     started_at: datetime | None
     ended_at: datetime | None
+    allow_link_join: bool = False
+    requires_join_code: bool = False
 
 
 class StudentExamSummary(BaseModel):

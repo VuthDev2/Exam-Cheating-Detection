@@ -82,7 +82,7 @@ class MonitoringNoticeAcknowledgementService:
                 Participant.student_id == student_id,
             )
         )
-        if assignment is None:
+        if assignment is None and not exam_session.allow_link_join:
             raise ValueError("Insufficient permissions.")
 
         existing = self.get_for_student_exam(

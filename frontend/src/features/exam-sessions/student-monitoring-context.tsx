@@ -200,18 +200,48 @@ export function StudentExamMonitoringProvider({
   const flushRecordingQueue = async () => {
     if (recordingUploadingRef.current) return;
     recordingUploadingRef.current = true;
+    const MAX_QUEUE_CHUNKS = 24;
+    const RETRY_DELAYS_MS = [500, 1500, 3000];
     try {
       while (recordingQueueRef.current.length > 0) {
+        if (recordingQueueRef.current.length > MAX_QUEUE_CHUNKS) {
+          // Keep the first chunk (WebM header) if possible and drop oldest overflow.
+          recordingQueueRef.current.splice(
+            1,
+            recordingQueueRef.current.length - MAX_QUEUE_CHUNKS
+          );
+        }
         const id = monitoringIdRef.current;
         if (!id) {
           recordingQueueRef.current = [];
           break;
         }
         const chunk = recordingQueueRef.current[0];
-        try {
-          await monitoringApi.uploadScreenRecordingChunk(id, chunk);
-        } catch {
-          // Drop rejected chunk.
+        let uploaded = false;
+        for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+          try {
+            await monitoringApi.uploadScreenRecordingChunk(id, chunk);
+            uploaded = true;
+            if (attempt > 0) {
+              setNetworkStatus("recovered");
+            }
+            break;
+          } catch (error) {
+            const status = (error as { status?: number } | null)?.status;
+            // Do not retry deterministic 4xx client errors.
+            if (typeof status === "number" && status >= 400 && status < 500) {
+              break;
+            }
+            if (attempt < RETRY_DELAYS_MS.length) {
+              setNetworkStatus("reconnecting");
+              await new Promise((resolve) =>
+                setTimeout(resolve, RETRY_DELAYS_MS[attempt])
+              );
+            }
+          }
+        }
+        if (!uploaded) {
+          // Bounded failure: drop this chunk after retries so later chunks can proceed.
         }
         recordingQueueRef.current.shift();
       }

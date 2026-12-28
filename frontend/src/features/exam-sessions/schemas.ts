@@ -35,11 +35,17 @@ export const createExamSessionSchema = z
   .object({
     exam_id: z.string().min(1, "Exam is required."),
     ...scheduleShape,
+    allow_link_join: z.boolean().optional(),
+    join_code: z.string().optional(),
   })
   .superRefine(refineSchedule);
 
 export const updateExamSessionSchema = z
-  .object(scheduleShape)
+  .object({
+    ...scheduleShape,
+    allow_link_join: z.boolean().optional(),
+    join_code: z.string().optional(),
+  })
   .superRefine(refineSchedule);
 
 export type CreateExamSessionValues = z.infer<

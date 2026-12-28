@@ -1,4 +1,6 @@
 
+import threading
+
 import cv2
 import mediapipe as mp
 
@@ -43,3 +45,43 @@ class FaceDetector:
 
     def close(self):
         self.detector.close()
+
+
+class SharedFaceDetector:
+    """Thread-safe proxy to a single shared FaceDetector instance."""
+
+    def __init__(self, detector: FaceDetector):
+        self._inner = detector
+        self._lock = threading.Lock()
+        self._closed = False
+
+    def detect(self, frame):
+        with self._lock:
+            return self._inner.detect(frame)
+
+    def close(self):
+        return None
+
+
+_shared_face_lock = threading.Lock()
+_shared_face_detector: SharedFaceDetector | None = None
+
+
+def get_shared_face_detector() -> SharedFaceDetector:
+    """Return the process-wide shared FaceDetector proxy."""
+    global _shared_face_detector
+    with _shared_face_lock:
+        if _shared_face_detector is None or _shared_face_detector._closed:
+            _shared_face_detector = SharedFaceDetector(FaceDetector())
+        return _shared_face_detector
+
+
+def shutdown_shared_face_detector() -> None:
+    """Close the process-wide shared FaceDetector on app shutdown."""
+    global _shared_face_detector
+    with _shared_face_lock:
+        proxy = _shared_face_detector
+        _shared_face_detector = None
+    if proxy is not None:
+        proxy._closed = True
+        proxy._inner.close()

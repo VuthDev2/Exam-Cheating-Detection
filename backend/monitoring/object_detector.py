@@ -8,6 +8,7 @@ files, so the rest of the monitoring engine keeps running.
 """
 
 import os
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -152,3 +153,63 @@ class ObjectDetector:
                 detector.close()
             except Exception:
                 pass
+
+
+class SharedObjectDetector:
+    """Thread-safe proxy to a single shared ObjectDetector instance.
+
+    Sharing the underlying TFLite/MediaPipe model across monitoring
+    sessions avoids loading ``efficientdet_lite0.tflite`` per student.
+    ``close()`` is intentionally a no-op so ending one session does not
+    tear down the shared model for other active sessions.
+    """
+
+    def __init__(self, detector: ObjectDetector):
+        self._inner = detector
+        self._lock = threading.Lock()
+
+    @property
+    def enabled(self):
+        return self._inner.enabled
+
+    @property
+    def min_confidence(self):
+        return self._inner.min_confidence
+
+    @property
+    def prohibited_labels(self):
+        return self._inner.prohibited_labels
+
+    def detect(self, frame):
+        with self._lock:
+            return self._inner.detect(frame)
+
+    def close(self):
+        # Lifecycle is managed at application shutdown via
+        # shutdown_shared_object_detector().
+        return None
+
+
+_shared_detector_lock = threading.Lock()
+_shared_detector: SharedObjectDetector | None = None
+
+
+def get_shared_object_detector() -> SharedObjectDetector:
+    """Return the process-wide shared ObjectDetector proxy."""
+    global _shared_detector
+    with _shared_detector_lock:
+        if _shared_detector is None or (
+            _shared_detector._inner._closed
+        ):
+            _shared_detector = SharedObjectDetector(ObjectDetector())
+        return _shared_detector
+
+
+def shutdown_shared_object_detector() -> None:
+    """Close the process-wide shared ObjectDetector on app shutdown."""
+    global _shared_detector
+    with _shared_detector_lock:
+        proxy = _shared_detector
+        _shared_detector = None
+    if proxy is not None:
+        proxy._inner.close()

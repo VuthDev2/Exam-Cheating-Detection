@@ -29,9 +29,14 @@ def create_monitoring_worker(
         session_factory = get_session_factory()
 
     if "object_detector" not in worker_options:
-        from monitoring.object_detector import ObjectDetector
+        from monitoring.object_detector import get_shared_object_detector
 
-        worker_options["object_detector"] = ObjectDetector()
+        worker_options["object_detector"] = get_shared_object_detector()
+
+    if "face_detector" not in worker_options:
+        from monitoring.face_detector import get_shared_face_detector
+
+        worker_options["face_detector"] = get_shared_face_detector()
 
     adapter = SqlAlchemyPersistenceAdapter(session_factory)
     return build_session_worker(

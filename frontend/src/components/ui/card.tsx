@@ -8,7 +8,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "w-full min-w-0 overflow-hidden rounded-xl border border-border/90 bg-surface shadow-card",
+        "w-full min-w-0 overflow-hidden rounded-xl border border-border/85 bg-surface shadow-card transition-shadow duration-200",
         className
       )}
       {...props}

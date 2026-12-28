@@ -368,8 +368,10 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
   });
   const lastCaptureStartRef = useRef<number | null>(null);
 
+  const [joinCode, setJoinCode] = useState("");
   const joinMutation = useMutation({
-    mutationFn: () => examSessionsApi.join(sessionId),
+    mutationFn: () =>
+      examSessionsApi.join(sessionId, joinCode.trim() || undefined),
     onSuccess: (data) => {
       setParticipant(data);
       setJoinError(null);
@@ -1174,7 +1176,6 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
   const submitDisabled =
     busy || joinStatus === "submitted" || !canSubmit;
   // Attempt navigation uses only backend-provided eligibility/workflow state.
-  const attemptHref = `/student/exams/${sessionId}/attempt`;
   const attemptLink = context?.attempt
     ? context.attempt.status === "in_progress"
       ? context.actions.can_start_attempt
@@ -1184,6 +1185,16 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
     : context?.actions.can_start_attempt
       ? { label: "Start exam", primary: true }
       : null;
+  const attemptHref = `/student/exams/${sessionId}/attempt`;
+  const markAttemptAutoStart = () => {
+    if (typeof window !== "undefined" && attemptLink?.primary) {
+      try {
+        window.sessionStorage.setItem(`kit-exam:autostart:${sessionId}`, "1");
+      } catch {
+        // Ignore storage errors.
+      }
+    }
+  };
   const effectiveCapturing = sharedMonitoring
     ? sharedMonitoring.capturing
     : capturing;
@@ -1390,6 +1401,22 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
 
       {!terminal && <WorkflowProgress steps={workflowSteps} />}
 
+      {!terminal &&
+        joinStatus !== "submitted" &&
+        !attemptLink?.primary &&
+        session.status === "running" && (
+          <div className="rounded-lg border border-primary/25 bg-primary-soft/40 px-4 py-3 text-sm text-foreground">
+            <span className="font-semibold">Next step: </span>
+            {!noticeAcknowledged
+              ? "Read and acknowledge the monitoring notice below."
+              : joinStatus !== "joined"
+                ? "Click Join exam session to enter the exam."
+                : !monitoringActive
+                  ? "Click Start monitoring below to turn on your camera."
+                  : "Complete calibration so your exam questions unlock."}
+          </div>
+        )}
+
       {!terminal && attemptLink?.primary && (
         <section
           aria-label="Exam ready"
@@ -1411,7 +1438,11 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
               </div>
             </div>
             <Button asChild size="md" className="shrink-0">
-              <Link href={attemptHref} aria-label="Open exam questions">
+              <Link
+                href={attemptHref}
+                aria-label="Open exam questions"
+                onClick={markAttemptAutoStart}
+              >
                 Open exam questions
                 <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
               </Link>
@@ -1613,11 +1644,25 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
             )}
 
             {!terminal && (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {canJoin && context?.session.requires_join_code && (
+                  <input
+                    type="text"
+                    value={joinCode}
+                    onChange={(e) => setJoinCode(e.target.value)}
+                    placeholder="Enter join code"
+                    aria-label="Exam join code"
+                    className="h-9 rounded-md border border-border bg-background px-3 text-sm text-foreground placeholder:text-secondary focus:border-primary focus:outline-none"
+                  />
+                )}
                 {canJoin && (
                   <Button
                     onClick={() => joinMutation.mutate()}
-                    disabled={busy}
+                    disabled={
+                      busy ||
+                      (Boolean(context?.session.requires_join_code) &&
+                        joinCode.trim().length === 0)
+                    }
                   >
                     {joinMutation.isPending ? "Joining…" : "Join exam session"}
                   </Button>
@@ -1627,7 +1672,11 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
                     asChild
                     variant={attemptLink.primary ? "primary" : "secondary"}
                   >
-                    <Link href={attemptHref} aria-label={attemptLink.label}>
+                    <Link
+                      href={attemptHref}
+                      aria-label={attemptLink.label}
+                      onClick={markAttemptAutoStart}
+                    >
                       {attemptLink.label}
                       <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                     </Link>

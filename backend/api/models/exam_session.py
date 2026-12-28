@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, Index, String
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Index, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from api.models.base import (
@@ -44,6 +44,10 @@ class ExamSession(Base):
         DateTime(timezone=True), nullable=True)
     ended_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=True)
+    allow_link_join: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    join_code: Mapped[str | None] = mapped_column(String, nullable=True)
 
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()

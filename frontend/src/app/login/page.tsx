@@ -33,16 +33,26 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen bg-background lg:grid-cols-[1.05fr_1fr]">
       <aside className="relative hidden overflow-hidden bg-sidebar px-12 py-12 text-sidebar-foreground lg:flex lg:flex-col lg:justify-between xl:px-16">
-
         <div className="relative flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white shadow-subtle">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white shadow-subtle ring-1 ring-white/15">
             <ShieldCheck className="h-5 w-5" aria-hidden="true" />
           </span>
-          <span className="text-lg font-semibold tracking-tight">KIT Exam</span>
+          <div>
+            <span className="block text-lg font-semibold tracking-tight">
+              KIT Exam
+            </span>
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-sidebar-muted">
+              Institutional Portal
+            </span>
+          </div>
         </div>
 
         <div className="relative max-w-lg space-y-8">
           <div className="space-y-4">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-sidebar-foreground/90 backdrop-blur-sm">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              Secure College Assessment System
+            </span>
             <h2 className="text-4xl font-semibold leading-[1.15] tracking-tight">
               Exam Monitoring &amp; Integrity Portal
             </h2>
@@ -52,11 +62,14 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <ul className="space-y-4">
+          <ul className="space-y-3.5">
             {HIGHLIGHTS.map((item) => {
               const Icon = item.icon;
               return (
-                <li key={item.title} className="flex items-start gap-3.5">
+                <li
+                  key={item.title}
+                  className="flex items-start gap-3.5 rounded-xl border border-white/10 bg-white/[0.03] p-3.5 backdrop-blur-sm transition-colors hover:border-white/20 hover:bg-white/[0.06]"
+                >
                   <span
                     aria-hidden="true"
                     className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-sidebar-foreground"

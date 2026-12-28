@@ -114,6 +114,28 @@ class WorkerFactoryTests(unittest.TestCase):
         )
         self.assertIs(resolved, fake_factory)
 
+    def test_factory_shares_object_detector_across_workers(self):
+        from monitoring.face_detector import SharedFaceDetector
+        from monitoring.object_detector import SharedObjectDetector
+
+        w1 = create_monitoring_worker(
+            str(uuid.uuid4()),
+            session_factory=self.Session,
+        )
+        w2 = create_monitoring_worker(
+            str(uuid.uuid4()),
+            session_factory=self.Session,
+        )
+        self.assertIsInstance(w1.engine.object_detector, SharedObjectDetector)
+        self.assertIs(w1.engine.object_detector, w2.engine.object_detector)
+        self.assertIsInstance(w1.engine.face_detector, SharedFaceDetector)
+        self.assertIs(w1.engine.face_detector, w2.engine.face_detector)
+        # Closing one engine must not close the underlying shared detectors
+        w1.engine.close()
+        self.assertFalse(w2.engine.object_detector._inner._closed)
+        self.assertFalse(w2.engine.face_detector._closed)
+        w2.engine.close()
+
 
 if __name__ == "__main__":
     unittest.main()

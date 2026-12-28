@@ -9,6 +9,7 @@ import {
   ArrowLeft,
   Ban,
   CheckCircle2,
+  Copy,
   Pencil,
   Play,
   Trash2,
@@ -272,6 +273,36 @@ export function ExamSessionDetail({
         examTitle={examTitle}
         examHref={isSupervisor ? undefined : `/admin/exams/${session.exam_id}`}
       />
+
+      {session.allow_link_join && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-subtle px-4 py-3 text-sm">
+          <div>
+            <p className="font-medium text-foreground">
+              Shareable student exam link enabled
+            </p>
+            <p className="text-xs text-secondary">
+              {session.join_code
+                ? `Class join code: ${session.join_code}`
+                : "Any signed-in student with this link can join."}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              const link = `${window.location.origin}/student/exams/${session.id}`;
+              void navigator.clipboard?.writeText(link).then(
+                () => toast.success("Exam link copied to clipboard."),
+                () => toast.error("Could not copy exam link.")
+              );
+            }}
+          >
+            <Copy className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            Copy exam link
+          </Button>
+        </div>
+      )}
 
       {!isSupervisor && <SessionSupervisors sessionId={sessionId} />}
 

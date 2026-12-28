@@ -38,6 +38,13 @@ logger = logging.getLogger(__name__)
 async def lifespan(app):
     """Own worker and database cleanup for the application lifetime."""
     app.state.event_loop = asyncio.get_event_loop()
+    from api.websocket_manager import configure_realtime_backend
+
+    app_settings = getattr(app.state, "settings", settings)
+    configure_realtime_backend(
+        getattr(app_settings, "redis_url", ""),
+        loop=app.state.event_loop,
+    )
     if not hasattr(app.state, "worker_registry"):
         app.state.worker_registry = WorkerRegistry()
     if not hasattr(app.state, "worker_factory"):
@@ -204,6 +211,11 @@ async def lifespan(app):
                     "worker shutdown failed: "
                     + ", ".join(result.failed)
                 )
+        from monitoring.face_detector import shutdown_shared_face_detector
+        from monitoring.object_detector import shutdown_shared_object_detector
+
+        shutdown_shared_object_detector()
+        shutdown_shared_face_detector()
         shutdown_database()
 
 

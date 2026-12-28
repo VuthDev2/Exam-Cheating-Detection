@@ -212,7 +212,7 @@ export function StudentDashboard() {
           {nextSession ? (
             <section
               aria-labelledby="next-exam-title"
-              className={`${studentSurfaceClass} relative overflow-hidden bg-gradient-to-br from-primary-soft/40 via-surface to-surface`}
+              className={`${studentSurfaceClass} relative overflow-hidden bg-surface`}
             >
               <div className="absolute inset-y-0 left-0 w-1 bg-primary" aria-hidden="true" />
               <div className="flex flex-col gap-6 p-6 pl-7 sm:p-7 sm:pl-8 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
