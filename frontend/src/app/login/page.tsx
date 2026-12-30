@@ -1,10 +1,6 @@
 import type { Metadata } from "next";
-import {
-  ClipboardList,
-  Monitor,
-  ShieldCheck,
-  Users,
-} from "lucide-react";
+import Image from "next/image";
+import { ClipboardList, Monitor, Users } from "lucide-react";
 import { LoginForm } from "@/features/auth/login-form";
 
 export const metadata: Metadata = {
@@ -33,18 +29,15 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen bg-background lg:grid-cols-[1.05fr_1fr]">
       <aside className="relative hidden overflow-hidden bg-sidebar px-12 py-12 text-sidebar-foreground lg:flex lg:flex-col lg:justify-between xl:px-16">
-        <div className="relative flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white shadow-subtle ring-1 ring-white/15">
-            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div>
-            <span className="block text-lg font-semibold tracking-tight">
-              KIT Exam
-            </span>
-            <span className="block text-[11px] font-medium uppercase tracking-wider text-sidebar-muted">
-              Institutional Portal
-            </span>
-          </div>
+        <div className="relative inline-flex w-fit items-center rounded-2xl bg-white px-4 py-3 shadow-subtle ring-1 ring-white/10">
+          <Image
+            src="/brand-logo.png"
+            alt="Exam Monitoring & Examination Management System"
+            width={220}
+            height={79}
+            priority
+            className="h-auto w-[200px] xl:w-[220px]"
+          />
         </div>
 
         <div className="relative max-w-lg space-y-8">
@@ -98,12 +91,14 @@ export default function LoginPage() {
       <main className="flex items-center justify-center px-4 py-10 sm:px-8">
         <div className="w-full max-w-[420px]">
           <div className="mb-8 flex flex-col items-center text-center lg:hidden">
-            <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-white shadow-subtle">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <p className="text-lg font-semibold tracking-tight text-foreground">
-              KIT Exam
-            </p>
+            <Image
+              src="/brand-logo.png"
+              alt="Exam Monitoring & Examination Management System"
+              width={256}
+              height={92}
+              priority
+              className="h-auto w-[240px]"
+            />
           </div>
 
           <div className="mb-7 hidden lg:block">

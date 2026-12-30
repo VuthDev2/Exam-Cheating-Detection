@@ -89,16 +89,13 @@ export function SessionsManagement() {
           <div className="min-w-0">
             <Link
               href={`/admin/exam-sessions/${row.original.id}`}
-              className="font-mono text-xs font-medium text-primary underline-offset-4 hover:underline"
+              className="block break-words text-sm font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
             >
-              {shortId(row.original.id)}
-            </Link>
-            <p className="mt-1 break-words text-sm text-foreground">
               {examTitles.get(row.original.exam_id) ??
-                shortId(row.original.exam_id)}
-            </p>
-            <p className="mt-0.5 font-mono text-xs text-secondary">
-              Exam {shortId(row.original.exam_id)}
+                `Session ${shortId(row.original.id)}`}
+            </Link>
+            <p className="mt-0.5 font-mono text-[11px] text-secondary">
+              <span>{shortId(row.original.id)}</span>
             </p>
           </div>
         ),

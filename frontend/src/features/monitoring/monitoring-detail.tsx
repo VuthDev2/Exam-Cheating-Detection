@@ -55,6 +55,10 @@ import {
 import { useMonitoringSocket } from "@/hooks/use-monitoring-socket";
 import { LiveCameraFeed } from "@/features/monitoring/live-camera-feed";
 import { SessionChatPanel } from "@/features/monitoring/session-chat-panel";
+import {
+  computeSessionRisk,
+  groupMonitoringIncidents,
+} from "@/features/monitoring/incidents";
 
 export function MonitoringDetail({
   monitoringSessionId,
@@ -74,6 +78,7 @@ export function MonitoringDetail({
   const [downloadBusy, setDownloadBusy] = useState<
     "html" | "pdf" | "recording" | null
   >(null);
+  const [eventView, setEventView] = useState<"grouped" | "raw">("grouped");
 
   const session = query.data;
   const participant = session
@@ -394,14 +399,52 @@ export function MonitoringDetail({
         <Card>
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle>Recent saved events</CardTitle>
+              <div className="flex flex-wrap items-center gap-2">
+                <CardTitle>Recent saved events</CardTitle>
+                {recentEvents.data && recentEvents.data.length > 0 && (() => {
+                  const risk = computeSessionRisk(recentEvents.data);
+                  return (
+                    <StatusBadge tone={risk.tone}>
+                      {risk.label} ({risk.score}/100)
+                    </StatusBadge>
+                  );
+                })()}
+              </div>
               <CardDescription>
-                The newest automated observations for this monitoring session.
+                Consecutive same-type observations within 60s are grouped into incidents.
               </CardDescription>
             </div>
-            <Button asChild variant="secondary" size="sm">
-              <Link href={eventReviewHref}>Open event review</Link>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {recentEvents.data && recentEvents.data.length > 0 && (
+                <div className="flex items-center gap-1 rounded-lg border border-border bg-background p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setEventView("grouped")}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                      eventView === "grouped"
+                        ? "bg-surface text-foreground shadow-subtle"
+                        : "text-secondary hover:text-foreground"
+                    }`}
+                  >
+                    Incidents
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEventView("raw")}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                      eventView === "raw"
+                        ? "bg-surface text-foreground shadow-subtle"
+                        : "text-secondary hover:text-foreground"
+                    }`}
+                  >
+                    Raw ({recentEvents.data.length})
+                  </button>
+                </div>
+              )}
+              <Button asChild variant="secondary" size="sm">
+                <Link href={eventReviewHref}>Open event review</Link>
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             {recentEvents.isLoading ? (
@@ -416,6 +459,42 @@ export function MonitoringDetail({
                 title="No persisted events"
                 description="No saved events were returned for this monitoring session."
               />
+            ) : eventView === "grouped" ? (
+              <div className="divide-y divide-border">
+                {groupMonitoringIncidents(recentEvents.data).map((incident) => (
+                  <div
+                    key={incident.id}
+                    className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex rounded-md border border-border bg-background px-2 py-0.5 text-xs font-medium text-foreground">
+                          {eventTypeLabel(incident.event_type)}
+                        </span>
+                        {incident.count > 1 && (
+                          <StatusBadge tone="warning" dot={false}>
+                            {incident.count}× in {incident.duration_seconds}s
+                          </StatusBadge>
+                        )}
+                        <span className="text-xs text-secondary">
+                          {formatDateTime(incident.start_at)}
+                        </span>
+                      </div>
+                      <p className="text-sm text-foreground">
+                        {incident.sample_event.description}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 gap-4 text-xs text-secondary">
+                      <span>
+                        Confidence:{" "}
+                        {incident.max_confidence === null
+                          ? "Not provided"
+                          : incident.max_confidence}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : (
               <div className="divide-y divide-border">
                 {recentEvents.data.map((event) => (

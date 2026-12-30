@@ -33,7 +33,7 @@ from e2e_support import (  # noqa: E402
     verify_e2e_database_identity,
 )
 
-EXPECTED_ALEMBIC_REVISION = "k1f2g3h4i5j6"
+EXPECTED_ALEMBIC_REVISION = "l2a3b4c5d6e7"
 JWT_SECRET = "e2e-test-jwt-secret-at-least-32-characters-long"
 
 

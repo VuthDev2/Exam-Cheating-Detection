@@ -1,10 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  Activity,
+  ArrowRight,
+  Award,
   CalendarClock,
   FileCheck2,
   FilePenLine,
+  Plus,
   RefreshCw,
   Users,
 } from "lucide-react";
@@ -44,19 +49,103 @@ export function AdminDashboard() {
     <div className="space-y-6">
       <PageHeader
         title="Dashboard"
-        description="Review account totals, exam status, and exam sessions."
+        description="Manage exams, schedule sessions, monitor students, and publish results."
         actions={
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={refresh}
-            aria-label="Refresh"
-            title="Refresh"
-          >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button asChild size="sm">
+              <Link href="/admin/exams">
+                <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                New exam
+              </Link>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={refresh}
+              aria-label="Refresh"
+              title="Refresh"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
         }
       />
+
+      <section
+        aria-label="Exam workflow shortcuts"
+        className="rounded-xl border border-border bg-surface p-4 shadow-subtle"
+      >
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-secondary">
+            Exam workflow
+          </h2>
+          <span className="text-xs text-secondary">
+            Author → Schedule → Proctor → Grade
+          </span>
+        </div>
+        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+          <Link
+            href="/admin/exams"
+            className="group flex items-center justify-between rounded-lg border border-border bg-background/60 px-3.5 py-2.5 text-sm transition-colors hover:border-primary/40 hover:bg-primary-soft/20"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary-soft text-xs font-semibold text-primary">
+                1
+              </span>
+              <div>
+                <p className="font-medium text-foreground">Create &amp; author</p>
+                <p className="text-xs text-secondary">Add questions &amp; publish</p>
+              </div>
+            </div>
+            <ArrowRight className="h-4 w-4 text-secondary transition-transform group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
+          </Link>
+          <Link
+            href="/admin/exam-sessions"
+            className="group flex items-center justify-between rounded-lg border border-border bg-background/60 px-3.5 py-2.5 text-sm transition-colors hover:border-primary/40 hover:bg-primary-soft/20"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary-soft text-xs font-semibold text-primary">
+                2
+              </span>
+              <div>
+                <p className="font-medium text-foreground">Schedule session</p>
+                <p className="text-xs text-secondary">Assign students &amp; link</p>
+              </div>
+            </div>
+            <ArrowRight className="h-4 w-4 text-secondary transition-transform group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
+          </Link>
+          <Link
+            href="/admin/monitoring"
+            className="group flex items-center justify-between rounded-lg border border-border bg-background/60 px-3.5 py-2.5 text-sm transition-colors hover:border-primary/40 hover:bg-primary-soft/20"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary-soft text-xs font-semibold text-primary">
+                3
+              </span>
+              <div>
+                <p className="font-medium text-foreground">Live proctoring</p>
+                <p className="text-xs text-secondary">Monitor &amp; review alerts</p>
+              </div>
+            </div>
+            <Activity className="h-4 w-4 text-secondary transition-colors group-hover:text-primary" aria-hidden="true" />
+          </Link>
+          <Link
+            href="/admin/results"
+            className="group flex items-center justify-between rounded-lg border border-border bg-background/60 px-3.5 py-2.5 text-sm transition-colors hover:border-primary/40 hover:bg-primary-soft/20"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary-soft text-xs font-semibold text-primary">
+                4
+              </span>
+              <div>
+                <p className="font-medium text-foreground">Grade &amp; publish</p>
+                <p className="text-xs text-secondary">Finalize student results</p>
+              </div>
+            </div>
+            <Award className="h-4 w-4 text-secondary transition-colors group-hover:text-primary" aria-hidden="true" />
+          </Link>
+        </div>
+      </section>
 
       <section
         aria-label="Overview metrics"

@@ -14,12 +14,12 @@ export default function ForgotPasswordPage() {
           <KeyRound className="h-5 w-5" aria-hidden="true" />
         </span>
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          Password reset is not available
+          Forgot your password?
         </h1>
         <p className="mt-2 text-sm leading-6 text-secondary">
-          This platform does not currently support self-service password
-          reset. Contact your administrator or examination office to have
-          your password reset.
+          Self-service password reset is not available. Ask your administrator
+          or examination office to reset your password. Then sign in again with
+          the new password.
         </p>
         <div className="mt-6">
           <Link

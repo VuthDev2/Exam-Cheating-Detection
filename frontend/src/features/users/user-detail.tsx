@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, Pencil, Trash2, UserCheck, UserX } from "lucide-react";
+import { ArrowLeft, KeyRound, Pencil, Trash2, UserCheck, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -32,6 +32,7 @@ import {
   statusLabel,
 } from "@/features/users/constants";
 import { usersQueryKeys, useUser } from "@/features/users/queries";
+import { ResetPasswordDialog } from "@/features/users/reset-password-dialog";
 import { UserFormDialog } from "@/features/users/user-form-dialog";
 
 interface UserDetailProps {
@@ -43,6 +44,7 @@ export function UserDetail({ userId }: UserDetailProps) {
   const queryClient = useQueryClient();
   const query = useUser(userId);
   const [editOpen, setEditOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
   const [statusConfirmOpen, setStatusConfirmOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -147,6 +149,10 @@ export function UserDetail({ userId }: UserDetailProps) {
               <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
               Edit
             </Button>
+            <Button variant="secondary" onClick={() => setResetOpen(true)}>
+              <KeyRound className="mr-2 h-4 w-4" aria-hidden="true" />
+              Reset password
+            </Button>
             <Button
               variant="secondary"
               onClick={() => setStatusConfirmOpen(true)}
@@ -221,7 +227,8 @@ export function UserDetail({ userId }: UserDetailProps) {
             </AlertMessage>
             <p className="text-xs leading-5 text-secondary">
               Name, role, and status are the supported fields on this screen.
-              Email changes and password resets are not available.
+              Email changes are not available. Use Reset password to give the
+              user a new password.
             </p>
           </CardContent>
         </Card>
@@ -244,6 +251,12 @@ export function UserDetail({ userId }: UserDetailProps) {
       <UserFormDialog
         open={editOpen}
         onOpenChange={setEditOpen}
+        user={user}
+      />
+
+      <ResetPasswordDialog
+        open={resetOpen}
+        onOpenChange={setResetOpen}
         user={user}
       />
 

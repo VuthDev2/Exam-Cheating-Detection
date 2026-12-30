@@ -227,6 +227,70 @@ export function ExamDetail({ examId }: ExamDetailProps) {
         </AlertMessage>
       )}
 
+      <div
+        aria-label="Exam lifecycle"
+        className="grid gap-2 rounded-xl border border-border bg-surface p-3 shadow-subtle sm:grid-cols-3"
+      >
+        {[
+          {
+            step: 1,
+            label: "Author questions",
+            detail: exam.status === "draft" ? "Add & edit questions below" : "Questions locked",
+            done: exam.status !== "draft",
+            active: exam.status === "draft",
+          },
+          {
+            step: 2,
+            label: "Publish exam",
+            detail:
+              exam.status === "draft"
+                ? "Publish to allow scheduling"
+                : exam.status === "published"
+                  ? "Published & ready"
+                  : "Archived",
+            done: exam.status === "published" || exam.status === "archived",
+            active: exam.status === "published" && relatedTotal === 0,
+          },
+          {
+            step: 3,
+            label: "Schedule sessions",
+            detail:
+              relatedTotal > 0
+                ? `${relatedTotal} session${relatedTotal === 1 ? "" : "s"} scheduled`
+                : "Create an exam session",
+            done: relatedTotal > 0,
+            active: exam.status === "published" && relatedTotal > 0,
+          },
+        ].map((item) => (
+          <div
+            key={item.step}
+            className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 ${
+              item.done
+                ? "border-success/30 bg-success/5"
+                : item.active
+                  ? "border-primary/40 bg-primary-soft/30"
+                  : "border-border/70 bg-background/50"
+            }`}
+          >
+            <span
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                item.done
+                  ? "bg-success text-white"
+                  : item.active
+                    ? "bg-primary text-white"
+                    : "bg-border text-secondary"
+              }`}
+            >
+              {item.done ? "✓" : item.step}
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-foreground">{item.label}</p>
+              <p className="truncate text-[11px] text-secondary">{item.detail}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
       <div className="grid gap-5 xl:grid-cols-[1.15fr_0.85fr]">
         <Card>
           <CardHeader>

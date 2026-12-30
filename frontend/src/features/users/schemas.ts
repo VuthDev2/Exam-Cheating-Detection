@@ -23,5 +23,19 @@ export const updateUserSchema = z.object({
   status: statusSchema,
 });
 
+export const resetPasswordSchema = z
+  .object({
+    password: z
+      .string()
+      .min(1, "Password is required.")
+      .max(128, "Password must be 128 characters or fewer."),
+    confirmPassword: z.string().min(1, "Confirm the new password."),
+  })
+  .refine((values) => values.password === values.confirmPassword, {
+    message: "Passwords do not match.",
+    path: ["confirmPassword"],
+  });
+
 export type CreateUserValues = z.infer<typeof createUserSchema>;
 export type UpdateUserValues = z.infer<typeof updateUserSchema>;
+export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;

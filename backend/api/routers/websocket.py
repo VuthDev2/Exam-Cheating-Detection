@@ -24,6 +24,46 @@ router = APIRouter(tags=["websocket"])
 
 AUTH_TIMEOUT_SECONDS = 5.0
 
+# WebRTC signaling limits. Offers and answers carry SDP text; candidates are
+# small JSON objects. Keep both bounded so a client cannot flood the channel.
+WEBRTC_PEER_ID_MAX_LENGTH = 64
+WEBRTC_SDP_MAX_LENGTH = 20_000
+WEBRTC_CANDIDATE_MAX_LENGTH = 2_000
+
+
+def _is_valid_peer_id(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and 1 <= len(value) <= WEBRTC_PEER_ID_MAX_LENGTH
+    )
+
+
+def _is_valid_signal(role: str, kind: object, message: dict) -> bool:
+    if kind == "offer":
+        sdp = message.get("sdp")
+        return (
+            role == "student"
+            and isinstance(sdp, str)
+            and 0 < len(sdp) <= WEBRTC_SDP_MAX_LENGTH
+        )
+    if kind == "answer":
+        sdp = message.get("sdp")
+        return (
+            role in ("administrator", "supervisor")
+            and isinstance(sdp, str)
+            and 0 < len(sdp) <= WEBRTC_SDP_MAX_LENGTH
+        )
+    if kind == "ice":
+        candidate = message.get("candidate")
+        if not isinstance(candidate, dict):
+            return False
+        try:
+            encoded = json.dumps(candidate)
+        except (TypeError, ValueError):
+            return False
+        return len(encoded) <= WEBRTC_CANDIDATE_MAX_LENGTH
+    return False
+
 
 def _as_utc(value):
     if value.tzinfo is None:
@@ -198,6 +238,11 @@ async def websocket_endpoint(
             return
         await websocket.send_json({"type": "authenticated"})
 
+    # Live frames arrive many times per second. Remember channels that this
+    # connection may already stream to, so a permission query does not run on
+    # every frame.
+    authorized_live_frame_channels: set[str] = set()
+
     try:
         while True:
             try:
@@ -254,11 +299,13 @@ async def websocket_endpoint(
                     and frame_data.startswith("data:image/jpeg;base64,")
                     and len(frame_data) <= 150_000
                 ):
-                    if not _authorize_channel(user.id, channel, "live_frame"):
-                        await websocket.send_json(
-                            {"type": "error", "detail": "forbidden"}
-                        )
-                        continue
+                    if channel not in authorized_live_frame_channels:
+                        if not _authorize_channel(user.id, channel, "live_frame"):
+                            await websocket.send_json(
+                                {"type": "error", "detail": "forbidden"}
+                            )
+                            continue
+                        authorized_live_frame_channels.add(channel)
                     await manager.broadcast(
                         channel,
                         {
@@ -266,7 +313,71 @@ async def websocket_endpoint(
                             "channel": channel,
                             "frame": frame_data,
                         },
+                        exclude=websocket,
                     )
+            elif action == "webrtc_request":
+                channel = message.get("channel")
+                peer_id = message.get("peer_id")
+                if (
+                    not isinstance(channel, str)
+                    or not channel.startswith("monitoring:")
+                    or not _is_valid_peer_id(peer_id)
+                ):
+                    await websocket.send_json(
+                        {"type": "error", "detail": "invalid message"}
+                    )
+                    continue
+                # Only a viewer (administrator or supervisor) may ask the
+                # student to start a WebRTC stream.
+                if user.role not in ("administrator", "supervisor"):
+                    await websocket.send_json(
+                        {"type": "error", "detail": "forbidden"}
+                    )
+                    continue
+                if not _authorize_channel(user.id, channel, "subscribe"):
+                    await websocket.send_json(
+                        {"type": "error", "detail": "forbidden"}
+                    )
+                    continue
+                await manager.broadcast(
+                    channel,
+                    {
+                        "type": "webrtc_request",
+                        "channel": channel,
+                        "peer_id": peer_id,
+                    },
+                    exclude=websocket,
+                )
+            elif action == "webrtc_signal":
+                channel = message.get("channel")
+                peer_id = message.get("peer_id")
+                kind = message.get("kind")
+                if (
+                    not isinstance(channel, str)
+                    or not channel.startswith("monitoring:")
+                    or not _is_valid_peer_id(peer_id)
+                    or not _is_valid_signal(user.role, kind, message)
+                ):
+                    await websocket.send_json(
+                        {"type": "error", "detail": "invalid message"}
+                    )
+                    continue
+                if not _authorize_channel(user.id, channel, "webrtc"):
+                    await websocket.send_json(
+                        {"type": "error", "detail": "forbidden"}
+                    )
+                    continue
+                relay: dict = {
+                    "type": "webrtc_signal",
+                    "channel": channel,
+                    "peer_id": peer_id,
+                    "kind": kind,
+                }
+                if kind in ("offer", "answer"):
+                    relay["sdp"] = message["sdp"]
+                else:
+                    relay["candidate"] = message["candidate"]
+                await manager.broadcast(channel, relay, exclude=websocket)
             elif action == "chat_message":
                 channel = message.get("channel")
                 text = message.get("text")

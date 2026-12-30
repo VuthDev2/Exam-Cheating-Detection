@@ -12,6 +12,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
       navGroups={NAV_GROUPS.administrator}
       workspaceLabel={WORKSPACE_LABELS.administrator}
       role="administrator"
+      horizontalNav
     >
       {children}
     </AppShell>

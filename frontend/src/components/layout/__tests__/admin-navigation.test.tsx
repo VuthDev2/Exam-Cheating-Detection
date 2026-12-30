@@ -41,6 +41,7 @@ describe("Administrator navigation", () => {
     expect(hrefs).toContain("/admin/exam-sessions");
     expect(hrefs).toContain("/admin/monitoring");
     expect(hrefs).toContain("/admin/events");
+    expect(hrefs).toContain("/admin/retention");
     expect(screen.getByText("Content")).toBeInTheDocument();
   });
 
@@ -70,7 +71,7 @@ describe("Administrator navigation", () => {
     );
   });
 
-  it("does not show a Retention policies link because no such route exists", () => {
+  it("links to the retention policies route", () => {
     render(
       <AdminLayout>
         <div>Content</div>
@@ -78,7 +79,7 @@ describe("Administrator navigation", () => {
     );
 
     expect(
-      screen.queryByRole("link", { name: /retention/i })
-    ).not.toBeInTheDocument();
+      screen.getByRole("link", { name: "Retention policies" })
+    ).toHaveAttribute("href", "/admin/retention");
   });
 });

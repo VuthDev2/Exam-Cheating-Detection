@@ -21,7 +21,12 @@ LIVE_FRAME_TTL_SECONDS = 30
 
 
 class RealtimeBackend(Protocol):
-    async def publish(self, channel: str, message: dict[str, Any]) -> None: ...
+    async def publish(
+        self,
+        channel: str,
+        message: dict[str, Any],
+        exclude: WebSocket | None = None,
+    ) -> None: ...
     def set_live_frame(self, monitoring_session_id: str, data: bytes) -> None: ...
     def get_live_frame(self, monitoring_session_id: str) -> bytes | None: ...
     def clear_live_frame(self, monitoring_session_id: str) -> None: ...
@@ -35,8 +40,13 @@ class InMemoryRealtimeBackend:
         self._frames_lock = threading.Lock()
         self._frames: dict[str, bytes] = {}
 
-    async def publish(self, channel: str, message: dict[str, Any]) -> None:
-        await self._manager.deliver_local(channel, message)
+    async def publish(
+        self,
+        channel: str,
+        message: dict[str, Any],
+        exclude: WebSocket | None = None,
+    ) -> None:
+        await self._manager.deliver_local(channel, message, exclude=exclude)
 
     def set_live_frame(self, monitoring_session_id: str, data: bytes) -> None:
         with self._frames_lock:
@@ -102,10 +112,18 @@ class RedisRealtimeBackend:
         finally:
             await pubsub.close()
 
-    async def publish(self, channel: str, message: dict[str, Any]) -> None:
+    async def publish(
+        self,
+        channel: str,
+        message: dict[str, Any],
+        exclude: WebSocket | None = None,
+    ) -> None:
+        payload = dict(message)
+        if exclude is not None:
+            payload["_exclude_socket_id"] = id(exclude)
         await self._async.publish(
             f"{self.CHANNEL_PREFIX}{channel}",
-            json.dumps(message),
+            json.dumps(payload),
         )
 
     def set_live_frame(self, monitoring_session_id: str, data: bytes) -> None:
@@ -155,29 +173,63 @@ class ConnectionManager:
             self._subscriptions[websocket].discard(channel)
 
     async def deliver_local(
-        self, channel: str, message: dict[str, Any]
+        self,
+        channel: str,
+        message: dict[str, Any],
+        exclude: WebSocket | None = None,
     ) -> None:
+        exclude_id = None
+        if isinstance(message, dict) and "_exclude_socket_id" in message:
+            exclude_id = message.get("_exclude_socket_id")
+            message = {
+                key: value
+                for key, value in message.items()
+                if key != "_exclude_socket_id"
+            }
+        if exclude is not None:
+            exclude_id = id(exclude)
         async with self._lock:
-            targets = list(self._channels.get(channel, ()))
+            targets = [
+                ws
+                for ws in self._channels.get(channel, ())
+                if ws is not exclude
+                and (exclude_id is None or id(ws) != exclude_id)
+            ]
         if not targets:
             return
-        stale: list[WebSocket] = []
-        for ws in targets:
+
+        # Send to every subscriber at the same time so that one slow or
+        # stalled client cannot delay frames for the other viewers.
+        async def send_one(ws: WebSocket) -> WebSocket | None:
             try:
                 await ws.send_json(message)
             except Exception:
-                stale.append(ws)
-        for ws in stale:
-            await self.disconnect(ws)
+                return ws
+            return None
 
-    async def broadcast(self, channel: str, message: dict[str, Any]) -> None:
-        await self._backend.publish(channel, message)
+        results = await asyncio.gather(
+            *(send_one(ws) for ws in targets)
+        )
+        for ws in results:
+            if ws is not None:
+                await self.disconnect(ws)
+
+    async def broadcast(
+        self,
+        channel: str,
+        message: dict[str, Any],
+        exclude: WebSocket | None = None,
+    ) -> None:
+        await self._backend.publish(channel, message, exclude=exclude)
 
     async def broadcast_many(
-        self, channels: list[str], message: dict[str, Any]
+        self,
+        channels: list[str],
+        message: dict[str, Any],
+        exclude: WebSocket | None = None,
     ) -> None:
         for channel in channels:
-            await self.broadcast(channel, message)
+            await self.broadcast(channel, message, exclude=exclude)
 
 
 manager = ConnectionManager()

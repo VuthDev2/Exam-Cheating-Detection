@@ -34,3 +34,9 @@ class UserUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=1)
     role: Literal["student", "supervisor", "administrator"] | None = None
     status: Literal["active", "disabled"] | None = None
+
+
+class UserPasswordReset(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    password: str = Field(min_length=1, max_length=128)

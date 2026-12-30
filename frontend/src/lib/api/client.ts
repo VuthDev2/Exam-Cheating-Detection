@@ -21,6 +21,8 @@ import type {
   PendingFinalizationRead,
   PublicationRead,
   ResultRead,
+  RetentionDryRunReport,
+  RetentionPolicy,
   StudentResultRead,
   QuestionType,
   ParticipantJoinStatus,
@@ -228,6 +230,10 @@ export interface UserUpdateInput {
   status?: UserStatus;
 }
 
+export interface UserPasswordResetInput {
+  password: string;
+}
+
 export const usersApi = {
   list: (params: ListUsersParams = {}) =>
     apiRequest<User[]>(
@@ -243,6 +249,11 @@ export const usersApi = {
     apiRequest<User>("/users", { method: "POST", body: payload }),
   update: (id: string, payload: UserUpdateInput) =>
     apiRequest<User>(`/users/${id}`, { method: "PATCH", body: payload }),
+  resetPassword: (id: string, payload: UserPasswordResetInput) =>
+    apiRequest<void>(`/users/${id}/password-reset`, {
+      method: "POST",
+      body: payload,
+    }),
   remove: (id: string) =>
     apiRequest<void>(`/users/${id}`, { method: "DELETE" }),
 };
@@ -829,5 +840,47 @@ export const monitoringApi = {
     apiRequest<SupervisorReview>(`/monitoring-sessions/${id}/reviews`, {
       method: "POST",
       body: payload,
+    }),
+};
+
+export interface RetentionPolicyCreateInput {
+  record_category: string;
+  retention_duration_days: number | null;
+  policy_version: string;
+  legal_hold_supported: boolean;
+}
+
+export const retentionApi = {
+  list: () => apiRequest<RetentionPolicy[]>("/retention-policies"),
+  create: (payload: RetentionPolicyCreateInput) =>
+    apiRequest<RetentionPolicy>("/retention-policies", {
+      method: "POST",
+      body: payload,
+    }),
+  update: (id: string, payload: Partial<RetentionPolicyCreateInput>) =>
+    apiRequest<RetentionPolicy>(`/retention-policies/${id}`, {
+      method: "PATCH",
+      body: payload,
+    }),
+  approve: (id: string, payload: { effective_date?: string | null } = {}) =>
+    apiRequest<RetentionPolicy>(`/retention-policies/${id}/approve`, {
+      method: "POST",
+      body: payload,
+    }),
+  activate: (id: string) =>
+    apiRequest<RetentionPolicy>(`/retention-policies/${id}/activate`, {
+      method: "POST",
+    }),
+  deactivate: (id: string) =>
+    apiRequest<RetentionPolicy>(`/retention-policies/${id}/deactivate`, {
+      method: "POST",
+    }),
+  revoke: (id: string) =>
+    apiRequest<RetentionPolicy>(`/retention-policies/${id}/revoke`, {
+      method: "POST",
+    }),
+  evaluateAll: () =>
+    apiRequest<RetentionDryRunReport[]>("/retention-policies/evaluate", {
+      method: "POST",
     }),
 };

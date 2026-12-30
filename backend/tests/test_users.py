@@ -385,6 +385,91 @@ class UserAdminTests(unittest.TestCase):
         after.close()
         self.assertEqual(count_before, count_after)
 
+    def test_reset_password_sets_new_password_and_revokes_sessions(self):
+        from datetime import datetime, timedelta, timezone
+
+        from api.models.auth_session import AuthSession
+        from api.security import verify_password
+
+        session = self.Session()
+        session.add(
+            AuthSession(
+                user_id=self.student_id,
+                expires_at=datetime.now(timezone.utc)
+                + timedelta(hours=1),
+            )
+        )
+        session.commit()
+        session.close()
+
+        response = asgi_request(
+            self.app, "POST",
+            f"/api/v1/users/{self.student_id}/password-reset",
+            headers=self.auth(self.admin_token),
+            json_body={"password": "new-password-456"},
+        )
+        self.assertEqual(response.status_code, 204)
+
+        session = self.Session()
+        user = session.get(User, self.student_id)
+        self.assertFalse(verify_password("password123", user.password_hash))
+        self.assertTrue(
+            verify_password("new-password-456", user.password_hash)
+        )
+        sessions = session.query(AuthSession).filter_by(
+            user_id=self.student_id
+        ).all()
+        self.assertTrue(sessions)
+        for auth_session in sessions:
+            self.assertIsNotNone(auth_session.revoked_at)
+
+        other = session.get(User, self.admin_id)
+        self.assertTrue(verify_password("password123", other.password_hash))
+        session.close()
+
+    def test_reset_password_requires_administrator(self):
+        for token in (self.supervisor_token, self.student_token):
+            response = asgi_request(
+                self.app, "POST",
+                f"/api/v1/users/{self.student_id}/password-reset",
+                headers=self.auth(token),
+                json_body={"password": "new-password-456"},
+            )
+            self.assertEqual(response.status_code, 403)
+
+        response = asgi_request(
+            self.app, "POST",
+            f"/api/v1/users/{self.student_id}/password-reset",
+            json_body={"password": "new-password-456"},
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_reset_password_missing_user(self):
+        response = asgi_request(
+            self.app, "POST",
+            f"/api/v1/users/{uuid.uuid4()}/password-reset",
+            headers=self.auth(self.admin_token),
+            json_body={"password": "new-password-456"},
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_reset_password_validation(self):
+        response = asgi_request(
+            self.app, "POST",
+            f"/api/v1/users/{self.student_id}/password-reset",
+            headers=self.auth(self.admin_token),
+            json_body={"password": ""},
+        )
+        self.assertEqual(response.status_code, 422)
+
+        response = asgi_request(
+            self.app, "POST",
+            f"/api/v1/users/{self.student_id}/password-reset",
+            headers=self.auth(self.admin_token),
+            json_body={"password": "new-password-456", "role": "administrator"},
+        )
+        self.assertEqual(response.status_code, 422)
+
 
 if __name__ == "__main__":
     unittest.main()

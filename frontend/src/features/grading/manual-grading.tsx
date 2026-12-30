@@ -1,8 +1,19 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadingState } from "@/components/feedback/loading-state";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -116,17 +127,32 @@ export function ManualGrading({ attemptId }: { attemptId: string }) {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Manual grading</h1>
-      <div className="rounded-lg border p-4">
-        <p className="text-sm text-muted-foreground">
-          Status: {summary.status}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Total: {summary.total_awarded_marks} / {summary.total_max_marks}
-        </p>
-      </div>
+      <PageHeader
+        back={
+          <Button asChild variant="ghost" size="sm" className="-ml-2">
+            <Link href="/admin/results">
+              <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Back to results
+            </Link>
+          </Button>
+        }
+        title="Manual grading"
+        description="Award marks and feedback for open-ended responses."
+        actions={
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-surface px-3.5 py-2 text-sm">
+            <StatusBadge
+              tone={summary.status === "graded" ? "success" : "warning"}
+            >
+              Status: {summary.status}
+            </StatusBadge>
+            <span className="font-semibold tabular-nums text-foreground">
+              Total: {summary.total_awarded_marks} / {summary.total_max_marks}
+            </span>
+          </div>
+        }
+      />
 
-      <div className="flex gap-2" role="group" aria-label="Filter questions">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter questions">
         <Button
           variant={filter === "pending" ? "primary" : "secondary"}
           size="sm"
@@ -153,90 +179,136 @@ export function ManualGrading({ attemptId }: { attemptId: string }) {
         </Button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="space-y-2">
-          {filtered.length === 0 ? (
-            <AlertMessage tone="info">
-              No questions in this filter.
-            </AlertMessage>
-          ) : (
-            filtered.map((question) => (
-              <button
-                key={question.question_id}
-                type="button"
-                aria-pressed={selectedQuestionId === question.question_id}
-                onClick={() => selectQuestion(question)}
-                className={`w-full rounded-lg border p-3 text-left ${
-                  selectedQuestionId === question.question_id
-                    ? "border-primary"
-                    : "border-border"
-                }`}
-              >
-                <p className="font-medium">{question.prompt}</p>
-                <p className="text-xs text-muted-foreground">
-                  {question.grading_status} · {question.awarded_marks ?? 0}/
-                  {question.max_marks}
-                </p>
-              </button>
-            ))
-          )}
-        </div>
+      <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
+        <Card>
+          <CardHeader>
+            <CardTitle>Questions</CardTitle>
+            <CardDescription>
+              Select a response to review and grade.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2.5">
+            {filtered.length === 0 ? (
+              <AlertMessage tone="info">
+                No questions in this filter.
+              </AlertMessage>
+            ) : (
+              filtered.map((question) => {
+                const isSelected = selectedQuestionId === question.question_id;
+                const graded = question.grading_status === "graded";
+                return (
+                  <button
+                    key={question.question_id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => selectQuestion(question)}
+                    className={`w-full rounded-xl border p-3.5 text-left transition-colors ${
+                      isSelected
+                        ? "border-primary bg-primary-soft/30 ring-1 ring-primary/20"
+                        : "border-border bg-background/50 hover:border-border-strong hover:bg-accent/50"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-medium text-foreground">
+                        {question.prompt}
+                      </p>
+                      <StatusBadge tone={graded ? "success" : "neutral"}>
+                        {question.awarded_marks ?? 0}/{question.max_marks}
+                      </StatusBadge>
+                    </div>
+                    <p className="mt-1 text-xs text-secondary">
+                      {question.grading_status}
+                    </p>
+                  </button>
+                );
+              })
+            )}
+          </CardContent>
+        </Card>
 
-        <div className="space-y-3 rounded-lg border p-4">
-          {selected ? (
-            <>
-              <p className="font-medium">{selected.prompt}</p>
-              <p className="text-sm text-muted-foreground">
-                Maximum marks: {selected.max_marks}
-              </p>
-              <div className="rounded bg-muted p-3 text-sm whitespace-pre-wrap">
-                {selected.student_answer_text || "No answer submitted."}
-              </div>
-              <label className="block text-sm font-medium" htmlFor="marks">
-                Marks
-              </label>
-              <Input
-                id="marks"
-                type="number"
-                min={0}
-                max={selected.max_marks}
-                value={marks}
-                aria-invalid={validationError ? true : undefined}
-                aria-describedby={validationError ? "marks-error" : undefined}
-                onChange={(event) => {
-                  setMarks(event.target.value);
-                  setValidationError(null);
-                }}
-              />
-              {validationError && (
-                <p id="marks-error" className="text-sm text-danger" role="alert">
-                  {validationError}
-                </p>
-              )}
-              <label
-                className="block text-sm font-medium"
-                htmlFor="feedback"
-              >
-                Feedback
-              </label>
-              <Textarea
-                id="feedback"
-                value={feedback}
-                onChange={(event) => setFeedback(event.target.value)}
-              />
-              <Button
-                onClick={handleSaveClick}
-                disabled={saveMutation.isPending}
-              >
-                Save grade
-              </Button>
-            </>
-          ) : (
-            <AlertMessage tone="info">
-              Select a question to grade.
-            </AlertMessage>
-          )}
-        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              {selected ? selected.prompt : "Grading panel"}
+            </CardTitle>
+            <CardDescription>
+              {selected
+                ? `Maximum marks: ${selected.max_marks}`
+                : "Choose a question from the list on the left."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {selected ? (
+              <>
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium uppercase tracking-wider text-secondary">
+                    Student response
+                  </p>
+                  <div className="rounded-lg border border-border bg-background/70 p-3.5 text-sm leading-6 text-foreground whitespace-pre-wrap">
+                    {selected.student_answer_text || "No answer submitted."}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    className="block text-sm font-medium text-foreground"
+                    htmlFor="marks"
+                  >
+                    Marks
+                  </label>
+                  <Input
+                    id="marks"
+                    type="number"
+                    min={0}
+                    max={selected.max_marks}
+                    value={marks}
+                    aria-invalid={validationError ? true : undefined}
+                    aria-describedby={validationError ? "marks-error" : undefined}
+                    onChange={(event) => {
+                      setMarks(event.target.value);
+                      setValidationError(null);
+                    }}
+                  />
+                  {validationError && (
+                    <p id="marks-error" className="text-sm text-danger" role="alert">
+                      {validationError}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    className="block text-sm font-medium text-foreground"
+                    htmlFor="feedback"
+                  >
+                    Feedback
+                  </label>
+                  <Textarea
+                    id="feedback"
+                    value={feedback}
+                    placeholder="Optional feedback for the student…"
+                    onChange={(event) => setFeedback(event.target.value)}
+                  />
+                </div>
+
+                <Button
+                  onClick={handleSaveClick}
+                  disabled={saveMutation.isPending}
+                >
+                  <CheckCircle2
+                    className="mr-1.5 h-4 w-4"
+                    aria-hidden="true"
+                  />
+                  Save grade
+                </Button>
+              </>
+            ) : (
+              <AlertMessage tone="info">
+                Select a question to grade.
+              </AlertMessage>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       <ConfirmDialog

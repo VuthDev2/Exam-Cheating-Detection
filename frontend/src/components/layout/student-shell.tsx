@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, LogOut, Menu, ShieldCheck, X } from "lucide-react";
+import { ChevronDown, LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-context";
 import { ROLE_LABELS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -36,9 +37,13 @@ const FOCUSABLE_SELECTOR =
 function Brand() {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-white">
-        <ShieldCheck className="h-[18px] w-[18px]" aria-hidden="true" />
-      </span>
+      <Image
+        src="/brand-mark.png"
+        alt=""
+        width={36}
+        height={36}
+        className="h-9 w-9 shrink-0 object-contain"
+      />
       <span className="min-w-0">
         <span className="block truncate text-[15px] font-semibold leading-5 tracking-tight text-foreground">
           KIT Exam

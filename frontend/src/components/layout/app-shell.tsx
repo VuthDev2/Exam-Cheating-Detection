@@ -1,15 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  ChevronDown,
-  LogOut,
-  Menu,
-  ShieldCheck,
-  X,
-} from "lucide-react";
+import { ChevronDown, LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-context";
 import { ROLE_HOME, ROLE_LABELS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -33,6 +28,7 @@ interface AppShellProps {
   navGroups: NavGroup[];
   workspaceLabel: string;
   role: Role;
+  horizontalNav?: boolean;
   children: React.ReactNode;
 }
 
@@ -46,6 +42,7 @@ export function AppShell({
   navGroups,
   workspaceLabel,
   role,
+  horizontalNav = false,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -165,6 +162,26 @@ export function AppShell({
     );
   };
 
+  const renderHorizontalNavItem = (item: NavItem) => {
+    const active = isActive(item.href);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 text-sm font-medium transition-colors duration-150 xl:px-3",
+          active
+            ? "bg-primary-soft text-primary font-semibold ring-1 ring-inset ring-primary/15"
+            : "text-secondary hover:bg-accent/80 hover:text-foreground",
+          SIDEBAR_FOCUS
+        )}
+      >
+        {item.label}
+      </Link>
+    );
+  };
+
   const sidebarContent = (onNavigate?: () => void) => (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center justify-between gap-2 px-3">
@@ -173,9 +190,13 @@ export function AppShell({
           onClick={onNavigate}
           className={cn("flex min-w-0 items-center gap-2.5", SIDEBAR_FOCUS)}
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-subtle">
-            <ShieldCheck className="h-[18px] w-[18px]" aria-hidden="true" />
-          </span>
+          <Image
+            src="/brand-mark.png"
+            alt=""
+            width={36}
+            height={36}
+            className="h-9 w-9 shrink-0 object-contain"
+          />
           <span className="min-w-0">
             <span className="block truncate text-[15px] font-semibold leading-5 tracking-tight text-foreground">
               KIT Exam
@@ -304,15 +325,21 @@ export function AppShell({
       >
         Skip to main content
       </a>
-      <div className="flex min-h-screen bg-background">
+      <div
+        className={cn(
+          horizontalNav ? "min-h-screen bg-background" : "flex min-h-screen bg-background"
+        )}
+      >
         {/* Desktop left sidebar */}
-        <aside
-          aria-label="Workspace sidebar"
-          className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-border/90 lg:bg-surface/95 lg:backdrop-blur-md"
-          inert={mobileOpen || undefined}
-        >
-          {sidebarContent()}
-        </aside>
+        {!horizontalNav && (
+          <aside
+            aria-label="Workspace sidebar"
+            className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-border/90 lg:bg-surface/95 lg:backdrop-blur-md"
+            inert={mobileOpen || undefined}
+          >
+            {sidebarContent()}
+          </aside>
+        )}
 
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Mobile top bar */}
@@ -331,9 +358,13 @@ export function AppShell({
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </Button>
               <Link href={homeHref} className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-subtle">
-                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                </span>
+                <Image
+                  src="/brand-mark.png"
+                  alt=""
+                  width={32}
+                  height={32}
+                  className="h-8 w-8 shrink-0 object-contain"
+                />
                 <span className="text-[15px] font-semibold tracking-tight text-foreground">
                   KIT Exam
                 </span>
@@ -342,19 +373,91 @@ export function AppShell({
             <div className="flex shrink-0 items-center gap-2">{profileMenu}</div>
           </header>
 
-          {/* Desktop sticky top bar with breadcrumbs & user menu */}
-          <header
-            id="app-desktop-navigation"
-            className="sticky top-0 z-20 hidden h-16 items-center justify-between gap-4 border-b border-border/80 bg-surface/85 px-6 backdrop-blur-md lg:flex lg:px-8"
-            inert={mobileOpen || undefined}
-          >
-            <div className="min-w-0 flex-1">
-              <Breadcrumbs
-                items={getBreadcrumbsSafe(pathname, role, workspaceLabel)}
-              />
-            </div>
-            <div className="flex shrink-0 items-center gap-3">{profileMenu}</div>
-          </header>
+          {horizontalNav ? (
+            <>
+              {/* Desktop horizontal navigation bar */}
+              <header
+                id="app-desktop-navigation"
+                className="sticky top-0 z-20 hidden border-b border-border/80 bg-surface/85 backdrop-blur-md lg:block"
+                inert={mobileOpen || undefined}
+              >
+                <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center gap-2 px-4 sm:px-6 lg:gap-5 lg:px-8">
+                  <Link
+                    href={homeHref}
+                    className={cn(
+                      "flex min-w-0 shrink-0 items-center gap-2.5 rounded-lg",
+                      SIDEBAR_FOCUS
+                    )}
+                  >
+                    <Image
+                      src="/brand-mark.png"
+                      alt=""
+                      width={32}
+                      height={32}
+                      className="h-8 w-8 shrink-0 object-contain"
+                    />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[15px] font-semibold leading-5 tracking-tight text-foreground">
+                        KIT Exam
+                      </span>
+                      <span className="hidden truncate text-meta text-secondary xl:block">
+                        {workspaceLabel}
+                      </span>
+                    </span>
+                  </Link>
+
+                  <nav
+                    aria-label="Primary navigation"
+                    className="flex h-16 min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                  >
+                    {navGroups.map((group) => (
+                      <div
+                        key={group.label}
+                        role="group"
+                        aria-label={group.label}
+                        className="flex shrink-0 items-center gap-0.5"
+                      >
+                        <span className="sr-only">{group.label}</span>
+                        {group.items.map((item) =>
+                          renderHorizontalNavItem(item)
+                        )}
+                      </div>
+                    ))}
+                  </nav>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    {profileMenu}
+                  </div>
+                </div>
+              </header>
+
+              {/* Desktop breadcrumb bar */}
+              <div
+                className="hidden border-b border-border/60 bg-background/85 backdrop-blur-md lg:block"
+                inert={mobileOpen || undefined}
+              >
+                <div className="mx-auto flex w-full max-w-[1280px] items-center px-8 py-2">
+                  <Breadcrumbs
+                    items={getBreadcrumbsSafe(pathname, role, workspaceLabel)}
+                  />
+                </div>
+              </div>
+            </>
+          ) : (
+            /* Desktop sticky top bar with breadcrumbs & user menu */
+            <header
+              id="app-desktop-navigation"
+              className="sticky top-0 z-20 hidden h-16 items-center justify-between gap-4 border-b border-border/80 bg-surface/85 px-6 backdrop-blur-md lg:flex lg:px-8"
+              inert={mobileOpen || undefined}
+            >
+              <div className="min-w-0 flex-1">
+                <Breadcrumbs
+                  items={getBreadcrumbsSafe(pathname, role, workspaceLabel)}
+                />
+              </div>
+              <div className="flex shrink-0 items-center gap-3">{profileMenu}</div>
+            </header>
+          )}
 
           {mobileOpen && (
             <div className="fixed inset-0 z-40 lg:hidden">

@@ -10,11 +10,9 @@ Do not mark an item Pass unless it was performed in the stated staging
 environment. Attach screenshots, logs, or request IDs as evidence where useful.
 
 Related documents:
-- `docs/staging-1-readiness-report.md` — readiness verdict and prerequisites.
 - `docs/staging-accessibility-manual-test.md` — detailed accessibility tests.
-- `docs/ux-3j-staging-acceptance-gate.md` — earlier gate criteria (note: its
-  migration revision and table/foreign-key counts are out of date; see the
-  readiness report).
+- `docs/staging-reverse-proxy.example.conf` — reverse proxy example configuration.
+- `docs/exam-monitoring-workflow-architecture.md` — monitoring workflow overview.
 
 ## 1. Environment under test
 
@@ -39,7 +37,7 @@ Preconditions that must be true before testing starts:
 
 - [ ] Dedicated empty managed PostgreSQL staging database exists and contains
       no production data.
-- [ ] `alembic current` reports `k1f2g3h4i5j6 (head)` on the staging database.
+- [ ] `alembic current` reports `l2a3b4c5d6e7 (head)` on the staging database.
 - [ ] One backend process runs with no `--workers`, no Gunicorn pool, and no
       replicas.
 - [ ] HTTPS works through the reverse proxy. `/docs`, `/redoc`, and
@@ -163,7 +161,7 @@ evidence column when a scenario produces a problem or needs proof.
 | OPS-3 | TLS and proxy hardening | Request `/docs`, `/redoc`, `/openapi.json`, an oversized frame upload, and a normal API request through HTTPS. | Docs return 404. Oversized upload returns 413 (`payload_too_large` from backend when below proxy limit). Normal requests work. HTTP redirects to HTTPS or is disabled. | Not tested | | |
 | OPS-4 | Restart recovery | Start a session/monitoring session, restart the backend, then check the session state. | Stale monitoring sessions move to `disconnected`. No duplicate workers. Service recovers. | Not tested | | |
 | OPS-5 | Clean shutdown | Stop the backend normally. | Worker shutdown succeeds. No confirmed failures on a normal stop. | Not tested | | |
-| OPS-6 | Backup and restore | Run a staging backup. Restore it into a separate staging restore database. | Restore completes. `alembic current` reports `k1f2g3h4i5j6 (head)`. Essential record counts match. Foreign-key violations are 0. The app connects and reads the restored database. | Not tested | | |
+| OPS-6 | Backup and restore | Run a staging backup. Restore it into a separate staging restore database. | Restore completes. `alembic current` reports `l2a3b4c5d6e7 (head)`. Essential record counts match. Foreign-key violations are 0. The app connects and reads the restored database. | Not tested | | |
 | OPS-7 | Log destination and recovery | Check where backend, frontend, and proxy logs go and who can access them. | Logs are retained and readable by the operations owner. Recovery steps are documented and known. | Not tested | | |
 | OPS-8 | Automatic session finish | Confirm `AUTO_FINISH_EXPIRED_SESSIONS` setting and observe an expired session. | Behaviour matches the agreed staging setting. No unexpected session state change occurs during manual acceptance. | Not tested | | |
 

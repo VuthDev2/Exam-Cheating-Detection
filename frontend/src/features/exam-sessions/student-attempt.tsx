@@ -7,10 +7,14 @@ import {
   ArrowLeft,
   Calculator,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   Flag,
+  LayoutList,
   Loader2,
   PenLine,
+  SquareStack,
   WifiOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -116,6 +120,8 @@ export function StudentExamAttempt({ sessionId }: { sessionId: string }) {
   const [flagged, setFlagged] = useState<Set<string>>(new Set());
   const [showCalculator, setShowCalculator] = useState(false);
   const [showScratchpad, setShowScratchpad] = useState(false);
+  const [viewMode, setViewMode] = useState<"all" | "single">("all");
+  const [activeIndex, setActiveIndex] = useState(0);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== "undefined" ? navigator.onLine : true
   );
@@ -738,25 +744,43 @@ export function StudentExamAttempt({ sessionId }: { sessionId: string }) {
         </AlertMessage>
       )}
 
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle>Submission</CardTitle>
-            {questions.length > 0 && (
-              <StatusBadge
-                tone={
-                  answeredCount === questions.length ? "success" : "neutral"
-                }
-                dot={false}
+      <Card className="sticky top-3 z-20 border-border/90 bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/85 shadow-card">
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <CardTitle>Exam progress</CardTitle>
+              {questions.length > 0 && (
+                <StatusBadge
+                  tone={
+                    answeredCount === questions.length ? "success" : "neutral"
+                  }
+                  dot={false}
+                >
+                  {answeredCount}/{questions.length} answered
+                </StatusBadge>
+              )}
+              {flagged.size > 0 && (
+                <StatusBadge tone="warning" dot={false}>
+                  {flagged.size} flagged
+                </StatusBadge>
+              )}
+            </div>
+            {!isFinalized && !isReadOnly && (
+              <Button
+                onClick={() => setConfirmOpen(true)}
+                disabled={submitAttempt.isPending || submitting}
+                size="sm"
               >
-                {answeredCount}/{questions.length} answered
-              </StatusBadge>
+                {submitAttempt.isPending || submitting
+                  ? "Submitting…"
+                  : "Submit exam"}
+              </Button>
             )}
           </div>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <p className="text-sm text-secondary">
+        <CardContent className="space-y-3.5">
+          <div className="space-y-1.5">
+            <p className="text-xs text-secondary">
               Answered {answeredCount} of {questions.length} questions.
             </p>
             {questions.length > 0 && (
@@ -781,16 +805,25 @@ export function StudentExamAttempt({ sessionId }: { sessionId: string }) {
                 const hasAns =
                   st.selected.length > 0 || st.text.trim().length > 0;
                 const isFlagged = flagged.has(q.id);
+                const isCurrent = viewMode === "single" && activeIndex === idx;
                 return (
                   <a
                     key={q.id}
                     href={`#question-${q.id}`}
+                    onClick={(event) => {
+                      if (viewMode === "single") {
+                        event.preventDefault();
+                        setActiveIndex(idx);
+                      }
+                    }}
                     className={`inline-flex h-7 min-w-[2rem] items-center justify-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors ${
-                      isFlagged
-                        ? "border-warning/50 bg-warning/10 text-warning"
-                        : hasAns
-                          ? "border-primary/30 bg-primary-soft text-primary"
-                          : "border-border bg-background text-secondary hover:border-border-strong hover:text-foreground"
+                      isCurrent
+                        ? "border-primary bg-primary text-white"
+                        : isFlagged
+                          ? "border-warning/50 bg-warning/10 text-warning"
+                          : hasAns
+                            ? "border-primary/30 bg-primary-soft text-primary"
+                            : "border-border bg-background text-secondary hover:border-border-strong hover:text-foreground"
                     }`}
                   >
                     Q{idx + 1}
@@ -823,10 +856,35 @@ export function StudentExamAttempt({ sessionId }: { sessionId: string }) {
                 <PenLine className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 Scratchpad
               </Button>
-              {flagged.size > 0 && (
-                <span className="ml-auto text-xs font-medium text-warning">
-                  {flagged.size} flagged for review
-                </span>
+              {questions.length > 1 && (
+                <div className="ml-auto flex items-center gap-1 rounded-lg border border-border bg-background p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("all")}
+                    aria-pressed={viewMode === "all"}
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                      viewMode === "all"
+                        ? "bg-surface text-foreground shadow-subtle"
+                        : "text-secondary hover:text-foreground"
+                    }`}
+                  >
+                    <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("single")}
+                    aria-pressed={viewMode === "single"}
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                      viewMode === "single"
+                        ? "bg-surface text-foreground shadow-subtle"
+                        : "text-secondary hover:text-foreground"
+                    }`}
+                  >
+                    <SquareStack className="h-3.5 w-3.5" aria-hidden="true" />
+                    One by one
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -857,16 +915,7 @@ export function StudentExamAttempt({ sessionId }: { sessionId: string }) {
             <p className="text-sm text-secondary" role="status">
               This attempt is closed and read-only.
             </p>
-          ) : (
-            <Button
-              onClick={() => setConfirmOpen(true)}
-              disabled={submitAttempt.isPending || submitting}
-            >
-              {submitAttempt.isPending || submitting
-                ? "Submitting…"
-                : "Submit exam"}
-            </Button>
-          )}
+          ) : null}
           {submitError && (
             <p className="text-sm text-danger" role="alert">
               {submitError}
@@ -906,6 +955,9 @@ export function StudentExamAttempt({ sessionId }: { sessionId: string }) {
 
       <ul className="space-y-4">
         {questions.map((question, index) => {
+          if (viewMode === "single" && index !== activeIndex) {
+            return null;
+          }
           const state = getAnswer(question.id);
           const isSaving = saving.has(question.id);
           const isSaved = saved.has(question.id);
@@ -1086,6 +1138,47 @@ export function StudentExamAttempt({ sessionId }: { sessionId: string }) {
           );
         })}
       </ul>
+
+      {viewMode === "single" && questions.length > 1 && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-subtle">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={activeIndex === 0}
+            onClick={() => setActiveIndex((prev) => Math.max(0, prev - 1))}
+          >
+            <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />
+            Previous
+          </Button>
+          <span className="text-xs font-medium text-secondary">
+            Question {activeIndex + 1} of {questions.length}
+          </span>
+          {activeIndex < questions.length - 1 ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() =>
+                setActiveIndex((prev) => Math.min(questions.length - 1, prev + 1))
+              }
+            >
+              Next
+              <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
+            </Button>
+          ) : !isFinalized && !isReadOnly ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setConfirmOpen(true)}
+              disabled={submitAttempt.isPending || submitting}
+            >
+              Submit exam
+            </Button>
+          ) : (
+            <span />
+          )}
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmOpen}

@@ -40,16 +40,17 @@ export function MetricCard({
     <Card
       className={cn(
         "relative h-full p-5",
-        href && "transition-colors duration-fast hover:border-primary/40",
+        href &&
+          "transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-pop",
         className
       )}
     >
       {Icon && (
         <span
           aria-hidden="true"
-          className={`absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-lg ${ICON_TONE[tone]}`}
+          className={`absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-xl ${ICON_TONE[tone]}`}
         >
-          <Icon className="h-4 w-4" />
+          <Icon className="h-4.5 w-4.5" />
         </span>
       )}
       <p className="pr-10 text-xs font-medium text-secondary">{label}</p>

@@ -47,6 +47,7 @@ import { useExam } from "@/features/exams/queries";
 import { useParticipantMap } from "@/features/monitoring/use-participant-map";
 import { useMonitoringSocket } from "@/hooks/use-monitoring-socket";
 import { EventDetailDialog } from "@/features/monitoring/event-detail-dialog";
+import { computeSessionRisk } from "@/features/monitoring/incidents";
 import {
   EVENT_TYPES,
   eventTypeLabel,
@@ -474,6 +475,14 @@ export function EventReview({
                     >
                       {monitoringStatusLabel(session.status)}
                     </StatusBadge>
+                    {eventsQuery.data && eventsQuery.data.items.length > 0 && (() => {
+                      const risk = computeSessionRisk(eventsQuery.data.items);
+                      return (
+                        <StatusBadge tone={risk.tone}>
+                          {risk.label} ({risk.score}/100 · {risk.incidentCount} incidents)
+                        </StatusBadge>
+                      );
+                    })()}
                     <StatusBadge
                       tone={session.worker_available ? "success" : "neutral"}
                     >

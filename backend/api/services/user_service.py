@@ -151,6 +151,20 @@ class UserService:
         session.flush()
         return user
 
+    def reset_password(
+        self,
+        session: Session,
+        user: User,
+        *,
+        password: str,
+    ) -> User:
+        """Set a new password for a user chosen by an administrator."""
+        if not isinstance(password, str) or not password:
+            raise ValueError("password is required")
+        user.password_hash = hash_password(password)
+        session.flush()
+        return user
+
     def delete_user(self, session: Session, user: User) -> None:
         """Delete a user, or deactivate them when history references them."""
         if user.role == "administrator" and user.status == "active":

@@ -390,3 +390,38 @@ export interface SupervisorReview {
   notes: string | null;
   created_at: string;
 }
+
+export type RetentionApprovalStatus = "draft" | "approved" | "revoked";
+
+export interface RetentionPolicy {
+  id: string;
+  record_category: string;
+  retention_duration_days: number | null;
+  policy_version: string;
+  approval_status: RetentionApprovalStatus;
+  effective_date: string | null;
+  approving_authority: string | null;
+  legal_hold_supported: boolean;
+  active: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RetentionDryRunReport {
+  evaluation_id: string;
+  evaluated_at: string;
+  policy_id: string;
+  policy_version: string;
+  record_category: string;
+  retention_duration_days: number | null;
+  effective_date: string | null;
+  candidate_count: number;
+  excluded_count: number;
+  blocked_count: number;
+  unsupported: boolean;
+  legal_hold_status: string;
+  eligibility_rules: string;
+  candidate_ids: string[];
+  dependent_counts: Record<string, number>;
+}

@@ -1,5 +1,6 @@
 """Exam-session attempt, answer, grading, and result routes."""
 
+import random
 import sys
 from typing import Literal
 
@@ -196,10 +197,21 @@ def get_exam_attempt_questions(
         raise APIError(409, "exam_not_published", str(exc))
     except AttemptNotActiveError as exc:
         raise APIError(409, "attempt_not_active", str(exc))
-    return [
+    dtos = [
         StudentExamQuestionRead.model_validate(question)
         for question in questions
     ]
+    if len(dtos) > 1:
+        random.Random(f"questions:{attempt.id}").shuffle(dtos)
+    for pos, dto in enumerate(dtos, start=1):
+        dto.position = pos
+        if dto.question_type in ("multiple_choice", "multiple_select") and len(dto.options) > 1:
+            shuffled_opts = list(dto.options)
+            random.Random(f"options:{attempt.id}:{dto.id}").shuffle(shuffled_opts)
+            for opt_pos, opt in enumerate(shuffled_opts, start=1):
+                opt.position = opt_pos
+            dto.options = shuffled_opts
+    return dtos
 
 
 @router.get(

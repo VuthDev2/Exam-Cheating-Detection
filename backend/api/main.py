@@ -129,7 +129,7 @@ async def lifespan(app):
     if auto_finish_enabled:
         async def _auto_finish_loop():
             while True:
-                await asyncio.sleep(60)
+                await asyncio.sleep(30)
                 try:
                     session_factory = get_session_factory()
                 except DatabaseNotConfiguredError:
@@ -137,6 +137,13 @@ async def lifespan(app):
                 session = session_factory()
                 try:
                     service = ExamService()
+                    started_ids = service.start_due_exam_sessions(session)
+                    if started_ids:
+                        session.commit()
+                        logger.info(
+                            "Auto-started due exam sessions: %s",
+                            started_ids,
+                        )
                     finished_ids = service.finish_expired_exam_sessions(
                         session
                     )

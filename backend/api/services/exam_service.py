@@ -573,6 +573,52 @@ class ExamService:
         session.flush()
         return locked, True
 
+    def start_due_exam_sessions(
+        self,
+        session: Session,
+        *,
+        now: datetime | None = None,
+    ) -> list[str]:
+        """Start scheduled sessions whose scheduled_start has arrived.
+
+        Only sessions belonging to a published exam and whose
+        scheduled_end (if set) has not already passed are started.
+        Returns the list of started exam session ids.
+        """
+        if now is None:
+            now = datetime.now(timezone.utc)
+        statement = (
+            select(ExamSession)
+            .join(Exam, Exam.id == ExamSession.exam_id)
+            .where(
+                ExamSession.status == "scheduled",
+                Exam.status == "published",
+                ExamSession.scheduled_start.is_not(None),
+                ExamSession.scheduled_start <= now,
+            )
+        )
+        due = list(session.scalars(statement).all())
+        started_ids: list[str] = []
+        for exam_session in due:
+            locked = session.get(
+                ExamSession,
+                exam_session.id,
+                populate_existing=True,
+                with_for_update=True,
+            )
+            if locked is None or locked.status != "scheduled":
+                continue
+            if locked.scheduled_start is None or locked.scheduled_start > now:
+                continue
+            if locked.scheduled_end is not None and locked.scheduled_end <= now:
+                continue
+            locked.status = "running"
+            if locked.started_at is None:
+                locked.started_at = now
+            session.flush()
+            started_ids.append(locked.id)
+        return started_ids
+
     def finish_expired_exam_sessions(
         self,
         session: Session,

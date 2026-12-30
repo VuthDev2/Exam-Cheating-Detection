@@ -255,6 +255,79 @@ class MonitoringWebSocketTests(ApiIntegrationTestBase, unittest.TestCase):
                 },
             )
 
+    def test_relays_webrtc_signaling_between_student_and_supervisor(self):
+        channel = f"monitoring:{self.monitoring_session_id}"
+        student_token = self.login("student@example.com", "password123")
+
+        with self.client.websocket_connect(
+            f"/api/v1/ws?token={student_token}"
+        ) as student_ws, self.client.websocket_connect(
+            f"/api/v1/ws?token={self.supervisor_token}"
+        ) as supervisor_ws:
+            student_ws.send_json({"action": "subscribe", "channel": channel})
+            self.assertEqual(student_ws.receive_json()["type"], "subscribed")
+            supervisor_ws.send_json({"action": "subscribe", "channel": channel})
+            self.assertEqual(supervisor_ws.receive_json()["type"], "subscribed")
+
+            supervisor_ws.send_json(
+                {
+                    "action": "webrtc_request",
+                    "channel": channel,
+                    "peer_id": "viewer-1",
+                }
+            )
+            request = student_ws.receive_json()
+            self.assertEqual(request["type"], "webrtc_request")
+            self.assertEqual(request["peer_id"], "viewer-1")
+
+            student_ws.send_json(
+                {
+                    "action": "webrtc_signal",
+                    "channel": channel,
+                    "peer_id": "viewer-1",
+                    "kind": "offer",
+                    "sdp": "v=0 offer",
+                }
+            )
+            offer = supervisor_ws.receive_json()
+            self.assertEqual(offer["type"], "webrtc_signal")
+            self.assertEqual(offer["kind"], "offer")
+            self.assertEqual(offer["sdp"], "v=0 offer")
+
+            supervisor_ws.send_json(
+                {
+                    "action": "webrtc_signal",
+                    "channel": channel,
+                    "peer_id": "viewer-1",
+                    "kind": "answer",
+                    "sdp": "v=0 answer",
+                }
+            )
+            answer = student_ws.receive_json()
+            self.assertEqual(answer["kind"], "answer")
+            self.assertEqual(answer["sdp"], "v=0 answer")
+
+            # A student may not ask for a stream or send an answer.
+            student_ws.send_json(
+                {"action": "webrtc_request", "channel": channel, "peer_id": "viewer-1"}
+            )
+            self.assertEqual(
+                student_ws.receive_json(), {"type": "error", "detail": "forbidden"}
+            )
+            student_ws.send_json(
+                {
+                    "action": "webrtc_signal",
+                    "channel": channel,
+                    "peer_id": "viewer-1",
+                    "kind": "answer",
+                    "sdp": "v=0 answer",
+                }
+            )
+            self.assertEqual(
+                student_ws.receive_json(),
+                {"type": "error", "detail": "invalid message"},
+            )
+
     def test_rejects_missing_query_auth_handshake(self):
         with self.assertRaises(WebSocketDisconnect) as context:
             with self.client.websocket_connect("/api/v1/ws") as websocket:

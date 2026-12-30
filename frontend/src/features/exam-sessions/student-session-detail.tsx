@@ -54,7 +54,8 @@ function drawDetectionOverlay(
   canvas: HTMLCanvasElement | null,
   observations: Record<string, unknown> | null,
   frameWidth: number,
-  frameHeight: number
+  frameHeight: number,
+  showDiagnostics = false
 ) {
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
@@ -149,7 +150,7 @@ function drawDetectionOverlay(
     lines.push(`Mouth: ${openness > 0.5 ? "open" : "closed"}`);
   }
 
-  if (lines.length === 0) return;
+  if (!showDiagnostics || lines.length === 0) return;
   const lineHeight = fontSize * 1.5;
   const padding = fontSize * 0.6;
   const boxWidth =
@@ -261,6 +262,8 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
   const lastSpokenAtRef = useRef(0);
   const [noticeAckOverride, setNoticeAckOverride] = useState(false);
   const [noticeAckError, setNoticeAckError] = useState<string | null>(null);
+  const [quickStarting, setQuickStarting] = useState(false);
+  const attemptLinkRef = useRef<HTMLAnchorElement>(null);
   const [capturing, setCapturing] = useState(false);
   const [screenStatus, setScreenStatus] = useState<
     "idle" | "recording" | "denied" | "unavailable" | "error"
@@ -1074,6 +1077,16 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monitoring?.status, query.data?.status]);
 
+  useEffect(() => {
+    if (!quickStarting || !contextQuery.data?.actions.can_start_attempt) return;
+    try {
+      window.sessionStorage.setItem(`kit-exam:autostart:${sessionId}`, "1");
+    } catch {
+      // Ignore storage errors.
+    }
+    attemptLinkRef.current?.click();
+  }, [quickStarting, contextQuery.data?.actions.can_start_attempt, sessionId]);
+
   const backButton = (
     <Button asChild variant="secondary" size="sm">
       <Link href="/student/exams">
@@ -1193,6 +1206,30 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
       } catch {
         // Ignore storage errors.
       }
+    }
+  };
+
+  const handleQuickStart = async () => {
+    setNoticeAckError(null);
+    setJoinError(null);
+    setMonitoringError(null);
+    setQuickStarting(true);
+    try {
+      if (!noticeAcknowledged) {
+        await monitoringApi.acknowledgeNotice(sessionId, "1");
+        setNoticeAckOverride(true);
+      }
+      if (joinStatus !== "joined") {
+        await joinMutation.mutateAsync();
+      }
+      if (!monitoringActive) {
+        await startMonitoringMutation.mutateAsync();
+      }
+      void queryClient.invalidateQueries({
+        queryKey: studentExamSessionsQueryKeys.context(sessionId),
+      });
+    } catch {
+      setQuickStarting(false);
     }
   };
   const effectiveCapturing = sharedMonitoring
@@ -1405,16 +1442,54 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
         joinStatus !== "submitted" &&
         !attemptLink?.primary &&
         session.status === "running" && (
-          <div className="rounded-lg border border-primary/25 bg-primary-soft/40 px-4 py-3 text-sm text-foreground">
-            <span className="font-semibold">Next step: </span>
-            {!noticeAcknowledged
-              ? "Read and acknowledge the monitoring notice below."
-              : joinStatus !== "joined"
-                ? "Click Join exam session to enter the exam."
-                : !monitoringActive
-                  ? "Click Start monitoring below to turn on your camera."
-                  : "Complete calibration so your exam questions unlock."}
-          </div>
+          <section
+            aria-label="Express check-in"
+            className={`${studentSurfaceClass} border-primary/40 bg-primary-soft/25 p-5 sm:p-6`}
+          >
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0 space-y-1">
+                <h2 className="text-base font-semibold text-foreground">
+                  Quick check-in &amp; enter exam
+                </h2>
+                <p className="text-sm text-secondary">
+                  {!noticeAcknowledged || joinStatus !== "joined" || !monitoringActive
+                    ? "Acknowledge the monitoring notice, join the session, and turn on your camera in one step."
+                    : "Camera is active — completing calibration so your exam opens automatically."}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {canJoin && context?.session.requires_join_code && (
+                  <input
+                    type="text"
+                    value={joinCode}
+                    onChange={(e) => setJoinCode(e.target.value)}
+                    placeholder="Join code"
+                    aria-label="Quick exam join code"
+                    className="h-9 w-32 rounded-md border border-border bg-surface px-3 text-sm text-foreground placeholder:text-secondary focus:border-primary focus:outline-none"
+                  />
+                )}
+                {(!noticeAcknowledged || joinStatus !== "joined" || !monitoringActive) && (
+                  <Button
+                    type="button"
+                    size="md"
+                    onClick={() => void handleQuickStart()}
+                    disabled={
+                      quickStarting ||
+                      busy ||
+                      (canJoin &&
+                        Boolean(context?.session.requires_join_code) &&
+                        joinCode.trim().length === 0)
+                    }
+                  >
+                    <Play className="mr-2 h-4 w-4" aria-hidden="true" />
+                    {quickStarting
+                      ? "Setting up exam…"
+                      : "Enter exam now"}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </section>
         )}
 
       {!terminal && attemptLink?.primary && (
@@ -1439,6 +1514,7 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
             </div>
             <Button asChild size="md" className="shrink-0">
               <Link
+                ref={attemptLinkRef}
                 href={attemptHref}
                 aria-label="Open exam questions"
                 onClick={markAttemptAutoStart}
@@ -2177,22 +2253,16 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
           </div>
         </section>
 
-        <section
-          aria-labelledby="session-details-title"
-          className={studentSurfaceClass}
-        >
-          <div className="border-b border-border px-5 py-4 sm:px-6">
+        <details className={studentSurfaceClass}>
+          <summary className="cursor-pointer select-none px-5 py-4 hover:bg-accent/40 sm:px-6">
             <h2
               id="session-details-title"
-              className="text-section-title text-foreground"
+              className="inline text-sm font-semibold text-foreground"
             >
               Session details
             </h2>
-            <p className="mt-0.5 text-description text-secondary">
-              Schedule and timestamps for this exam session.
-            </p>
-          </div>
-          <div className="p-5 sm:p-6">
+          </summary>
+          <div className="border-t border-border p-5 sm:p-6">
             <DetailList>
               <DetailItem label="Scheduled start">
                 {formatDateTime(session.scheduled_start)}
@@ -2212,7 +2282,7 @@ export function StudentSessionDetail({ sessionId }: { sessionId: string }) {
               </DetailItem>
             </DetailList>
           </div>
-        </section>
+        </details>
       </div>
 
       <ConfirmDialog

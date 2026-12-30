@@ -189,9 +189,18 @@ export function SupervisorDashboard() {
                       </span>
                       <Button asChild variant="secondary" size="sm">
                         <Link href={`/supervisor/exams/${session.id}`}>
-                          View
+                          Manage
                         </Link>
                       </Button>
+                      {session.status === "running" && (
+                        <Button asChild size="sm">
+                          <Link
+                            href={`/supervisor/monitoring?exam_session_id=${session.id}`}
+                          >
+                            Monitor live
+                          </Link>
+                        </Button>
+                      )}
                     </div>
                   </li>
                 ))}

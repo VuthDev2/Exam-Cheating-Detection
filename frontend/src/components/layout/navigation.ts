@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
+  Archive,
   CalendarClock,
   ClipboardList,
   History,
@@ -53,6 +54,11 @@ export const NAV_GROUPS: Record<Role, NavGroup[]> = {
           icon: CalendarClock,
         },
         { label: "Results", href: "/admin/results", icon: ClipboardList },
+        {
+          label: "Retention policies",
+          href: "/admin/retention",
+          icon: Archive,
+        },
       ],
     },
     {
@@ -180,6 +186,10 @@ const ROUTE_BREADCRUMBS: Record<Role, RouteDefinition[]> = {
     },
     { pattern: "/admin/events", crumbs: [{ label: "Event review" }] },
     { pattern: "/admin/results", crumbs: [{ label: "Results" }] },
+    {
+      pattern: "/admin/retention",
+      crumbs: [{ label: "Retention policies" }],
+    },
     {
       pattern: "/admin/grading/:attemptId",
       crumbs: [

@@ -143,6 +143,7 @@ By default, the frontend sends requests to `/api/v1`. Set `NEXT_PUBLIC_API_BASE_
 | Variable | Description |
 | --- | --- |
 | `NEXT_PUBLIC_API_BASE_URL` | Base URL of the backend API. Defaults to `/api/v1`. |
+| `NEXT_PUBLIC_WEBRTC_ICE_SERVERS` | Optional JSON list of WebRTC ICE servers for the live camera stream. Defaults to a public STUN server. Add a TURN server for networks that block direct connections. |
 
 Never commit secrets or real credentials to the repository.
 

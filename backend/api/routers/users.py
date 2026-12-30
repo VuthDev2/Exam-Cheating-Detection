@@ -11,8 +11,14 @@ from sqlalchemy.orm import Session
 from api.dependencies import get_db, require_role
 from api.errors import APIError
 from api.models.auth_session import AuthSession
+from api.models.login_attempt import LoginAttempt
 from api.models.user import User
-from api.schemas.user import UserCreate, UserRead, UserUpdate
+from api.schemas.user import (
+    UserCreate,
+    UserPasswordReset,
+    UserRead,
+    UserUpdate,
+)
 from api.services.user_service import (
     LastAdministratorError,
     SupervisorHasActiveAssignmentsError,
@@ -132,6 +138,47 @@ def update_user(
     db.commit()
     db.refresh(updated)
     return UserRead.model_validate(updated)
+
+
+@router.post(
+    "/users/{user_id}/password-reset",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def reset_user_password(
+    user_id: str,
+    payload: UserPasswordReset,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(require_role("administrator")),
+):
+    user = db.get(User, user_id)
+    if user is None:
+        raise APIError(404, "not_found", "User not found.")
+
+    service = UserService()
+    try:
+        service.reset_password(db, user, password=payload.password)
+        # Old sign-in sessions must stop working after a reset.
+        now = datetime.now(timezone.utc)
+        sessions = db.scalars(
+            select(AuthSession).where(
+                AuthSession.user_id == user.id,
+                AuthSession.revoked_at.is_(None),
+            )
+        ).all()
+        for session in sessions:
+            session.revoked_at = now
+        # Clear failed-login counters so the user can sign in with the new
+        # password.
+        account_key = f"account:{user.email.strip().lower()}"
+        db.query(LoginAttempt).filter(
+            LoginAttempt.key == account_key
+        ).delete()
+    except ValueError as exc:
+        db.rollback()
+        raise APIError(400, "bad_request", str(exc))
+
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)

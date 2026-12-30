@@ -21,6 +21,12 @@ import {
 } from "@/features/exam-sessions/queries";
 import type { StudentMonitoringSession } from "@/types";
 import type { StudentCameraStatus } from "@/features/student/student-ui";
+import {
+  getIceServers,
+  isCandidateInit,
+  MAX_WEBRTC_VIEWERS,
+  supportsWebRtc,
+} from "@/lib/webrtc";
 
 export interface RecentDetectionItem {
   id: string;
@@ -673,6 +679,153 @@ export function StudentExamMonitoringProvider({
     liveCanvas.height = 240;
     const liveCtx = liveCanvas.getContext("2d");
 
+    // Direct WebRTC streams for viewers (supervisors and administrators).
+    // Each viewer is a separate peer connection. Viewers are removed when
+    // their connection fails or when the stream stops.
+    const peers = new Map<string, RTCPeerConnection>();
+    const pendingIce = new Map<string, RTCIceCandidateInit[]>();
+
+    const sendRtc = (payload: Record<string, unknown>) => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(
+          JSON.stringify({ action: "webrtc_signal", channel, ...payload })
+        );
+      }
+    };
+
+    const closePeer = (peerId: string) => {
+      const pc = peers.get(peerId);
+      if (!pc) return;
+      peers.delete(peerId);
+      pendingIce.delete(peerId);
+      pc.onicecandidate = null;
+      pc.onconnectionstatechange = null;
+      try {
+        pc.close();
+      } catch {
+        // Ignore close errors.
+      }
+    };
+
+    const closeAllPeers = () => {
+      for (const peerId of Array.from(peers.keys())) closePeer(peerId);
+    };
+
+    const startPeer = async (peerId: string) => {
+      const stream = streamRef.current;
+      if (!supportsWebRtc() || !stream) return;
+      if (!peers.has(peerId) && peers.size >= MAX_WEBRTC_VIEWERS) {
+        for (const [id, pc] of Array.from(peers.entries())) {
+          if (
+            pc.connectionState === "failed" ||
+            pc.connectionState === "closed" ||
+            pc.connectionState === "disconnected"
+          ) {
+            closePeer(id);
+          }
+        }
+        if (peers.size >= MAX_WEBRTC_VIEWERS) return;
+      }
+      closePeer(peerId);
+      let pc: RTCPeerConnection;
+      try {
+        pc = new RTCPeerConnection({ iceServers: getIceServers() });
+      } catch {
+        return;
+      }
+      peers.set(peerId, pc);
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          sendRtc({
+            peer_id: peerId,
+            kind: "ice",
+            candidate: event.candidate.toJSON(),
+          });
+        }
+      };
+      pc.onconnectionstatechange = () => {
+        if (
+          pc.connectionState === "failed" ||
+          pc.connectionState === "closed"
+        ) {
+          closePeer(peerId);
+        }
+      };
+      stream.getTracks().forEach((track) => {
+        pc.addTrack(track, stream);
+      });
+      try {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        sendRtc({
+          peer_id: peerId,
+          kind: "offer",
+          sdp: pc.localDescription?.sdp ?? offer.sdp ?? "",
+        });
+      } catch {
+        closePeer(peerId);
+      }
+    };
+
+    const handleSignal = async (raw: Record<string, unknown>) => {
+      const peerId = raw.peer_id;
+      if (typeof peerId !== "string") return;
+      const pc = peers.get(peerId);
+      if (!pc) return;
+      try {
+        if (raw.kind === "answer" && typeof raw.sdp === "string") {
+          await pc.setRemoteDescription({ type: "answer", sdp: raw.sdp });
+          const queued = pendingIce.get(peerId);
+          if (queued) {
+            pendingIce.delete(peerId);
+            for (const candidate of queued) {
+              await pc.addIceCandidate(candidate).catch(() => {});
+            }
+          }
+        } else if (raw.kind === "ice" && isCandidateInit(raw.candidate)) {
+          if (pc.remoteDescription) {
+            await pc.addIceCandidate(raw.candidate);
+          } else {
+            const queued = pendingIce.get(peerId) ?? [];
+            queued.push(raw.candidate);
+            pendingIce.set(peerId, queued);
+          }
+        }
+      } catch {
+        // Ignore malformed or out-of-order signaling messages.
+      }
+    };
+
+    if (ws) {
+      ws.onopen = () => {
+        if (ws?.readyState === WebSocket.OPEN) {
+          // Subscribe so this browser receives viewer stream requests.
+          ws.send(JSON.stringify({ action: "subscribe", channel }));
+        }
+      };
+      ws.onmessage = (event) => {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(String(event.data));
+        } catch {
+          return;
+        }
+        if (!parsed || typeof parsed !== "object") return;
+        const data = parsed as Record<string, unknown>;
+        if (data.type === "webrtc_request" && typeof data.peer_id === "string") {
+          void startPeer(data.peer_id);
+        } else if (
+          data.type === "webrtc_signal" &&
+          typeof data.peer_id === "string"
+        ) {
+          void handleSignal(data);
+        }
+      };
+      ws.onclose = () => {
+        closeAllPeers();
+      };
+    }
+
     const timer = setInterval(() => {
       const video = videoRef.current;
       if (
@@ -698,6 +851,7 @@ export function StudentExamMonitoringProvider({
 
     return () => {
       clearInterval(timer);
+      closeAllPeers();
       ws?.close();
     };
   }, [capturing, monitoring?.id]);

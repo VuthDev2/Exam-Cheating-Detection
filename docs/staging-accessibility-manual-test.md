@@ -53,7 +53,7 @@ error, and dialog states.
 
 ## 3. Automated evidence already available (not human acceptance)
 
-From `docs/ex-8-accessibility-closure-report.md`:
+Automated results recorded before this manual pass:
 
 - Playwright axe suites: 11 tests passed, 0 serious/critical violations, with
   WCAG 2.0 A/AA, 2.1 A/AA, and 2.2 AA tags. All returned no violations.

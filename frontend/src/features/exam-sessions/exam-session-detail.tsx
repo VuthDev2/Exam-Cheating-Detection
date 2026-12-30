@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
+  Activity,
   ArrowLeft,
   Ban,
   CheckCircle2,
@@ -192,8 +193,25 @@ export function ExamSessionDetail({
             : "You manage this session. Supervisors monitor it; students join and submit."
         }
         actions={
-          isSupervisor ? undefined : (
+          isSupervisor ? (
+            session.status === "running" ? (
+              <Button asChild size="sm">
+                <Link href={`/supervisor/monitoring?exam_session_id=${session.id}`}>
+                  <Activity className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Live monitoring
+                </Link>
+              </Button>
+            ) : undefined
+          ) : (
             <>
+              {session.status === "running" && (
+                <Button asChild variant="secondary">
+                  <Link href={`/admin/monitoring?exam_session_id=${session.id}`}>
+                    <Activity className="mr-2 h-4 w-4" aria-hidden="true" />
+                    Live monitoring
+                  </Link>
+                </Button>
+              )}
               {canEditSchedule && (
                 <Button
                   variant="secondary"
@@ -247,6 +265,72 @@ export function ExamSessionDetail({
           {actionError}
         </AlertMessage>
       )}
+
+      <div
+        aria-label="Session lifecycle"
+        className="grid gap-2 rounded-xl border border-border bg-surface p-3 shadow-subtle sm:grid-cols-3"
+      >
+        {[
+          {
+            step: 1,
+            label: "Setup & roster",
+            detail: "Assign students, supervisors, and share link",
+            done: session.status !== "scheduled",
+            active: session.status === "scheduled",
+          },
+          {
+            step: 2,
+            label: "Running & monitored",
+            detail:
+              session.status === "running"
+                ? "Students can join and take exam"
+                : session.status === "scheduled"
+                  ? "Start session when ready"
+                  : "Session ended",
+            done: session.status === "finished" || session.status === "cancelled",
+            active: session.status === "running",
+          },
+          {
+            step: 3,
+            label: "Finished & review",
+            detail:
+              session.status === "finished"
+                ? "Review events & grade results"
+                : session.status === "cancelled"
+                  ? "Session cancelled"
+                  : "Available after finish",
+            done: session.status === "finished",
+            active: session.status === "finished",
+          },
+        ].map((item) => (
+          <div
+            key={item.step}
+            className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 ${
+              item.done
+                ? "border-success/30 bg-success/5"
+                : item.active
+                  ? "border-primary/40 bg-primary-soft/30"
+                  : "border-border/70 bg-background/50"
+            }`}
+          >
+            <span
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                item.done
+                  ? "bg-success text-white"
+                  : item.active
+                    ? "bg-primary text-white"
+                    : "bg-border text-secondary"
+              }`}
+            >
+              {item.done ? "✓" : item.step}
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-foreground">{item.label}</p>
+              <p className="truncate text-[11px] text-secondary">{item.detail}</p>
+            </div>
+          </div>
+        ))}
+      </div>
 
       {isSupervisor ? (
         terminal ? (
