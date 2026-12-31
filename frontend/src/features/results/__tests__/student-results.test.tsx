@@ -31,6 +31,19 @@ function setupFetch(options: {
       }
       return jsonResponse(publishedResults);
     }
+    const reviewMatch = url.match(/\/me\/results\/([^/]+)\/review$/);
+    if (reviewMatch) {
+      const found = publishedResults.find(
+        (item) => item.attempt_id === reviewMatch[1]
+      );
+      if (!found) {
+        return jsonResponse(
+          { error: { code: "not_found", message: "Result not found." } },
+          404
+        );
+      }
+      return jsonResponse({ ...found, questions: [] });
+    }
     const detailMatch = url.match(/\/me\/results\/([^/]+)$/);
     if (detailMatch) {
       if (options.detailStatus && options.detailStatus !== 200) {

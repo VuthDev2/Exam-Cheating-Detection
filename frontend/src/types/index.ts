@@ -129,6 +129,44 @@ export interface StudentResultRead {
   published_at: string | null;
 }
 
+export interface AttemptGradingSummary {
+  attempt_id: string;
+  status: string;
+  total_awarded_marks: number;
+  total_max_marks: number;
+  graded_at: string | null;
+}
+
+export interface ExamScoreSummaryRead {
+  exam_id: string;
+  exam_title: string;
+  published_count: number;
+  average_percentage: number;
+  highest_percentage: number;
+  lowest_percentage: number;
+}
+
+export interface StudentAnswerReviewItem {
+  question_id: string;
+  prompt: string;
+  question_type: string;
+  max_marks: number;
+  awarded_marks: number | null;
+  feedback: string | null;
+  answer_text: string | null;
+  selected_option_texts: string[];
+}
+
+export interface StudentResultReviewRead {
+  attempt_id: string;
+  exam_title: string;
+  awarded_marks: number;
+  max_marks: number;
+  percentage: number;
+  published_at: string | null;
+  questions: StudentAnswerReviewItem[];
+}
+
 export interface QuestionBankOption {
   text: string;
   is_correct: boolean;

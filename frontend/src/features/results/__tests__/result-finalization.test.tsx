@@ -53,6 +53,10 @@ function setupFetch(options: { pendingStatus?: number } = {}) {
     const url = String(input);
     const method = (init?.method ?? "GET").toUpperCase();
 
+    if (url.endsWith("/results/summary")) {
+      return jsonResponse([]);
+    }
+
     if (url.endsWith("/results/pending-finalization")) {
       if (options.pendingStatus && options.pendingStatus !== 200) {
         return jsonResponse(

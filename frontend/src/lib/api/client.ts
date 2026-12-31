@@ -1,8 +1,11 @@
 import type {
   ApiErrorBody,
+  AttemptGradingSummary,
+  Exam,
+  ExamScoreSummaryRead,
   QuestionBankItem,
   QuestionBankItemCreateInput,
-  Exam,
+  StudentResultReviewRead,
   ExamAnswer,
   ExamAttempt,
   ExamQuestion,
@@ -614,10 +617,17 @@ export const questionBankApi = {
 };
 
 export const resultsApi = {
+  scoreSummary: () =>
+    apiRequest<ExamScoreSummaryRead[]>("/results/summary"),
   pendingFinalization: () =>
     apiRequest<PendingFinalizationRead[]>("/results/pending-finalization"),
   get: (attemptId: string) =>
     apiRequest<ResultRead>(`/exam-attempts/${attemptId}/result`),
+  gradeAttempt: (attemptId: string) =>
+    apiRequest<AttemptGradingSummary>(
+      `/exam-attempts/${attemptId}/grade`,
+      { method: "POST" }
+    ),
   finalize: (attemptId: string) =>
     apiRequest<ResultRead>(`/exam-attempts/${attemptId}/finalize`, {
       method: "POST",
@@ -633,6 +643,8 @@ export const resultsApi = {
   myResults: () => apiRequest<StudentResultRead[]>("/me/results"),
   myResult: (attemptId: string) =>
     apiRequest<StudentResultRead>(`/me/results/${attemptId}`),
+  myResultReview: (attemptId: string) =>
+    apiRequest<StudentResultReviewRead>(`/me/results/${attemptId}/review`),
 };
 
 export const participantsApi = {

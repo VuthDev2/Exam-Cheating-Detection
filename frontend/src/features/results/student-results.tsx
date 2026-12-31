@@ -15,6 +15,7 @@ import { formatDateTime } from "@/lib/format";
 import {
   resultsQueryKeys,
   useMyResult,
+  useMyResultReview,
   useMyResults,
 } from "@/features/results/queries";
 import { studentSurfaceClass } from "@/features/student/student-ui";
@@ -33,6 +34,7 @@ export function StudentResults() {
     null
   );
   const detailQuery = useMyResult(selectedAttemptId ?? undefined);
+  const reviewQuery = useMyResultReview(selectedAttemptId ?? undefined);
 
   const refresh = () => {
     void queryClient.invalidateQueries({
@@ -195,6 +197,82 @@ export function StudentResults() {
                       Published {formatDateTime(detailQuery.data.published_at)}
                     </p>
                   )}
+
+                  <div className="border-t border-border pt-4">
+                    <h3 className="text-sm font-semibold text-foreground">
+                      Answer review
+                    </h3>
+                    <p className="mt-0.5 text-xs text-secondary">
+                      Your answer, marks, and feedback for each question.
+                    </p>
+                    {reviewQuery.isLoading ? (
+                      <p className="mt-3 text-xs text-secondary">
+                        Loading answer review…
+                      </p>
+                    ) : reviewQuery.isError ? (
+                      <p className="mt-3 text-xs text-secondary">
+                        Answer review is not available.
+                      </p>
+                    ) : (
+                      <ul className="mt-3 space-y-3">
+                        {(reviewQuery.data?.questions ?? []).map(
+                          (question, index) => (
+                            <li
+                              key={question.question_id}
+                              className="rounded-lg border border-border bg-background/60 p-3.5"
+                            >
+                              <div className="flex items-start justify-between gap-3">
+                                <p className="text-sm font-medium text-foreground">
+                                  {index + 1}. {question.prompt}
+                                </p>
+                                <StatusBadge
+                                  tone={
+                                    question.awarded_marks ===
+                                    question.max_marks
+                                      ? "success"
+                                      : (question.awarded_marks ?? 0) === 0
+                                        ? "warning"
+                                        : "info"
+                                  }
+                                  dot={false}
+                                >
+                                  {question.awarded_marks ?? 0}/
+                                  {question.max_marks}
+                                </StatusBadge>
+                              </div>
+                              {question.selected_option_texts.length > 0 ? (
+                                <p className="mt-2 text-xs text-secondary">
+                                  Your answer:{" "}
+                                  <span className="text-foreground">
+                                    {question.selected_option_texts.join(", ")}
+                                  </span>
+                                </p>
+                              ) : question.answer_text ? (
+                                <p className="mt-2 whitespace-pre-wrap text-xs text-secondary">
+                                  Your answer:{" "}
+                                  <span className="text-foreground">
+                                    {question.answer_text}
+                                  </span>
+                                </p>
+                              ) : (
+                                <p className="mt-2 text-xs text-secondary">
+                                  No answer submitted.
+                                </p>
+                              )}
+                              {question.feedback && (
+                                <p className="mt-2 text-xs text-secondary">
+                                  Feedback:{" "}
+                                  <span className="text-foreground">
+                                    {question.feedback}
+                                  </span>
+                                </p>
+                              )}
+                            </li>
+                          )
+                        )}
+                      </ul>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <AlertMessage tone="info">Result not available.</AlertMessage>

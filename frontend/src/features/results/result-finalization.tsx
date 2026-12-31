@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Award, CheckCircle2, ClipboardCheck, Send } from "lucide-react";
+import {
+  Award,
+  CheckCircle2,
+  ClipboardCheck,
+  ListChecks,
+  Send,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -26,20 +32,34 @@ import {
   usePendingFinalization,
   useResult,
   usePublications,
+  useScoreSummary,
+  useGradeAttempt,
   useFinalizeResult,
   usePublishResult,
 } from "@/features/results/queries";
 
 export function ResultFinalization() {
   const pendingQuery = usePendingFinalization();
+  const summaryQuery = useScoreSummary();
   const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(
     null
   );
   const resultQuery = useResult(selectedAttemptId ?? undefined);
   const publicationsQuery = usePublications(selectedAttemptId ?? undefined);
+  const gradeMutation = useGradeAttempt();
   const finalizeMutation = useFinalizeResult();
   const publishMutation = usePublishResult();
   const [confirmPublish, setConfirmPublish] = useState(false);
+
+  const handleGrade = async () => {
+    if (!selectedAttemptId) return;
+    try {
+      const summary = await gradeMutation.mutateAsync(selectedAttemptId);
+      toast.success(`Auto-grading complete: ${summary.status}.`);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    }
+  };
 
   const handleFinalize = async () => {
     if (!selectedAttemptId) return;
@@ -86,6 +106,79 @@ export function ResultFinalization() {
         title="Result finalization"
         description="Review manual grading status, finalize scores, and publish results to students."
       />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Score summary by exam</CardTitle>
+          <CardDescription>
+            Scores from final results that students can see.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {summaryQuery.isLoading ? (
+            <LoadingState label="Loading score summary…" />
+          ) : summaryQuery.isError ? (
+            <p className="text-sm text-secondary">
+              Score summary is not available right now.
+            </p>
+          ) : (summaryQuery.data ?? []).length === 0 ? (
+            <p className="text-sm text-secondary">
+              No final results yet.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border text-xs uppercase tracking-wider text-secondary">
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Exam
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Published
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Average
+                    </th>
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Highest
+                    </th>
+                    <th scope="col" className="py-2 font-medium">
+                      Lowest
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(summaryQuery.data ?? []).map((item) => (
+                    <tr
+                      key={item.exam_id}
+                      className="border-b border-border/60 last:border-0"
+                    >
+                      <th
+                        scope="row"
+                        className="py-2 pr-4 font-medium text-foreground"
+                      >
+                        {item.exam_title}
+                      </th>
+                      <td className="py-2 pr-4 tabular-nums text-secondary">
+                        {item.published_count}
+                      </td>
+                      <td className="py-2 pr-4 tabular-nums text-foreground">
+                        {item.average_percentage}%
+                      </td>
+                      <td className="py-2 pr-4 tabular-nums text-foreground">
+                        {item.highest_percentage}%
+                      </td>
+                      <td className="py-2 tabular-nums text-foreground">
+                        {item.lowest_percentage}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-5 lg:grid-cols-[0.95fr_1.05fr] lg:items-start">
         <Card>
@@ -154,7 +247,21 @@ export function ResultFinalization() {
                     <AlertMessage tone="info">
                       Finalize to create a result.
                     </AlertMessage>
+                    <p className="text-xs text-secondary">
+                      Run auto-grading first to score objective questions.
+                    </p>
                     <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="secondary"
+                        onClick={() => void handleGrade()}
+                        disabled={gradeMutation.isPending}
+                      >
+                        <ListChecks
+                          className="mr-1.5 h-4 w-4"
+                          aria-hidden="true"
+                        />
+                        Run auto-grading
+                      </Button>
                       <Button
                         onClick={() => void handleFinalize()}
                         disabled={finalizeMutation.isPending}

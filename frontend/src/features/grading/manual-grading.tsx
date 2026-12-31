@@ -42,7 +42,10 @@ export function ManualGrading({ attemptId }: { attemptId: string }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const questions = useMemo(
-    () => query.data?.questions ?? [],
+    () =>
+      (query.data?.questions ?? []).filter(
+        (q) => q.question_type === "long_answer"
+      ),
     [query.data]
   );
   const filtered = useMemo(() => {

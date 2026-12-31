@@ -10,10 +10,20 @@ export const resultsQueryKeys = {
     [...resultsQueryKeys.all, "detail", attemptId] as const,
   publications: (attemptId: string) =>
     [...resultsQueryKeys.all, "publications", attemptId] as const,
+  summary: () => [...resultsQueryKeys.all, "summary"] as const,
   myResults: () => [...resultsQueryKeys.all, "me"] as const,
   myResult: (attemptId: string) =>
     [...resultsQueryKeys.all, "me", attemptId] as const,
+  myResultReview: (attemptId: string) =>
+    [...resultsQueryKeys.all, "me", attemptId, "review"] as const,
 };
+
+export function useScoreSummary() {
+  return useQuery({
+    queryKey: resultsQueryKeys.summary(),
+    queryFn: () => resultsApi.scoreSummary(),
+  });
+}
 
 export function usePendingFinalization() {
   return useQuery({
@@ -35,6 +45,24 @@ export function usePublications(attemptId: string | undefined) {
     queryKey: resultsQueryKeys.publications(attemptId ?? ""),
     queryFn: () => resultsApi.publications(attemptId as string),
     enabled: Boolean(attemptId),
+  });
+}
+
+export function useGradeAttempt() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (attemptId: string) => resultsApi.gradeAttempt(attemptId),
+    onSuccess: (_data, attemptId) => {
+      void queryClient.invalidateQueries({
+        queryKey: resultsQueryKeys.detail(attemptId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: resultsQueryKeys.pending(),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["manual-grading", attemptId],
+      });
+    },
   });
 }
 
@@ -67,6 +95,9 @@ export function usePublishResult() {
       void queryClient.invalidateQueries({
         queryKey: resultsQueryKeys.pending(),
       });
+      void queryClient.invalidateQueries({
+        queryKey: resultsQueryKeys.summary(),
+      });
     },
   });
 }
@@ -83,5 +114,14 @@ export function useMyResult(attemptId: string | undefined) {
     queryKey: resultsQueryKeys.myResult(attemptId ?? ""),
     queryFn: () => resultsApi.myResult(attemptId as string),
     enabled: Boolean(attemptId),
+  });
+}
+
+export function useMyResultReview(attemptId: string | undefined) {
+  return useQuery({
+    queryKey: resultsQueryKeys.myResultReview(attemptId ?? ""),
+    queryFn: () => resultsApi.myResultReview(attemptId as string),
+    enabled: Boolean(attemptId),
+    retry: false,
   });
 }

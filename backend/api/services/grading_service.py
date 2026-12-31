@@ -22,6 +22,24 @@ class MissingGradingConfigError(ValueError):
     pass
 
 
+def try_auto_grade_attempt(session: Session, attempt_id: str | None) -> bool:
+    """Grade objective questions without blocking the submit flow.
+
+    Returns True when grading ran. When grading config is missing or the
+    attempt is not finalizable, the change is rolled back and the attempt
+    stays ungraded so an administrator can run grading later.
+    """
+    if not attempt_id:
+        return False
+    try:
+        GradingService().grade_attempt(session, attempt_id)
+        session.commit()
+        return True
+    except (MissingGradingConfigError, AttemptNotFinalizedError, ValueError):
+        session.rollback()
+        return False
+
+
 class GradingService:
     def __init__(self):
         self.correct_answer_service = ExamQuestionCorrectAnswerService()

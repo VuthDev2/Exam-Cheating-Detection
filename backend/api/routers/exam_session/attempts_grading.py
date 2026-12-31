@@ -22,10 +22,12 @@ from api.schemas.exam import (
     ManualGradeSave,
     ManualGradingQuestionRead,
     ManualGradingSummaryRead,
+    ExamScoreSummaryRead,
     PendingFinalizationRead,
     PublicationRead,
     ResultRead,
     StudentResultRead,
+    StudentResultReviewRead,
     ExamAnswerRead,
     ExamAnswerSave,
     QuestionGradeRead,
@@ -79,6 +81,7 @@ from api.services.grading_service import (
     GradingService,
     MissingGradingConfigError,
     AttemptNotFinalizedError,
+    try_auto_grade_attempt,
 )
 from api.services.manual_grading_service import ManualGradingService
 from api.services.result_service import (
@@ -317,6 +320,11 @@ def submit_exam_attempt(
     except ValueError as exc:
         raise APIError(400, "bad_request", str(exc))
     db.commit()
+    db.refresh(attempt)
+
+    # Grade objective questions right away so the result is ready to
+    # finalize. A missing grading config does not block the submission.
+    try_auto_grade_attempt(db, attempt.id)
     db.refresh(attempt)
 
     # Monitoring cleanup is independent of finalization.
@@ -596,6 +604,21 @@ def save_manual_grade(
 
 
 @router.get(
+    "/results/summary",
+    response_model=list[ExamScoreSummaryRead],
+)
+def list_score_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("administrator")),
+):
+    service = ResultService()
+    return [
+        ExamScoreSummaryRead(**item)
+        for item in service.score_summary_by_exam(db)
+    ]
+
+
+@router.get(
     "/results/pending-finalization",
     response_model=list[PendingFinalizationRead],
 )
@@ -737,6 +760,22 @@ def list_my_results(
             )
         )
     return output
+
+
+@router.get(
+    "/me/results/{attempt_id}/review",
+    response_model=StudentResultReviewRead,
+)
+def get_my_result_review(
+    attempt_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("student")),
+):
+    service = ResultService()
+    review = service.get_student_review(db, current_user.id, attempt_id)
+    if review is None:
+        raise APIError(404, "not_found", "Result not found.")
+    return StudentResultReviewRead(**review)
 
 
 @router.get(

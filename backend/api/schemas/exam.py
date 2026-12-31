@@ -429,6 +429,36 @@ class PendingFinalizationRead(BaseModel):
     needs_review: bool
 
 
+class ExamScoreSummaryRead(BaseModel):
+    exam_id: str
+    exam_title: str
+    published_count: int
+    average_percentage: float
+    highest_percentage: float
+    lowest_percentage: float
+
+
+class StudentAnswerReviewItem(BaseModel):
+    question_id: str
+    prompt: str
+    question_type: str
+    max_marks: int
+    awarded_marks: int | None = None
+    feedback: str | None = None
+    answer_text: str | None = None
+    selected_option_texts: list[str] = []
+
+
+class StudentResultReviewRead(BaseModel):
+    attempt_id: str
+    exam_title: str
+    awarded_marks: int
+    max_marks: int
+    percentage: float
+    published_at: datetime | None = None
+    questions: list[StudentAnswerReviewItem] = []
+
+
 class PaginatedResponse(BaseModel, Generic[T]):
     items: list[T]
     total: int

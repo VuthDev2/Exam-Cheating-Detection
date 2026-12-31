@@ -80,6 +80,7 @@ from api.services.grading_service import (
     GradingService,
     MissingGradingConfigError,
     AttemptNotFinalizedError,
+    try_auto_grade_attempt,
 )
 from api.services.manual_grading_service import ManualGradingService
 from api.services.result_service import (
@@ -367,6 +368,12 @@ def submit_exam_session(
 
     db.commit()
     db.refresh(updated)
+
+    # Grade objective questions right away so the result is ready to
+    # finalize. A missing grading config does not block the submission.
+    if _attempt is not None:
+        try_auto_grade_attempt(db, _attempt.id)
+        db.refresh(updated)
 
     # Monitoring cleanup is independent of the committed submission.
     try:
