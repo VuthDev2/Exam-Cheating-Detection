@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import {
   ArrowDown,
   ArrowUp,
+  BookOpen,
   GripVertical,
   Pencil,
   Plus,
@@ -40,6 +41,7 @@ import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { ApiError } from "@/lib/api";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import type { Exam, ExamQuestion, ExamQuestionOption, QuestionType } from "@/types";
+import { QuestionBankPicker } from "./question-bank-picker";
 import {
   useCreateExamQuestion,
   useCreateExamQuestionCorrectAnswer,
@@ -105,6 +107,7 @@ export function ExamQuestions({ exam }: { exam: Exam }) {
     useState<ExamQuestion | null>(null);
   const [form, setForm] = useState<QuestionFormState>(emptyQuestionForm);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [bankOpen, setBankOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [importContent, setImportContent] = useState("");
   const [importFileName, setImportFileName] = useState<string | null>(null);
@@ -282,6 +285,14 @@ export function ExamQuestions({ exam }: { exam: Exam }) {
         </div>
         {!readonly && (
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => setBankOpen(true)}
+              disabled={isBusy}
+            >
+              <BookOpen className="mr-2 h-4 w-4" aria-hidden="true" />
+              Add from bank
+            </Button>
             <Button variant="secondary" onClick={openImport} disabled={isBusy}>
               <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
               Upload questions
@@ -330,6 +341,13 @@ export function ExamQuestions({ exam }: { exam: Exam }) {
           </ul>
         )}
       </CardContent>
+
+      {bankOpen && (
+        <QuestionBankPicker
+          examId={exam.id}
+          onClose={() => setBankOpen(false)}
+        />
+      )}
 
       <Dialog open={questionDialogOpen} onOpenChange={setQuestionDialogOpen}>
         <DialogContent className="max-w-2xl">

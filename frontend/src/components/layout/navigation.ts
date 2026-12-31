@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity,
   Archive,
+  BookOpen,
   CalendarClock,
   ClipboardList,
   History,
@@ -48,6 +49,11 @@ export const NAV_GROUPS: Record<Role, NavGroup[]> = {
       items: [
         { label: "Users", href: "/admin/users", icon: Users },
         { label: "Exams", href: "/admin/exams", icon: ClipboardList },
+        {
+          label: "Question bank",
+          href: "/admin/question-bank",
+          icon: BookOpen,
+        },
         {
           label: "Exam sessions",
           href: "/admin/exam-sessions",
@@ -158,6 +164,10 @@ const ROUTE_BREADCRUMBS: Record<Role, RouteDefinition[]> = {
       ],
     },
     { pattern: "/admin/exams", crumbs: [{ label: "Exams" }] },
+    {
+      pattern: "/admin/question-bank",
+      crumbs: [{ label: "Question bank" }],
+    },
     {
       pattern: "/admin/exams/:examId",
       crumbs: [

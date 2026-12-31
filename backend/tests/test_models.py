@@ -275,6 +275,7 @@ class SqliteMetadataTests(unittest.TestCase):
                 "monitoring_data_access_audits",
                 "retention_policies",
                 "exam_session_supervisors",
+                "question_bank_items",
             })
         finally:
             engine.dispose()

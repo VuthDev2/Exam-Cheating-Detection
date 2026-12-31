@@ -1,5 +1,7 @@
 import type {
   ApiErrorBody,
+  QuestionBankItem,
+  QuestionBankItemCreateInput,
   Exam,
   ExamAnswer,
   ExamAttempt,
@@ -592,6 +594,22 @@ export const manualGradingApi = {
     apiRequest<ManualGradingQuestion>(
       `/exam-attempts/${attemptId}/manual-grading/questions/${questionId}`,
       { method: "PUT", body: payload }
+    ),
+};
+
+export const questionBankApi = {
+  list: () => apiRequest<QuestionBankItem[]>("/question-bank"),
+  create: (payload: QuestionBankItemCreateInput) =>
+    apiRequest<QuestionBankItem>("/question-bank", {
+      method: "POST",
+      body: payload,
+    }),
+  remove: (itemId: string) =>
+    apiRequest<void>(`/question-bank/${itemId}`, { method: "DELETE" }),
+  addToExam: (examId: string, itemIds: string[]) =>
+    apiRequest<{ imported: number }>(
+      `/exams/${examId}/questions/from-bank`,
+      { method: "POST", body: { item_ids: itemIds } }
     ),
 };
 

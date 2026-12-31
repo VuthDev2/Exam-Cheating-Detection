@@ -129,6 +129,32 @@ export interface StudentResultRead {
   published_at: string | null;
 }
 
+export interface QuestionBankOption {
+  text: string;
+  is_correct: boolean;
+}
+
+export interface QuestionBankItem {
+  id: string;
+  question_type: string;
+  prompt: string;
+  marks: number;
+  options: QuestionBankOption[];
+  accepted_text_answers: string[];
+  requires_manual_grading: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface QuestionBankItemCreateInput {
+  question_type: QuestionType;
+  prompt: string;
+  marks: number;
+  options: QuestionBankOption[];
+  accepted_text_answers: string[];
+  requires_manual_grading: boolean;
+}
+
 export interface PendingFinalizationRead {
   attempt_id: string;
   exam_title: string;

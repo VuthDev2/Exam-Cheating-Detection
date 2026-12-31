@@ -28,7 +28,7 @@ from api.services.monitoring_session_status_service import (
 from api.worker_factory import create_monitoring_worker
 from api.worker_registry import WorkerRegistry
 from api.errors import register_error_handlers
-from api.routers import auth, exam_questions, exam_sessions, exams, health, monitoring_sessions, retention_policies, users, websocket
+from api.routers import auth, exam_questions, exam_sessions, exams, health, monitoring_sessions, question_bank, retention_policies, users, websocket
 
 
 logger = logging.getLogger(__name__)
@@ -267,6 +267,9 @@ def create_app(app_settings=None):
     application.include_router(exams.router, prefix=current.api_prefix)
     application.include_router(
         exam_questions.router, prefix=current.api_prefix
+    )
+    application.include_router(
+        question_bank.router, prefix=current.api_prefix
     )
     application.include_router(
         exam_sessions.router, prefix=current.api_prefix

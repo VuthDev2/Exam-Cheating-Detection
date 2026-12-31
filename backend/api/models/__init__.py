@@ -45,6 +45,7 @@ from api.models.monitoring_data_access_audit import (
     MonitoringDataAccessAudit
 )
 from api.models.participant import Participant
+from api.models.question_bank_item import QuestionBankItem
 from api.models.retention_policy import RetentionPolicy
 from api.models.supervisor_review import SupervisorReview
 from api.models.user import User
@@ -68,6 +69,7 @@ __all__ = [
     "ExamSessionSupervisor",
     "LoginAttempt",
     "Participant",
+    "QuestionBankItem",
     "MonitoringSession",
     "MonitoringEvent",
     "SupervisorReview",
