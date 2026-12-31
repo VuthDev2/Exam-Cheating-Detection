@@ -651,6 +651,12 @@ test.describe.serial("EX-7 examination browser acceptance", () => {
     await page.goto("/student/results");
     await page.getByRole("button", { name: resultRowName }).first().click();
     await expect(page.getByText(/11 \/ 13/)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Answer review" })
+    ).toBeVisible();
+    await expect(page.getByText(/EX7 multiple choice question/)).toBeVisible();
+    await expect(page.getByText(/Your answer:/).first()).toBeVisible();
+    await expect(page.getByText(/Good explanation\./).first()).toBeVisible();
   });
 });
 
