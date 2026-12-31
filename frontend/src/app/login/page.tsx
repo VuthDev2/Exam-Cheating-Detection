@@ -28,19 +28,8 @@ const HIGHLIGHTS = [
 export default function LoginPage() {
   return (
     <div className="grid min-h-screen bg-background lg:grid-cols-[1.05fr_1fr]">
-      <aside className="relative hidden overflow-hidden bg-sidebar px-12 py-12 text-sidebar-foreground lg:flex lg:flex-col lg:justify-between xl:px-16">
-        <div className="relative inline-flex w-fit items-center rounded-2xl bg-white px-4 py-3 shadow-subtle ring-1 ring-white/10">
-          <Image
-            src="/brand-logo.png"
-            alt="Exam Monitoring & Examination Management System"
-            width={220}
-            height={79}
-            priority
-            className="h-auto w-[200px] xl:w-[220px]"
-          />
-        </div>
-
-        <div className="relative max-w-lg space-y-8">
+      <aside className="relative hidden overflow-hidden bg-sidebar px-12 py-12 text-sidebar-foreground lg:flex lg:flex-col xl:px-16">
+        <div className="relative my-auto max-w-lg space-y-8">
           <div className="space-y-4">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-sidebar-foreground/90 backdrop-blur-sm">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -83,25 +72,25 @@ export default function LoginPage() {
           </ul>
         </div>
 
-        <p className="relative text-xs text-sidebar-muted">
+        <p className="relative text-xs text-sidebar-foreground/80">
           Authorized institutional use only.
         </p>
       </aside>
 
       <main className="flex items-center justify-center px-4 py-10 sm:px-8">
         <div className="w-full max-w-[420px]">
-          <div className="mb-8 flex flex-col items-center text-center lg:hidden">
+          <div className="mb-8 flex justify-center lg:justify-start">
             <Image
-              src="/brand-logo.png"
+              src="/brand-logo-transparent.png"
               alt="Exam Monitoring & Examination Management System"
               width={256}
               height={92}
               priority
-              className="h-auto w-[240px]"
+              className="h-auto w-[220px] sm:w-[240px]"
             />
           </div>
 
-          <div className="mb-7 hidden lg:block">
+          <div className="mb-7 text-center lg:text-left">
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
               Welcome back
             </p>
@@ -110,15 +99,6 @@ export default function LoginPage() {
             </h1>
             <p className="mt-1.5 text-sm text-secondary">
               Use the credentials provided by your institution.
-            </p>
-          </div>
-
-          <div className="mb-7 text-center lg:hidden">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              Sign in to your account
-            </h1>
-            <p className="mt-1.5 text-sm text-secondary">
-              Use the account provided by your institution.
             </p>
           </div>
 

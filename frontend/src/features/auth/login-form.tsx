@@ -163,7 +163,7 @@ export function LoginForm() {
           href="/forgot-password"
           className="text-sm text-primary underline-offset-4 hover:underline"
         >
-          Forgot password?
+          Need help signing in?
         </Link>
       </div>
     </form>
