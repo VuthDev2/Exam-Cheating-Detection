@@ -87,6 +87,12 @@ export const CALIBRATION_STATUS_BADGE_VARIANT: Record<
   failed: CALIBRATION_STATUS_PRESENTATION.failed.tone,
 };
 
+/** Head yaw above this many degrees counts as turned away. */
+export const HEAD_TURN_THRESHOLD_DEGREES = 25;
+
+/** Eye-gaze distance from screen center that counts as looking away. */
+export const GAZE_DEVIATION_THRESHOLD = 0.1;
+
 export const EVENT_TYPES: readonly MonitoringEventType[] = [
   "NO_FACE_DETECTED",
   "MULTIPLE_FACES",

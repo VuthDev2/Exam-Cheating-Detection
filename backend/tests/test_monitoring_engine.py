@@ -2525,5 +2525,36 @@ class BoundedSinkFailureStoreTests(EngineTestCase):
         self.assertEqual(len(self.logger.events), 3)
 
 
+class GazeAwayDetectionTests(EngineTestCase):
+    """Sideways eye glances at the browser frame size must be flagged."""
+
+    def set_gaze(self, horizontal, vertical=0.42):
+        self.gaze.result = {
+            "left_eye": {"horizontal": horizontal, "vertical": vertical},
+            "right_eye": {"horizontal": horizontal, "vertical": vertical},
+            "average": {"horizontal": horizontal, "vertical": vertical},
+        }
+
+    def test_sideways_glance_creates_eye_movement_event(self):
+        # 0.6339 is the measured iris position for a sideways glance
+        # at 640x480, with the default 0.10 threshold.
+        self.set_gaze(0.6339)
+        observations = None
+        for _ in range(self.engine.gaze_consecutive_frames):
+            observations = self.engine.process_frame(self.frame())
+        self.assertIn("EYE_MOVEMENT", observations["recorded_events"])
+        self.assertEqual(
+            self.logger.events[-1]["event_type"], "EYE_MOVEMENT"
+        )
+
+    def test_gaze_on_screen_does_not_create_event(self):
+        # 0.5018 is the measured frontal iris position at 640x480.
+        self.set_gaze(0.5018)
+        for _ in range(self.engine.gaze_consecutive_frames + 2):
+            observations = self.engine.process_frame(self.frame())
+        self.assertEqual(observations["recorded_events"], [])
+        self.assertEqual(self.logger.events, [])
+
+
 if __name__ == "__main__":
     unittest.main()

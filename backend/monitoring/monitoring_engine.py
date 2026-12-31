@@ -58,7 +58,10 @@ class MonitoringEngine:
         sink_failure_capacity=DEFAULT_SINK_FAILURE_CAPACITY,
         head_movement_threshold=25.0,
         cooldown_seconds=5.0,
-        gaze_deviation_threshold=0.15,
+        # Measured at the browser frame size (640x480): a frontal
+        # face is within 0.01 of center, while a sideways eye glance
+        # reaches 0.12 to 0.13. 0.10 separates the two.
+        gaze_deviation_threshold=0.10,
         gaze_consecutive_frames=5,
         mouth_openness_threshold=0.5,
         mouth_consecutive_frames=5,

@@ -37,7 +37,11 @@ import {
   useStudentExamContext,
 } from "@/features/exam-sessions/queries";
 import { studentMonitoringQueryKeys } from "@/features/monitoring/queries";
-import { eventTypeLabel } from "@/features/monitoring/constants";
+import {
+  GAZE_DEVIATION_THRESHOLD,
+  HEAD_TURN_THRESHOLD_DEGREES,
+  eventTypeLabel,
+} from "@/features/monitoring/constants";
 import {
   SessionStatusBadge,
   StudentMonitoringStatusPanel,
@@ -124,7 +128,8 @@ function drawDetectionOverlay(
       const pitchLabel = Number.isFinite(pitch)
         ? `${Math.round(pitch)}°`
         : "?";
-      const turned = Number.isFinite(yaw) && Math.abs(yaw) > 25;
+      const turned =
+        Number.isFinite(yaw) && Math.abs(yaw) > HEAD_TURN_THRESHOLD_DEGREES;
       lines.push(
         `Head: ${turned ? "turned" : "facing screen"} (yaw ${yawLabel}, pitch ${pitchLabel})`
       );
@@ -136,7 +141,7 @@ function drawDetectionOverlay(
     | undefined;
   const horizontal = Number(gaze?.average?.horizontal);
   if (Number.isFinite(horizontal)) {
-    const away = Math.abs(horizontal - 0.5) > 0.15;
+    const away = Math.abs(horizontal - 0.5) > GAZE_DEVIATION_THRESHOLD;
     lines.push(`Gaze: ${away ? "away from screen" : "on screen"}`);
   } else if (faceCount === 1) {
     lines.push("Gaze: unavailable");
