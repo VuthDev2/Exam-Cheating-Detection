@@ -64,13 +64,16 @@ describe("AuthProvider", () => {
     vi.unstubAllGlobals();
   });
 
-  it("starts unauthenticated and does not restore a session without backend support", () => {
+  it("starts unauthenticated and does not restore a session without backend support", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    renderConsumer();
+    const holder = renderConsumer();
 
     expect(screen.getByTestId("status")).toHaveTextContent("unauthenticated");
     expect(screen.getByTestId("email")).toHaveTextContent("none");
+    await waitFor(() => {
+      expect(holder.current!.restoring).toBe(false);
+    });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
@@ -123,6 +126,39 @@ describe("AuthProvider", () => {
     );
   });
 
+  it("starts unauthenticated and marks restoring while it checks a saved session", async () => {
+    sessionStorage.setItem(
+      "kit-exam.auth-session",
+      JSON.stringify({ token: "token-123", expiresAt: Date.now() + 60_000 })
+    );
+    let resolveFetch: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveFetch = resolve;
+          })
+      )
+    );
+    const holder = renderConsumer();
+
+    expect(holder.current!.restoring).toBe(true);
+    await waitFor(() => {
+      expect(holder.current!.status).toBe("authenticating");
+    });
+    expect(holder.current!.restoring).toBe(true);
+
+    await act(async () => {
+      resolveFetch(jsonResponse(adminUser));
+    });
+
+    await waitFor(() => {
+      expect(holder.current!.restoring).toBe(false);
+    });
+    expect(holder.current!.status).toBe("authenticated");
+  });
+
   it("clears a saved tab session when the token is rejected", async () => {
     sessionStorage.setItem(
       "kit-exam.auth-session",
@@ -142,6 +178,7 @@ describe("AuthProvider", () => {
     await waitFor(() => {
       expect(holder.current!.status).toBe("unauthenticated");
     });
+    expect(holder.current!.restoring).toBe(false);
     expect(holder.current!.user).toBeNull();
     expect(getAccessToken()).toBeNull();
     expect(sessionStorage.length).toBe(0);

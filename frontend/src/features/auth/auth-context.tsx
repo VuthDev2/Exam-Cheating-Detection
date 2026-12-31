@@ -21,6 +21,7 @@ import type { AuthStatus, LoginRequest, User } from "@/types";
 interface AuthContextValue {
   user: User | null;
   status: AuthStatus;
+  restoring: boolean;
   loading: boolean;
   isAuthenticated: boolean;
   login: (payload: LoginRequest) => Promise<User>;
@@ -80,9 +81,11 @@ function clearStoredSession() {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useContext(QueryClientContext);
   const [user, setUser] = useState<User | null>(null);
-  const [status, setStatus] = useState<AuthStatus>(() =>
-    readStoredSession() ? "authenticating" : "unauthenticated"
-  );
+  // Start as unauthenticated on the server and on the first client render so
+  // the markup matches during hydration. The effect below then restores any
+  // saved browser-tab session.
+  const [status, setStatus] = useState<AuthStatus>("unauthenticated");
+  const [restoring, setRestoring] = useState(true);
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const logoutPromiseRef = useRef<Promise<void> | null>(null);
 
@@ -101,11 +104,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Restore a saved browser-tab session after a page reload.
   useEffect(() => {
-    const stored = readStoredSession();
-    if (!stored) return;
     let cancelled = false;
-    setAccessToken(stored.token);
     void (async () => {
+      // Wait one microtask so hydration sees the initial unauthenticated state.
+      await Promise.resolve();
+      if (cancelled) return;
+      const stored = readStoredSession();
+      if (!stored) {
+        setRestoring(false);
+        return;
+      }
+      setAccessToken(stored.token);
+      setStatus("authenticating");
       try {
         const profile = await authApi.me();
         if (cancelled) return;
@@ -119,6 +129,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(null);
         setExpiresAt(null);
         setStatus("unauthenticated");
+      } finally {
+        if (!cancelled) setRestoring(false);
       }
     })();
     return () => {
@@ -192,12 +204,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       user,
       status,
+      restoring,
       loading: status === "authenticating",
       isAuthenticated: status === "authenticated" && user !== null,
       login,
       logout,
     }),
-    [user, status, login, logout]
+    [user, status, restoring, login, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

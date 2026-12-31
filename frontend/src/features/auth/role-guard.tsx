@@ -13,12 +13,12 @@ interface RoleGuardProps {
 }
 
 export function RoleGuard({ allowed, children }: RoleGuardProps) {
-  const { user, status } = useAuth();
+  const { user, status, restoring } = useAuth();
   const router = useRouter();
   const home = user ? resolveRoleHome(user.role) : null;
 
   useEffect(() => {
-    if (status === "authenticating") return;
+    if (restoring || status === "authenticating") return;
     if (!user) {
       const target =
         status === "expired" ? "/login?reason=expired" : "/login";
@@ -32,9 +32,15 @@ export function RoleGuard({ allowed, children }: RoleGuardProps) {
     if (!allowed.includes(user.role)) {
       router.replace(home);
     }
-  }, [user, status, allowed, home, router]);
+  }, [user, status, restoring, allowed, home, router]);
 
-  if (status === "authenticating" || !user || !home || !allowed.includes(user.role)) {
+  if (
+    restoring ||
+    status === "authenticating" ||
+    !user ||
+    !home ||
+    !allowed.includes(user.role)
+  ) {
     return <LoadingState label="Checking access…" />;
   }
 

@@ -8,6 +8,7 @@ const { replaceMock, authState } = vi.hoisted(() => ({
   authState: {
     user: null as User | null,
     status: "unauthenticated" as AuthStatus,
+    restoring: false,
   },
 }));
 
@@ -19,6 +20,7 @@ vi.mock("@/features/auth/auth-context", () => ({
   useAuth: () => ({
     user: authState.user,
     status: authState.status,
+    restoring: authState.restoring,
     loading: false,
     isAuthenticated: authState.status === "authenticated",
     login: vi.fn(),
@@ -49,6 +51,7 @@ describe("RoleGuard", () => {
     replaceMock.mockReset();
     authState.user = null;
     authState.status = "unauthenticated";
+    authState.restoring = false;
   });
 
   it("redirects unauthenticated users to login", async () => {
@@ -58,6 +61,15 @@ describe("RoleGuard", () => {
       expect(replaceMock).toHaveBeenCalledWith("/login");
     });
     expect(screen.queryByText("Protected content")).not.toBeInTheDocument();
+  });
+
+  it("waits while a saved session is restored and does not redirect", async () => {
+    authState.status = "unauthenticated";
+    authState.restoring = true;
+    renderGuard();
+
+    expect(screen.getByText("Checking access…")).toBeInTheDocument();
+    expect(replaceMock).not.toHaveBeenCalled();
   });
 
   it("redirects an expired session to login with a reason", async () => {
